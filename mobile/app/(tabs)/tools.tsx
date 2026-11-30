@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { useAsync } from "../../src/lib/useAsync";
 import { addWater, getMeasurements, getRecentSessions, getWaterLog } from "../../src/lib/data";
 import { useAuth } from "../../src/lib/auth";
@@ -31,6 +32,7 @@ import { tabBarSpace } from "./_layout";
 export default function ToolsScreen() {
   const { member } = useAuth();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   const state = useAsync(
     async () => {
@@ -287,6 +289,20 @@ export default function ToolsScreen() {
         <T variant="caption" tone="faint" style={{ marginTop: space.md }}>
           35 ml per kg bodyweight, +500 ml on training days. Stored on this device only.
         </T>
+      </Card>
+
+      <SectionHeader title="Import" />
+      <Card>
+        <T variant="small" tone="muted">
+          Bring your history from Strong, Hevy or FitNotes. Your sets are added as past sessions.
+        </T>
+        <Button
+          label="Import workouts"
+          variant="secondary"
+          icon="cloud-upload-outline"
+          onPress={() => router.push("/import")}
+          style={{ marginTop: space.md }}
+        />
       </Card>
 
       {state.error ? (

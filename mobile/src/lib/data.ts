@@ -4,6 +4,7 @@ import { getMeals } from "./nutrition";
 import { CACHE_PREFIX } from "./useAsync";
 import { OUTBOX_PREFIX } from "./outbox";
 import { dayKey } from "./format";
+import type { ImportSet } from "./import-csv";
 
 export { formatMoney } from "./format";
 
@@ -457,6 +458,87 @@ export async function getRecentSets(memberId: string, sessions = 20): Promise<Re
       (a, b) =>
         (order.get(a.session_id) ?? 0) - (order.get(b.session_id) ?? 0) || a.set_number - b.set_number,
     );
+}
+
+export type ImportResult = { sessionsWritten: number; setsImported: number; datesSkipped: number };
+
+/**
+ * Writes imported sets as backdated sessions, one per date (assignment null).
+ * A date that already has a real (non-imported) session is left untouched and
+ * counted as skipped. Re-importing is safe: an earlier import of the same date
+ * is cleared and rewritten, so running the same file twice does not duplicate.
+ */
+export async function importWorkouts(input: {
+  memberId: string;
+  organizationId: string;
+  format: string;
+  sets: ImportSet[];
+}): Promise<ImportResult> {
+  const note = `Imported from ${input.format}`;
+  const byDate = new Map<string, ImportSet[]>();
+  for (const s of input.sets) {
+    const list = byDate.get(s.date) ?? [];
+    list.push(s);
+    byDate.set(s.date, list);
+  }
+
+  let sessionsWritten = 0;
+  let setsImported = 0;
+  let datesSkipped = 0;
+
+  for (const [date, daySets] of byDate) {
+    const existing = await many<{ id: string; note: string | null }>(
+      supabase
+        .from("workout_sessions")
+        .select("id, note")
+        .eq("member_id", input.memberId)
+        .eq("performed_on", date)
+        .is("assignment_id", null)
+        .limit(1),
+    );
+    let sessionId: string;
+    if (existing[0]) {
+      if (!existing[0].note?.startsWith("Imported")) {
+        datesSkipped++;
+        continue;
+      }
+      sessionId = existing[0].id;
+      // Clear the prior import so a re-run replaces rather than stacks.
+      const { error: del } = await supabase.from("workout_sets").delete().eq("session_id", sessionId);
+      if (del) throw new Error(del.message);
+    } else {
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .insert({
+          member_id: input.memberId,
+          organization_id: input.organizationId,
+          plan_id: null,
+          assignment_id: null,
+          performed_on: date,
+          note,
+          completed_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      sessionId = data.id;
+    }
+
+    const rows = daySets.map((s, i) => ({
+      session_id: sessionId,
+      exercise_id: null,
+      exercise_name: s.exercise,
+      set_number: i + 1,
+      reps: s.reps,
+      weight_kg: s.weightKg,
+    }));
+    const { error: ins } = await supabase.from("workout_sets").insert(rows);
+    if (ins) throw new Error(ins.message);
+    sessionsWritten++;
+    setsImported += rows.length;
+  }
+
+  return { sessionsWritten, setsImported, datesSkipped };
 }
 
 export async function finishSession(sessionId: string, durationMinutes: number, note?: string) {
