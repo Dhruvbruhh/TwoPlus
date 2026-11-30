@@ -398,6 +398,67 @@ export async function getSets(sessionId: string) {
   );
 }
 
+export type PreviousSet = {
+  session_id: string;
+  exercise_id: string | null;
+  exercise_name: string;
+  set_number: number;
+  reps: number | null;
+  weight_kg: number | null;
+};
+
+/**
+ * Sets from the member's recent earlier sessions (not `currentSessionId`),
+ * newest session first, for the workout's "last time" numbers.
+ */
+export async function getPreviousSets(memberId: string, currentSessionId: string, sessions = 8) {
+  const recent = await getRecentSessions(memberId, sessions + 1);
+  const ids = recent.filter((s) => s.id !== currentSessionId).slice(0, sessions).map((s) => s.id);
+  if (!ids.length) return [];
+  const rows = await many<PreviousSet>(
+    supabase
+      .from("workout_sets")
+      .select("session_id, exercise_id, exercise_name, set_number, reps, weight_kg")
+      .in("session_id", ids),
+  );
+  const order = new Map(ids.map((id, i) => [id, i]));
+  return rows.sort((a, b) => (order.get(a.session_id) ?? 0) - (order.get(b.session_id) ?? 0) || a.set_number - b.set_number);
+}
+
+export type RecentSet = {
+  session_id: string;
+  performed_on: string;
+  exercise_name: string;
+  reps: number | null;
+  weight_kg: number | null;
+  set_number: number;
+};
+
+/**
+ * Every set from the member's recent sessions, newest session first, each
+ * tagged with its session date. Feeds the muscle map and per-exercise history
+ * from one read. RLS already limits sets to the member's own.
+ */
+export async function getRecentSets(memberId: string, sessions = 20): Promise<RecentSet[]> {
+  const recent = await getRecentSessions(memberId, sessions);
+  const dateOf = new Map(recent.map((s) => [s.id, s.performed_on]));
+  const order = new Map(recent.map((s, i) => [s.id, i]));
+  const ids = recent.map((s) => s.id);
+  if (!ids.length) return [];
+  const rows = await many<Omit<RecentSet, "performed_on">>(
+    supabase
+      .from("workout_sets")
+      .select("session_id, exercise_name, reps, weight_kg, set_number")
+      .in("session_id", ids),
+  );
+  return rows
+    .map((r) => ({ ...r, performed_on: dateOf.get(r.session_id) ?? "" }))
+    .sort(
+      (a, b) =>
+        (order.get(a.session_id) ?? 0) - (order.get(b.session_id) ?? 0) || a.set_number - b.set_number,
+    );
+}
+
 export async function finishSession(sessionId: string, durationMinutes: number, note?: string) {
   const { error } = await supabase
     .from("workout_sessions")

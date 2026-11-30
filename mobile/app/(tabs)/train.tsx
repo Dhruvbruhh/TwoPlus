@@ -14,8 +14,11 @@ import {
   getClassSeats,
   getMyBookings,
   getRecentSessions,
+  getRecentSets,
   getUpcomingClasses,
 } from "../../src/lib/data";
+import { musclesWorked } from "../../src/lib/muscles";
+import { MuscleBody } from "../../src/components/MuscleBody";
 import { clockTime, humanise, shortDate } from "../../src/lib/format";
 import {
   Button,
@@ -33,11 +36,12 @@ import {
 import { color, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
-type Pane = "plan" | "history" | "classes" | "diet";
+type Pane = "plan" | "history" | "muscles" | "classes" | "diet";
 
 const PANES: { key: Pane; label: string }[] = [
   { key: "plan", label: "Plan" },
   { key: "history", label: "History" },
+  { key: "muscles", label: "Muscles" },
   { key: "classes", label: "Classes" },
   { key: "diet", label: "Diet" },
 ];
@@ -57,19 +61,22 @@ export default function TrainScreen() {
   const state = useAsync(
     async () => {
       if (!member) return null;
-      const [plan, diet, sessions, classes, bookings, seats] = await Promise.all([
+      const [plan, diet, sessions, classes, bookings, seats, recentSets] = await Promise.all([
         getActiveWorkoutPlan(member.id),
         getActiveDietPlan(member.id),
         getRecentSessions(member.id, 40),
         getUpcomingClasses(member.organization_id),
         getMyBookings(member.id),
         getClassSeats(),
+        getRecentSets(member.id, 20),
       ]);
-      return { plan, diet, sessions, classes, bookings, seats };
+      return { plan, diet, sessions, classes, bookings, seats, recentSets };
     },
     [member?.id, member?.organization_id],
     member ? `train:${member.id}` : undefined,
   );
+
+  const muscleVol = useMemo(() => musclesWorked(state.data?.recentSets ?? []), [state.data]);
 
   const bookedIds = useMemo(
     () => new Set((state.data?.bookings ?? []).filter((b) => b.status === "booked").map((b) => b.class_id)),
@@ -229,6 +236,34 @@ export default function TrainScreen() {
             icon="time-outline"
             title="No sessions yet"
             body="Your first logged workout will show up here with its duration and notes."
+          />
+        )
+      ) : pane === "muscles" ? (
+        muscleVol.length ? (
+          <Card>
+            <T variant="h2">Last 20 sessions</T>
+            <T variant="small" tone="muted" style={{ marginTop: 2 }}>
+              Where your training volume went. Brighter means more work.
+            </T>
+            <View style={{ marginTop: space.lg }}>
+              <MuscleBody volumes={muscleVol} />
+            </View>
+            <View style={{ marginTop: space.lg, gap: space.sm }}>
+              {muscleVol.map((m) => (
+                <Row key={m.group} style={{ justifyContent: "space-between" }}>
+                  <T variant="small">{humanise(m.group)}</T>
+                  <T variant="small" tone="muted">
+                    {m.sets} {m.sets === 1 ? "set" : "sets"}
+                  </T>
+                </Row>
+              ))}
+            </View>
+          </Card>
+        ) : (
+          <EmptyState
+            icon="body-outline"
+            title="No muscle data yet"
+            body="Log some workouts and this maps which muscle groups you have trained."
           />
         )
       ) : pane === "classes" ? (

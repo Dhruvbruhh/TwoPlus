@@ -58,6 +58,46 @@ export function oneRepMax(weightKg: number, reps: number): number | null {
   return weightKg * (1 + reps / 30);
 }
 
+type HistSet = { session_id: string; performed_on: string; exercise_name: string; reps: number | null; weight_kg: number | null; set_number: number };
+
+export type ExercisePR = { heaviestKg: number | null; bestOneRm: number | null; bestSetVolume: number | null };
+export type ExerciseDay = { session_id: string; performed_on: string; sets: { set_number: number; reps: number | null; weight_kg: number | null }[] };
+
+/** Loose match so "Bench Press" and "bench press " are the same exercise. */
+export function sameExercise(a: string, b: string) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * One exercise's sets grouped by session (newest first, preserving the input
+ * order) plus its personal records: heaviest weight, best estimated 1RM, and
+ * best single-set volume.
+ */
+export function exerciseHistory(all: HistSet[], name: string): { days: ExerciseDay[]; pr: ExercisePR } {
+  const mine = all.filter((s) => sameExercise(s.exercise_name, name));
+  const days: ExerciseDay[] = [];
+  const byId = new Map<string, ExerciseDay>();
+  const pr: ExercisePR = { heaviestKg: null, bestOneRm: null, bestSetVolume: null };
+  for (const s of mine) {
+    let day = byId.get(s.session_id);
+    if (!day) {
+      day = { session_id: s.session_id, performed_on: s.performed_on, sets: [] };
+      byId.set(s.session_id, day);
+      days.push(day);
+    }
+    day.sets.push({ set_number: s.set_number, reps: s.reps, weight_kg: s.weight_kg });
+    const w = s.weight_kg ?? 0;
+    const r = s.reps ?? 0;
+    if (w > (pr.heaviestKg ?? -1)) pr.heaviestKg = w;
+    const orm = oneRepMax(w, r);
+    if (orm != null && orm > (pr.bestOneRm ?? -1)) pr.bestOneRm = orm;
+    const vol = w * r;
+    if (vol > (pr.bestSetVolume ?? -1)) pr.bestSetVolume = vol;
+  }
+  for (const d of days) d.sets.sort((a, b) => a.set_number - b.set_number);
+  return { days, pr };
+}
+
 /** Percentage of one-rep-max a given set of `reps` approximates (Epley inverse). */
 export function pctOfMax(reps: number) {
   if (reps <= 0) return null;

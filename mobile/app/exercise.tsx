@@ -1,0 +1,94 @@
+import React from "react";
+import { ScrollView, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "../src/lib/auth";
+import { useAsync } from "../src/lib/useAsync";
+import { getRecentSets } from "../src/lib/data";
+import { exerciseHistory } from "../src/lib/fitness";
+import { musclesFor, MUSCLE_LABEL } from "../src/lib/muscles";
+import { shortDate } from "../src/lib/format";
+import { Backdrop, Card, Chip, EmptyState, Row, Skeleton, Stat, T } from "../src/components/ui";
+import { color, space } from "../src/lib/theme";
+
+/** Everything the member has done on one exercise: records, then each session. */
+export default function ExerciseScreen() {
+  const { member } = useAuth();
+  const router = useRouter();
+  const { name } = useLocalSearchParams<{ name: string }>();
+  const exerciseName = (name ?? "").trim();
+
+  const state = useAsync(
+    async () => {
+      if (!member) return null;
+      const all = await getRecentSets(member.id, 40);
+      return exerciseHistory(all, exerciseName);
+    },
+    [member?.id, exerciseName],
+  );
+
+  const muscles = musclesFor(exerciseName);
+  const pr = state.data?.pr;
+  const days = state.data?.days ?? [];
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top", "bottom"]}>
+      <Backdrop />
+      <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
+        <Row style={{ justifyContent: "space-between" }}>
+          <T variant="h1" numberOfLines={2} style={{ flex: 1, paddingRight: space.md }}>
+            {exerciseName || "Exercise"}
+          </T>
+          <Ionicons name="close" size={24} color={color.textMuted} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" />
+        </Row>
+        {muscles.length ? (
+          <Row gap={space.xs} style={{ marginTop: space.sm, flexWrap: "wrap" }}>
+            {muscles.map((m) => (
+              <Chip key={m} label={MUSCLE_LABEL[m]} tone="accent" />
+            ))}
+          </Row>
+        ) : null}
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
+        {state.loading ? (
+          <Skeleton height={180} />
+        ) : !days.length ? (
+          <EmptyState
+            icon="barbell-outline"
+            title="No history yet"
+            body="Once you log sets for this exercise, your records and past sessions show up here."
+          />
+        ) : (
+          <>
+            <Card>
+              <T variant="caption" tone="faint">Personal records</T>
+              <Row gap={space.lg} style={{ marginTop: space.sm }}>
+                <Stat label="Heaviest" value={pr?.heaviestKg != null ? String(pr.heaviestKg) : "—"} unit="kg" />
+                <Stat label="Best 1RM" value={pr?.bestOneRm != null ? String(Math.round(pr.bestOneRm)) : "—"} unit="kg" tone="accent" />
+                <Stat label="Best set" value={pr?.bestSetVolume != null ? String(Math.round(pr.bestSetVolume)) : "—"} unit="kg·reps" />
+              </Row>
+              <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
+                Best 1RM is an Epley estimate from your logged sets, not a tested max.
+              </T>
+            </Card>
+
+            {days.map((d) => (
+              <Card key={d.session_id}>
+                <T variant="bodyStrong">{d.performed_on ? shortDate(d.performed_on) : "Earlier"}</T>
+                <View style={{ marginTop: space.sm, gap: space.xs }}>
+                  {d.sets.map((s) => (
+                    <T key={s.set_number} variant="small" tone="muted">
+                      Set {s.set_number} · {s.reps ?? "—"} × {s.weight_kg ?? 0} kg
+                    </T>
+                  ))}
+                </View>
+              </Card>
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
