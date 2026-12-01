@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { color } from "../lib/theme";
@@ -38,7 +38,7 @@ export function GooeySearch({
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [full, setFull] = useState(0);
-  const grow = useRef(new Animated.Value(0)).current;
+  const grow = useState(() => new Animated.Value(0))[0];
 
   // Debounced so the list does not reshuffle on every keystroke.
   useEffect(() => {
@@ -146,7 +146,7 @@ function ResultPill({
   reduced: boolean;
   onPress: () => void;
 }) {
-  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const v = useState(() => new Animated.Value(reduced ? 1 : 0))[0];
   useEffect(() => {
     if (reduced) return;
     Animated.sequence([Animated.delay(index * 90), Animated.spring(v, { toValue: 1, ...springy, useNativeDriver: true })]).start();

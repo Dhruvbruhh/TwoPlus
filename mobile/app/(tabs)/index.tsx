@@ -19,7 +19,7 @@ import {
   getWaterLog,
   bmiOf,
 } from "../../src/lib/data";
-import { clockTime, dayKey, daysLeft, shortDate, streakFrom } from "../../src/lib/format";
+import { clockTime, dayKey, daysLeft, shortDate, streakFrom, weekStrip } from "../../src/lib/format";
 import { dailyMissions, progressionFrom, XP_SESSION, XP_VISIT } from "../../src/lib/progression";
 import { waterTargetMl } from "../../src/lib/fitness";
 import {
@@ -34,6 +34,7 @@ import {
   SectionHeader,
   Skeleton,
   T,
+  ui,
 } from "../../src/components/ui";
 import { color, glass, radius, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
@@ -118,6 +119,7 @@ export default function HomeScreen() {
       active,
       left,
       streak: streakFrom(d.attendance.map((a) => a.check_in)),
+      week: weekStrip(today, completedDays, visitDays),
       visitsThisMonth,
       latest,
       bmi: bmiOf(latest?.weight_kg ?? null, latest?.height_cm ?? null),
@@ -232,6 +234,33 @@ export default function HomeScreen() {
               body="Your coach has not assigned a workout plan. It will appear here as soon as they do."
             />
           )}
+
+          {/* This week at a glance, Monday first: a filled day is a workout, a ring is a gym visit. */}
+          {view ? (
+            <View
+              style={s.week}
+              accessible
+              accessibilityLabel={`This week: ${view.week.filter((w) => w.trained).length} workouts, ${view.week.filter((w) => w.visited && !w.trained).length} other gym visits`}
+            >
+              {view.week.map((w) => (
+                <View key={w.day} style={s.weekDay}>
+                  <T variant="caption" tone={w.isToday ? "text" : "faint"} style={w.isToday ? { fontFamily: ui.family.semi } : null}>
+                    {w.letter}
+                  </T>
+                  <View
+                    style={[
+                      s.weekDot,
+                      w.trained ? s.weekTrained : w.visited ? s.weekVisited : null,
+                      w.isToday && !w.trained ? s.weekToday : null,
+                      w.isFuture ? { opacity: 0.35 } : null,
+                    ]}
+                  >
+                    {w.trained ? <Ionicons name="checkmark" size={14} color={color.onAccent} /> : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {/* Membership: one line while it is fine, louder only when it needs action. */}
           <Card>
@@ -440,6 +469,27 @@ async function quickWater(ml: number, refresh: () => Promise<void>) {
 }
 
 const s = StyleSheet.create({
+  week: {
+    ...glass.pane,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
+  },
+  weekDay: { alignItems: "center", gap: 6 },
+  weekDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.line,
+  },
+  weekTrained: { backgroundColor: color.accent },
+  weekVisited: { backgroundColor: "transparent", borderWidth: 2, borderColor: color.accent },
+  weekToday: { borderWidth: 1.5, borderColor: color.textMuted },
   // The brightest pane on Home: today's workout is the focal point.
   today: {
     ...glass.pane,

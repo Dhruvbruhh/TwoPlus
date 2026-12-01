@@ -76,6 +76,10 @@ export type Member = {
   joined_on: string;
   /** Absent until migration 0005 is applied. */
   photo_url?: string | null;
+  /** Parent/guardian consent for members under 18 (migration 0019). */
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_consent_at?: string | null;
 };
 
 export type MembershipStatus =

@@ -35,7 +35,38 @@ export type Member = {
   date_of_birth: string | null;
   gender: string | null;
   trainer_id: string | null;
+  /**
+   * When a parent or guardian consented, for members under 18 (migration 0019).
+   * null: no consent recorded. undefined: this database predates 0019.
+   */
+  guardian_consent_at?: string | null;
+  /**
+   * When the member accepted the privacy notice (migration 0021).
+   * null: not accepted yet. undefined: this database predates 0021.
+   */
+  privacy_notice_accepted_at?: string | null;
 };
+
+/**
+ * Reads guardian consent and the privacy-notice timestamp on their own query,
+ * so a database without migrations 0019/0021 still signs members in (the
+ * columns are simply unknown there). Error means a column is missing: the
+ * features are off, so both come back undefined.
+ */
+async function withGuardianConsent(m: Member): Promise<Member> {
+  const r = await supabase
+    .from("members")
+    .select("guardian_consent_at, privacy_notice_accepted_at")
+    .eq("id", m.id)
+    .maybeSingle();
+  if (r.error) return { ...m, guardian_consent_at: undefined, privacy_notice_accepted_at: undefined };
+  const row = r.data as { guardian_consent_at: string | null; privacy_notice_accepted_at: string | null } | null;
+  return {
+    ...m,
+    guardian_consent_at: row?.guardian_consent_at ?? null,
+    privacy_notice_accepted_at: row?.privacy_notice_accepted_at ?? null,
+  };
+}
 
 type AuthState = {
   /** False until the stored session has been read once. */
@@ -109,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (first.data) {
-      setMember(first.data as Member);
+      setMember(await withGuardianConsent(first.data as Member));
       setUnclaimed(false);
       return;
     }
@@ -127,7 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .maybeSingle();
 
     if (second.data) {
-      setMember(second.data as Member);
+      setMember(await withGuardianConsent(second.data as Member));
       setUnclaimed(false);
     } else {
       setMember(null);

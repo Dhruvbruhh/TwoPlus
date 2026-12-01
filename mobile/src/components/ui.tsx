@@ -115,12 +115,18 @@ export function T({
   );
 }
 
-/** The CRM's gym photo, frosted once and dimmed; panels above it read as glass. */
+/** "Mono bands" gradient (ink, charcoal, silver, off-white) under a dark tint; panels above it read as glass. */
 export function Backdrop() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Image source={require("../../assets/backdrop.jpg")} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: "32%" }} blurRadius={10} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} />
+      <Image source={require("../../assets/backdrop.jpg")} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {/* Darkest over the near-white top so white text stays readable; the bottom is already ink. */}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0.18) 100%)" },
+        ]}
+      />
     </View>
   );
 }
@@ -614,7 +620,7 @@ export function Segmented<K extends string>({
     } else {
       Animated.spring(lightX, { toValue: to, stiffness: 200, damping: 20, mass: 1, useNativeDriver: true }).start();
     }
-  }, [active?.x, active?.w, reduced, lightX]);
+  }, [active, reduced, lightX]);
 
   return (
     <ScrollView

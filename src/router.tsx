@@ -4,7 +4,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useOrg } from "@/lib/org";
 import { myHomePath } from "@/lib/member-api";
-import { NotFound, Privacy, Terms } from "@/pages/DocPages";
+import { DeleteAccount, NotFound, Privacy, Terms } from "@/pages/DocPages";
 
 // Each surface is its own chunk. One bundle meant a member on a phone
 // downloaded the platform admin console and the whole staff workspace before
@@ -92,6 +92,7 @@ export default function AppRoutes() {
         <Route path="/" element={<Marketing />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
         <Route path="/home" element={<RequireAuth><HomeRedirect /></RequireAuth>} />
         <Route path="/member" element={<RequireAuth><Member /></RequireAuth>} />
         {/* Two-level workspace nav: /app/:category/:module drives both rails. */}

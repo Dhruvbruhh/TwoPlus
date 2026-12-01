@@ -2402,6 +2402,28 @@ html[data-mode="light"] .badge.red {
   gap: 12px;
 }
 
+/* Under-18 guardian consent, inside the member forms. */
+.guardian-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.guardian-fields legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.modal-body label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
 .form-submit {
   display: flex;
   justify-content: flex-end;

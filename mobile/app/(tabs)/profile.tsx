@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -28,7 +28,7 @@ import {
   formatMoney,
   type Measurement,
 } from "../../src/lib/data";
-import { humanise, initials, invoiceBalance, shortDate, streakFrom } from "../../src/lib/format";
+import { dayKey, humanise, initials, invoiceBalance, isMinor, shortDate, streakFrom } from "../../src/lib/format";
 import {
   Button,
   Card,
@@ -303,7 +303,8 @@ export default function ProfileScreen() {
         />
       ) : null}
 
-      {pane === "body" && member ? (
+      {/* No progress photos of under-18s: the database refuses them too (migration 0019). */}
+      {pane === "body" && member && !isMinor(member.date_of_birth, dayKey()) ? (
         <ProgressPhotos organizationId={member.organization_id} memberId={member.id} />
       ) : null}
 
@@ -320,6 +321,7 @@ export default function ProfileScreen() {
 function ListRow({
   icon,
   label,
+  detail,
   onPress,
   danger,
   chevron,
@@ -328,6 +330,7 @@ function ListRow({
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
+  detail?: string;
   onPress: () => void;
   danger?: boolean;
   chevron?: boolean;
@@ -347,9 +350,16 @@ function ListRow({
       ]}
     >
       <Ionicons name={icon} size={19} color={danger ? color.danger : color.textMuted} />
-      <T variant="body" style={{ flex: 1, color: danger ? color.danger : color.text }}>
-        {label}
-      </T>
+      <View style={{ flex: 1 }}>
+        <T variant="body" style={{ color: danger ? color.danger : color.text }}>
+          {label}
+        </T>
+        {detail ? (
+          <T variant="caption" tone="faint">
+            {detail}
+          </T>
+        ) : null}
+      </View>
       {busy ? (
         <ActivityIndicator color={color.textMuted} />
       ) : chevron ? (
@@ -409,7 +419,23 @@ function Account({ onTools, onSignOut }: { onTools: () => void; onSignOut: () =>
     <View style={{ ...glass.pane, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" }}>
       <ListRow first icon="calculator-outline" label="Fitness tools" chevron onPress={onTools} />
       <ListRow icon="download-outline" label="Export my data" busy={working === "export"} onPress={() => void doExport()} />
+      <ListRow
+        icon="shield-checkmark-outline"
+        label="Privacy policy"
+        chevron
+        onPress={() => void Linking.openURL("https://twoplus.fit/privacy")}
+      />
       <ListRow icon="log-out-outline" label="Sign out" onPress={onSignOut} />
+      <ListRow
+        icon="ban-outline"
+        label="Withdraw consent"
+        detail="Erases your data, like deleting the account"
+        danger
+        onPress={() => {
+          setDeleting((v) => !v);
+          setConfirm("");
+        }}
+      />
       <ListRow
         icon={deleting ? "close-outline" : "trash-outline"}
         label={deleting ? "Keep my account" : "Delete account"}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import type { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -71,8 +71,8 @@ function DockItem({
   onPress: () => void;
   onLongPress: () => void;
 }) {
-  const lift = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  const press = useRef(new Animated.Value(1)).current;
+  const lift = useState(() => new Animated.Value(focused ? 1 : 0))[0];
+  const press = useState(() => new Animated.Value(1))[0];
 
   useEffect(() => {
     if (reduced) lift.setValue(focused ? 1 : 0);
@@ -106,6 +106,8 @@ const s = StyleSheet.create({
   wrap: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 100, elevation: 100 },
   dock: {
     ...glass.bar,
+    // Nearly solid: nothing blurs what scrolls under it on Android, so bright text would show through.
+    backgroundColor: "rgba(16,18,21,0.98)",
     flexDirection: "row",
     alignItems: "center",
     gap: GAP,

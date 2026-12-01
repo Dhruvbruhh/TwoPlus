@@ -16,13 +16,13 @@ const PRIVACY: Doc = {
   title: "Privacy",
   intro:
     "What a TwoPlus workspace stores, where it lives, who can read it, and how to take it away or erase it.",
-  updated: "Last updated 3 November 2026",
+  updated: "Last updated 28 November 2026",
   sections: [
     {
       heading: "What is stored",
       body: [
         "Your account email, the name of your gym, and the records entered on your behalf: members, memberships, payments, attendance, classes, workout and diet plans, body measurements and staff. Nothing else is collected.",
-        "Member photos, emergency contacts, date of birth and address are optional fields. If they are left blank, they are never stored.",
+        "Date of birth is required when a gym adds a member, because members under 18 need a parent or guardian's consent. Photos, emergency contacts and address stay optional: if they are left blank, they are never stored.",
         "There is no analytics, advertising or tracking SDK in the app, on the web or in the mobile builds. Nothing about how you use a screen is sent anywhere.",
       ],
     },
@@ -30,7 +30,16 @@ const PRIVACY: Doc = {
       heading: "Where it lives",
       body: [
         "Records sit in a Postgres database hosted by Supabase. Access is enforced by row level security in the database itself, so a workspace can only read rows that belong to it, and a staff role can only reach what that role is allowed to see.",
+        "The database is hosted by Supabase in the European Union (Ireland, AWS eu-west-1), so records are stored outside India.",
         "Progress photos are kept in a private storage bucket. They are served through links that expire after ten minutes, which is why they are never cached on the device.",
+      ],
+    },
+    {
+      heading: "Who processes it for us",
+      body: [
+        "Supabase: the database, sign-in, file storage and sign-in emails.",
+        "The website hosting provider: it serves the site and keeps no member records.",
+        "Google, only when someone chooses Continue with Google: it receives the sign-in request, not gym records.",
       ],
     },
     {
@@ -47,6 +56,12 @@ const PRIVACY: Doc = {
       ],
     },
     {
+      heading: "Children",
+      body: [
+        "A member under 18 can use the member app only after the gym records a parent or guardian's name, phone and consent. Progress photos are turned off for members under 18.",
+      ],
+    },
+    {
       heading: "Taking your data with you",
       body: [
         "A member can download everything held about them from the member app: profile, memberships, payments, attendance, workout history, assigned plans, measurements and progress photo details. It arrives as a single JSON file.",
@@ -58,7 +73,8 @@ const PRIVACY: Doc = {
       heading: "Deleting your account",
       body: [
         "A member can delete their own account from the member app. It needs a deliberate hold rather than a single click, because it cannot be undone.",
-        "Deletion erases the identity fields on the member record (name, email, phone, date of birth, gender, address, emergency contacts, notes), the training log and its sets, body measurements, progress photos and the stored image files, both plan assignments, class bookings, attendance, internal staff notes, and the sign-in itself.",
+        "Deletion erases the identity fields on the member record (name, email, phone, date of birth, gender, address, emergency contacts, parent or guardian's name and phone, notes), the training log and its sets, body measurements, progress photos and the stored image files, both plan assignments, class bookings, attendance, internal staff notes, and the sign-in itself.",
+        "You can also ask for deletion without the app: see the account deletion page (/delete-account).",
         "Payments, invoices, membership rows and renewals are kept, attached to a member record that no longer identifies anyone. A gym has to be able to account for money it received and to answer a bank or a tax authority about it; a receipt is not a reason to keep someone's phone number.",
         "A gym owner cannot delete their account this way. The gym has to be transferred or closed first, so a workspace is never left without an owner.",
       ],
@@ -77,7 +93,7 @@ const TERMS: Doc = {
   title: "Terms",
   intro:
     "What you can expect from TwoPlus, and what is asked of you while your workspace is open.",
-  updated: "Last updated 3 November 2026",
+  updated: "Last updated 28 November 2026",
   sections: [
     {
       heading: "The agreement",
@@ -104,6 +120,12 @@ const TERMS: Doc = {
       ],
     },
     {
+      heading: "Not medical advice",
+      body: [
+        "Workout plans, calorie targets, BMI and other numbers in TwoPlus are general fitness information, not medical advice. Check with a doctor before starting a new programme, and stop if something hurts.",
+      ],
+    },
+    {
       heading: "Availability",
       body: [
         "The workspace aims to be available during your opening hours and to give notice before planned maintenance. It is provided as it is, without a guarantee of uninterrupted access.",
@@ -113,6 +135,34 @@ const TERMS: Doc = {
       heading: "Ending it",
       body: [
         "You can stop at any time. Records are exported on request and the workspace is removed once the export is confirmed.",
+      ],
+    },
+  ],
+};
+
+const DELETE_ACCOUNT: Doc = {
+  title: "Delete your TwoPlus account",
+  intro:
+    "You can erase your TwoPlus account and its data yourself, from the app or with one email. Both do the same thing.",
+  updated: "Last updated 28 November 2026",
+  sections: [
+    {
+      heading: "In the app",
+      body: [
+        "Open the TwoPlus member app, go to Profile, then Account, then Delete account, and confirm. It is immediate.",
+      ],
+    },
+    {
+      heading: "Without the app",
+      body: [
+        "Email hello@twoplus.fit from the address your gym has on file, with the subject Delete my account and your gym's name. We confirm by email and delete within 7 days.",
+      ],
+    },
+    {
+      heading: "What is erased and what is kept",
+      body: [
+        "Your identity, health and training data, photos and sign-in are erased. Payments and invoices stay with a record that no longer identifies you, because the gym must keep accounting records.",
+        "The privacy policy lists everything that is erased and kept.",
       ],
     },
   ],
@@ -155,6 +205,10 @@ export function Privacy() {
 
 export function Terms() {
   return <DocPage doc={TERMS} />;
+}
+
+export function DeleteAccount() {
+  return <DocPage doc={DELETE_ACCOUNT} />;
 }
 
 export function NotFound() {

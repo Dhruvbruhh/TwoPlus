@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF8F5"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
@@ -21,13 +21,14 @@
         "NSCameraUsageDescription": "TwoPlus uses the camera when you take a progress photo or photograph a meal to log.",
         "NSPhotoLibraryUsageDescription": "TwoPlus reads photos you pick so you can attach progress pictures."
       },
-      "buildNumber": "12"
+      "buildNumber": "16"
     },
     "android": {
       "package": "fit.twoplus.member",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#FAF8F5"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "backgroundColor": "#FFFFFF"
       },
       "permissions": [
         "ACCESS_COARSE_LOCATION",
@@ -40,7 +41,7 @@
         "SYSTEM_ALERT_WINDOW",
         "ACTIVITY_RECOGNITION"
       ],
-      "versionCode": 12
+      "versionCode": 16
     },
     "plugins": [
       "expo-router",

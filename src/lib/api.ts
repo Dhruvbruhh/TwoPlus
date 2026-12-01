@@ -221,7 +221,20 @@ export async function saveOrganizationTheme(
 export async function updateMember(
   memberId: string,
   patch: Partial<
-    Pick<Member, "first_name" | "last_name" | "email" | "phone" | "status" | "notes" | "date_of_birth" | "photo_url">
+    Pick<
+      Member,
+      | "first_name"
+      | "last_name"
+      | "email"
+      | "phone"
+      | "status"
+      | "notes"
+      | "date_of_birth"
+      | "photo_url"
+      | "guardian_name"
+      | "guardian_phone"
+      | "guardian_consent_at"
+    >
   >,
 ): Promise<void> {
   // An empty photo is dropped rather than written as null, so a workspace

@@ -17,12 +17,14 @@ import { useAsync } from "../src/lib/useAsync";
 import {
   finishSession,
   getActiveWorkoutPlan,
+  getPreviousSets,
   getSets,
   startSession,
   logSet,
   type Exercise,
+  type PreviousSet,
 } from "../src/lib/data";
-import { nextSetNumber } from "../src/lib/format";
+import { lastTimeSets, nextSetNumber } from "../src/lib/format";
 import { haptic } from "../src/lib/feedback";
 import {
   drain,
@@ -32,8 +34,8 @@ import {
   writeOutbox,
   type PendingSet,
 } from "../src/lib/outbox";
-import { Backdrop, Button, Card, Chip, EmptyState, Row, Skeleton, T } from "../src/components/ui";
-import { color, radius, space, type } from "../src/lib/theme";
+import { Backdrop, Button, Card, Chip, EmptyState, ProgressBar, Row, Skeleton, T } from "../src/components/ui";
+import { color, glass, radius, space, type } from "../src/lib/theme";
 import { ui } from "../src/components/ui";
 
 type LoggedSet = {
@@ -69,6 +71,12 @@ export default function WorkoutScreen() {
   const [logged, setLogged] = useState<LoggedSet[]>([]);
   const [pending, setPending] = useState<PendingSet[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Sets from earlier sessions, newest first: the "last time" numbers.
+  const [previous, setPrevious] = useState<PreviousSet[]>([]);
+  // Rest timer: started after a set when the plan gives a rest time. `key`
+  // restarts it when two sets in a row have the same rest.
+  const [rest, setRest] = useState<{ total: number; key: number } | null>(null);
+  const [restLeft, setRestLeft] = useState(0);
   const bootstrapped = useRef(false);
 
   const plan = useAsync(
@@ -129,11 +137,30 @@ export default function WorkoutScreen() {
         const sets = await getSets(row.id);
         setLogged(sets);
         await flush();
+        // Optional: without it the inputs just start empty-handed.
+        setPrevious(await getPreviousSets(member.id, row.id).catch(() => []));
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not start the session.");
       }
     })();
   }, [member, plan.loading, plan.data, flush]);
+
+  // Counts the rest down and ends it with a nudge.
+  useEffect(() => {
+    if (!rest) return;
+    const until = Date.now() + rest.total * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setRestLeft(left);
+      if (left === 0) {
+        haptic.success();
+        setRest(null);
+      }
+    };
+    tick();
+    const t = setInterval(tick, 250);
+    return () => clearInterval(t);
+  }, [rest]);
 
   useEffect(() => {
     if (!startedAt) return;
@@ -148,6 +175,18 @@ export default function WorkoutScreen() {
   const setsFor = (ex: Exercise) =>
     all.filter((s) => (s.exercise_id ? s.exercise_id === ex.id : s.exercise_name === ex.exercise_name));
   const isPending = (n: number) => pending.some((p) => p.setNumber === n);
+
+  /** Opening an exercise starts the inputs from its last set today, else from last time. */
+  function openExerciseFor(ex: Exercise) {
+    setOpenExercise(ex.id);
+    setEditing(null);
+    const today = setsFor(ex);
+    const from = today[today.length - 1] ?? lastTimeSets(previous, ex)[0];
+    if (from) {
+      setReps(String(from.reps ?? ""));
+      setWeight(String(from.weight_kg ?? ""));
+    }
+  }
 
   function startEdit(s: LoggedSet) {
     setEditing(s.set_number);
@@ -184,6 +223,10 @@ export default function WorkoutScreen() {
       if (waiting.length) throw new Error("Network request failed (earlier sets still queued)");
       await send(item);
       setLogged((prev) => merge(prev, [fromPending({ ...item, queuedAt: 0 })]));
+      const restSeconds = ex.rest_seconds;
+      if (editing == null && restSeconds) {
+        setRest((prev) => ({ total: restSeconds, key: (prev?.key ?? 0) + 1 }));
+      }
       setEditing(null);
       haptic.success();
     } catch (e) {
@@ -323,8 +366,10 @@ export default function WorkoutScreen() {
                 <Card key={ex.id}>
                   <Pressable
                     onPress={() => {
-                      setOpenExercise(open ? null : ex.id);
-                      setEditing(null);
+                      if (open) {
+                        setOpenExercise(null);
+                        setEditing(null);
+                      } else openExerciseFor(ex);
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: open }}
@@ -341,7 +386,12 @@ export default function WorkoutScreen() {
                             .join(" · ") || "No target set"}
                         </T>
                       </View>
-                      {done.length > 0 ? <Chip label={`${done.length} done`} tone="success" /> : null}
+                      {done.length > 0 ? (
+                        <Chip
+                          label={ex.sets ? `${done.length} / ${ex.sets}` : `${done.length} done`}
+                          tone={ex.sets && done.length >= ex.sets ? "success" : "surface"}
+                        />
+                      ) : null}
                       <Ionicons
                         name={open ? "chevron-up" : "chevron-down"}
                         size={17}
@@ -358,6 +408,26 @@ export default function WorkoutScreen() {
                           {ex.instructions}
                         </T>
                       ) : null}
+
+                      <Pressable
+                        onPress={() => router.push(`/exercise?name=${encodeURIComponent(ex.exercise_name)}`)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`History and records for ${ex.exercise_name}`}
+                        hitSlop={8}
+                        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" }, pressed ? { opacity: 0.6 } : null]}
+                      >
+                        <Ionicons name="stats-chart-outline" size={15} color={color.accentText} />
+                        <T variant="smallStrong" tone="accent">History & records</T>
+                      </Pressable>
+
+                      {(() => {
+                        const last = lastTimeSets(previous, ex);
+                        return last.length ? (
+                          <T variant="small" tone="faint">
+                            Last time: {last.map((p) => `${p.reps ?? "—"} × ${p.weight_kg ?? 0} kg`).join(" · ")}
+                          </T>
+                        ) : null;
+                      })()}
 
                       {done.length ? (
                         <View style={{ gap: space.xs }}>
@@ -398,7 +468,7 @@ export default function WorkoutScreen() {
                         </View>
                         <View style={{ flex: 1, gap: 4 }}>
                           <T variant="caption" tone="faint">
-                            WEIGHT (KG)
+                            Weight (kg)
                           </T>
                           <TextInput
                             value={weight}
@@ -430,6 +500,37 @@ export default function WorkoutScreen() {
         </ScrollView>
 
         <View style={{ paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm }}>
+          {rest ? (
+            <View style={s_.rest} accessibilityLiveRegion="polite">
+              <Row style={{ justifyContent: "space-between" }}>
+                <T variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>
+                  Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}
+                </T>
+                <Pressable onPress={() => setRest(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip rest">
+                  <T variant="smallStrong" tone="muted">Skip</T>
+                </Pressable>
+              </Row>
+              <ProgressBar progress={rest.total ? restLeft / rest.total : 0} style={{ marginTop: space.sm }} />
+            </View>
+          ) : sessionId ? (
+            <Row gap={space.sm} style={{ alignItems: "center" }}>
+              <T variant="caption" tone="faint">Rest</T>
+              {[60, 90, 120].map((secs) => (
+                <Pressable
+                  key={secs}
+                  onPress={() => setRest((prev) => ({ total: secs, key: (prev?.key ?? 0) + 1 }))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start a ${secs} second rest`}
+                  hitSlop={8}
+                  style={({ pressed }) => [s_.restChip, pressed ? { opacity: 0.6 } : null]}
+                >
+                  <T variant="smallStrong" tone="muted">
+                    {secs < 60 ? `${secs}s` : `${secs / 60}:${String(secs % 60).padStart(2, "0")}`}
+                  </T>
+                </Pressable>
+              ))}
+            </Row>
+          ) : null}
           {error ? (
             <View accessibilityLiveRegion="polite">
               <T variant="small" tone="danger">
@@ -469,11 +570,9 @@ function merge(base: LoggedSet[], next: LoggedSet[]) {
 
 const s_ = {
   num: {
+    ...glass.well,
     minHeight: 48,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.surface,
     paddingHorizontal: space.md,
     color: color.text,
     ...type.bodyStrong,
@@ -489,4 +588,16 @@ const s_ = {
     backgroundColor: color.surfaceRaised,
   },
   setRowOn: { borderWidth: 1, borderColor: color.accentBright },
+  rest: {
+    ...glass.pane,
+    padding: space.md,
+    borderRadius: radius.lg,
+  },
+  restChip: {
+    minHeight: 34,
+    justifyContent: "center",
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceRaised,
+  },
 } as const;

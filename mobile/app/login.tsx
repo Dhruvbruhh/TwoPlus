@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/lib/auth";
 import { Backdrop, Button, T, ui } from "../src/components/ui";
@@ -99,9 +101,7 @@ export default function LoginScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={s.brand}>
-              <View style={s.mark}>
-                <T variant="h1" style={{ color: color.onAccent, letterSpacing: -1 }}>+</T>
-              </View>
+              <Image source={require("../assets/icon.png")} style={s.mark} contentFit="contain" />
               <T variant="h1">TwoPlus</T>
             </View>
 
@@ -225,6 +225,15 @@ export default function LoginScreen() {
                   No account yet? Ask your gym to add you, or sign up at twoplus.fit. Your
                   membership links to this email automatically.
                 </T>
+
+                <Pressable
+                  onPress={() => void Linking.openURL("https://twoplus.fit/privacy")}
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  style={{ alignSelf: "center", minHeight: 44, justifyContent: "center" }}
+                >
+                  <T variant="smallStrong" tone="muted">Privacy policy</T>
+                </Pressable>
               </View>
             </View>
           </ScrollView>
@@ -247,9 +256,6 @@ const s = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 14,
-    backgroundColor: color.accent,
-    alignItems: "center",
-    justifyContent: "center",
     marginBottom: space.sm,
   },
   card: {

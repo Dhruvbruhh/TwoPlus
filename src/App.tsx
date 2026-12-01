@@ -89,6 +89,61 @@ type Member = {
   memberId?: string
   membershipId?: string
   photo?: string
+  dob?: string
+  guardianName?: string
+  guardianPhone?: string
+  guardianConsentAt?: string
+}
+
+/**
+ * Under-18 members need a parent or guardian's consent before their data is
+ * processed (DPDP Act s.9). Returns the fields to save, or null for an adult
+ * or an unknown age; throws if a minor's guardian details are incomplete.
+ */
+function guardianPatch(data: FormData, dob: string, prevConsentAt?: string) {
+  const age = ageFromDob(dob || null)
+  if (age === null || age >= 18) return null
+  const name = String(data.get("guardian_name") || "").trim()
+  const phone = String(data.get("guardian_phone") || "").trim()
+  if (!name || !phone || data.get("guardian_consent") !== "on") {
+    throw new Error(
+      "This member is under 18. Enter a parent or guardian's name and phone, and confirm they agreed, before saving.",
+    )
+  }
+  return {
+    guardian_name: name,
+    guardian_phone: phone,
+    guardian_consent_at: prevConsentAt || new Date().toISOString(),
+  }
+}
+
+/** Shown only while the date of birth makes the member under 18. */
+function GuardianFields({ dob, member }: { dob: string; member?: Member | null }) {
+  const age = ageFromDob(dob || null)
+  if (age === null || age >= 18) return null
+  return (
+    <fieldset className="guardian-fields">
+      <legend>Under 18: parent or guardian consent</legend>
+      <p className="muted">
+        The law needs a parent or guardian's consent before a child's details are kept. The member
+        app stays locked until this is recorded.
+      </p>
+      <div className="form-row">
+        <label>
+          Parent or guardian name
+          <Input name="guardian_name" required defaultValue={member?.guardianName} />
+        </label>
+        <label>
+          Their phone number
+          <Input name="guardian_phone" type="tel" required defaultValue={member?.guardianPhone} placeholder="+91" />
+        </label>
+      </div>
+      <label className="check">
+        <input type="checkbox" name="guardian_consent" required defaultChecked={!!member?.guardianConsentAt} />
+        They have agreed to the gym keeping this member's details
+      </label>
+    </fieldset>
+  )
 }
 
 type Module = {
@@ -229,9 +284,13 @@ export default function App() {
   // A member created by this form, kept so a retry after a later step failed
   // (plan assignment, enquiry update) does not register the person twice.
   const createdInForm = useRef<string | null>(null)
+  // The date of birth typed in the open member form; drives the guardian fields.
+  const [dobDraft, setDobDraft] = useState("")
   useEffect(() => {
     requestId.current = crypto.randomUUID()
     createdInForm.current = null
+    setDobDraft(modal === "Edit member" ? (profile?.dob ?? "") : "")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modal])
   const [page, setPage] = useState(1)
   const [moduleTick, setModuleTick] = useState(0)
@@ -441,6 +500,10 @@ export default function App() {
           memberId: row.id,
           membershipId: ms?.id,
           photo: row.photo_url ?? undefined,
+          dob: row.date_of_birth ?? undefined,
+          guardianName: row.guardian_name ?? undefined,
+          guardianPhone: row.guardian_phone ?? undefined,
+          guardianConsentAt: row.guardian_consent_at ?? undefined,
         }
       })
       setMembers(rows)
@@ -2665,6 +2728,8 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       const [first, ...rest] = rawName.split(/\s+/)
                       const planName = String(data.get("plan") || "Unassigned")
                       const chosen = plans.find((p) => p.name === planName)
+                      const dob = String(data.get("dob") || "")
+                      const guardian = guardianPatch(data, dob)
                       const created = createdInForm.current
                         ? { id: createdInForm.current }
                         : await api.createMember(orgId, {
@@ -2677,6 +2742,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                             photo_url: String(data.get("photo") || "").trim() || undefined,
                           })
                       createdInForm.current = created.id
+                      if (guardian) await api.updateMember(created.id, guardian)
                       if (chosen) {
                         const start = String(data.get("joined") || "") ||
                           new Date().toISOString().slice(0, 10)
@@ -2907,7 +2973,13 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     } else if (modal === "Edit member" && profile?.memberId) {
                       const rawName = String(data.get("name") || "").trim()
                       const [first, ...rest] = rawName.split(/\s+/)
+                      const guardian = guardianPatch(
+                        data,
+                        String(data.get("dob") || ""),
+                        profile.guardianConsentAt,
+                      )
                       await api.updateMember(profile.memberId, {
+                        ...guardian,
                         first_name: first || rawName,
                         last_name: rest.join(" "),
                         email: String(data.get("email") || "") || null,
@@ -3287,8 +3359,15 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     </div>
                     <label>
                       Date of birth
-                      <Input type="date" name="dob" />
+                      <Input
+                        type="date"
+                        name="dob"
+                        required
+                        value={dobDraft}
+                        onChange={(e) => setDobDraft(e.target.value)}
+                      />
                     </label>
+                    <GuardianFields dob={dobDraft} />
                     <label>
                       Membership plan
                       <Select name="plan">
@@ -3680,8 +3759,14 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     </div>
                     <label>
                       Date of birth
-                      <Input type="date" name="dob" />
+                      <Input
+                        type="date"
+                        name="dob"
+                        value={dobDraft}
+                        onChange={(e) => setDobDraft(e.target.value)}
+                      />
                     </label>
+                    <GuardianFields dob={dobDraft} member={profile} />
                     <label>
                       Profile photo URL (optional)
                       <Input

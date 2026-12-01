@@ -137,3 +137,53 @@ export function savedAt(ms: number, now = Date.now()) {
   const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   return dayKey(d) === dayKey(new Date(now)) ? `saved ${time}` : `saved ${shortDate(d.toISOString())}, ${time}`;
 }
+
+/**
+ * The sets of the most recent earlier session that included this exercise
+ * ("last time"). `rows` must be newest session first; matches by exercise id,
+ * or by name for rows logged without one.
+ */
+export function lastTimeSets<
+  T extends { session_id: string; exercise_id: string | null; exercise_name: string; set_number: number },
+>(rows: T[], exercise: { id: string; exercise_name: string }) {
+  const mine = rows.filter((r) => (r.exercise_id ? r.exercise_id === exercise.id : r.exercise_name === exercise.exercise_name));
+  if (!mine.length) return [];
+  const session = mine[0].session_id;
+  return mine.filter((r) => r.session_id === session).sort((a, b) => a.set_number - b.set_number);
+}
+
+/**
+ * Monday-to-Sunday of the week containing `today` (a "YYYY-MM-DD" day key),
+ * each marked trained or visited from the given day keys.
+ */
+export function weekStrip(today: string, trainedDays: string[], visitDays: string[]) {
+  const trained = new Set(trainedDays);
+  const visited = new Set(visitDays);
+  const [y, m, d] = today.split("-").map(Number);
+  const base = new Date(Date.UTC(y, m - 1, d));
+  const offset = (base.getUTCDay() + 6) % 7; // Monday = 0
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(base.getTime() + (i - offset) * 86400000).toISOString().slice(0, 10);
+    return {
+      day,
+      letter: "MTWTFSS"[i],
+      isToday: day === today,
+      isFuture: day > today,
+      trained: trained.has(day),
+      visited: visited.has(day),
+    };
+  });
+}
+
+/**
+ * True when a "YYYY-MM-DD" date of birth makes someone under 18 on `today`
+ * (also a day key). Unknown or unreadable dates are not treated as minors.
+ */
+export function isMinor(dob: string | null | undefined, today: string) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}/.test(dob)) return false;
+  const [y, m, d] = dob.slice(0, 10).split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  let age = ty - y;
+  if (tm < m || (tm === m && td < d)) age--;
+  return age < 18;
+}
