@@ -95,9 +95,9 @@ export const radius = {
  * read as designed rather than default.
  */
 export const type = {
-  display: { fontSize: 40, lineHeight: 44, fontWeight: "700" as const, letterSpacing: -1 },
-  h1: { fontSize: 28, lineHeight: 34, fontWeight: "700" as const, letterSpacing: -0.6 },
-  h2: { fontSize: 22, lineHeight: 28, fontWeight: "600" as const, letterSpacing: -0.4 },
+  display: { fontSize: 46, lineHeight: 48, fontWeight: "700" as const, letterSpacing: -1.6 },
+  h1: { fontSize: 32, lineHeight: 37, fontWeight: "700" as const, letterSpacing: -1 },
+  h2: { fontSize: 23, lineHeight: 29, fontWeight: "600" as const, letterSpacing: -0.5 },
   h3: { fontSize: 17, lineHeight: 23, fontWeight: "600" as const, letterSpacing: -0.2 },
   body: { fontSize: 15, lineHeight: 21, fontWeight: "400" as const },
   bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: "600" as const },
@@ -156,6 +156,10 @@ export const glass = {
     borderColor: "rgba(255,255,255,0.18)",
     backgroundImage: sheen,
     boxShadow: `0 14px 40px rgba(0,0,0,0.45), ${rim}`,
+  },
+  // Primary action: a lit white capsule with a soft glow, the one bright thing.
+  glow: {
+    boxShadow: "0 8px 24px rgba(0,0,0,0.4), 0 0 28px rgba(255,255,255,0.22)",
   },
   // Text fields: recessed into the glass rather than raised.
   well: {

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { BlurView } from "expo-blur";
 import type { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +32,7 @@ export function GlassDock({ state, descriptors, emitter, navigateToTab }: TabBar
   return (
     <View pointerEvents="box-none" style={[s.wrap, { bottom: Math.max(insets.bottom, 10) + 4 }]}>
       <View style={s.dock} accessibilityRole="tablist">
+        <BlurView intensity={48} tint="dark" style={StyleSheet.absoluteFill} pointerEvents="none" />
         {routes.map((route, i) => {
           const { options } = descriptors[route.key];
           const focused = i === activeIdx;
@@ -106,8 +108,10 @@ const s = StyleSheet.create({
   wrap: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 100, elevation: 100 },
   dock: {
     ...glass.bar,
-    // Nearly solid: nothing blurs what scrolls under it on Android, so bright text would show through.
-    backgroundColor: "rgba(16,18,21,0.98)",
+    // Real blur now sits behind, so the tint can be translucent and the
+    // content underneath frosts through instead of being hidden.
+    backgroundColor: "rgba(16,18,21,0.55)",
+    overflow: "hidden",
     flexDirection: "row",
     alignItems: "center",
     gap: GAP,

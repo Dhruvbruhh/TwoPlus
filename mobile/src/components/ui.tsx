@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
 import { color, glass, gutter, HIT, motion, radius, space, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
@@ -131,6 +132,16 @@ export function Backdrop() {
   );
 }
 
+/**
+ * Real frosted-glass fill: blurs whatever sits behind it. Lives as an
+ * absolute-fill layer inside an overflow-hidden, rounded surface, with the
+ * content drawn after it. Used on the floating nav and the login card, the two
+ * surfaces with scrolling content behind them.
+ */
+export function Frost({ intensity = 36, tint = "dark", style }: { intensity?: number; tint?: "dark" | "light" | "default"; style?: StyleProp<ViewStyle> }) {
+  return <BlurView intensity={intensity} tint={tint} style={[StyleSheet.absoluteFill, style]} pointerEvents="none" />;
+}
+
 export function Card({
   children,
   style,
@@ -238,7 +249,7 @@ export function Button({
   // Capsules: primary is a lit white capsule, the rest are pieces of glass.
   const look: ViewStyle =
     variant === "primary"
-      ? s.buttonPrimary
+      ? { ...s.buttonPrimary, ...glass.glow }
       : variant === "secondary"
         ? glass.control
         : variant === "danger"

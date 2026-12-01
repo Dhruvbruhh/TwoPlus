@@ -14,7 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/lib/auth";
-import { Backdrop, Button, T, ui } from "../src/components/ui";
+import { Backdrop, Button, Frost, T, ui } from "../src/components/ui";
 import { color, glass, gutter, radius, space, type } from "../src/lib/theme";
 
 /**
@@ -106,6 +106,7 @@ export default function LoginScreen() {
             </View>
 
             <View style={s.card}>
+              <Frost intensity={40} />
               <T variant="h2">Sign in</T>
               <T variant="small" tone="muted" style={{ marginTop: 4 }}>
                 Use the email your gym has on file.
@@ -260,6 +261,8 @@ const s = StyleSheet.create({
   },
   card: {
     ...glass.bar,
+    backgroundColor: "rgba(18,20,23,0.5)",
+    overflow: "hidden",
     borderRadius: radius.xxl,
     borderCurve: "continuous",
     padding: space.xxl,
