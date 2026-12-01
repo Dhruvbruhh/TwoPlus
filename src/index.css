@@ -3283,4 +3283,215 @@ html[data-mode="light"] .spotlight-nav a[data-active="false"]:hover {
   padding: 0 !important;
 }
 
+/* ---------- 27. Premium glass pass ----------
+   Added at the end so it wins: thicker frost, a lit top rim, and a two-layer
+   shadow. Each block leaves colour to the dark theme only. */
 
+/* 1. Frosted panels. The inset rim is written twice: --inset-hi first so a
+   theme can override it, then the literal edge. */
+.board-card,
+.board-chart-card,
+.board-side,
+.board-table {
+  border-color: var(--hairline-2);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 24px 60px -12px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    var(--inset-hi);
+}
+
+/* 2. Hover: a 2px lift and a longer shadow. Only on devices with a real
+   pointer, so a tap does not leave a card stuck in the lifted state. */
+@media (hover: hover) {
+  .board-card,
+  .board-chart-card,
+  .board-side {
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .board-card:hover,
+  .board-chart-card:hover,
+  .board-side:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--hairline-2) 60%, #fff 40%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.09) inset,
+      0 32px 72px -14px rgba(0, 0, 0, 0.62),
+      0 4px 12px rgba(0, 0, 0, 0.34),
+      var(--inset-hi);
+  }
+}
+
+/* 3. Figures: bigger, tighter, optically aligned. 700 rather than the house
+   650 because at 44px the lighter weight starts to look soft. */
+.board-hero-stats strong {
+  font-size: clamp(34px, 3.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+.board-hero-stats > div {
+  padding: 20px 22px;
+  gap: 4px;
+}
+
+.board-hero-stats span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The band itself gets the same rim, so it reads as one continuous surface. */
+.board-hero {
+  border: 1px solid var(--hairline-2);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 30px 70px -16px rgba(0, 0, 0, 0.6);
+}
+
+/* 4. Filter pills: active state gets a white halo rather than a fill change,
+   which would fight the glass around it. */
+html[data-mode="dark"] .board-filter:hover {
+  border-color: color-mix(in srgb, var(--hairline-2) 55%, #fff 45%);
+  background: var(--field-hover);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+html[data-mode="dark"] .board-filter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.1) inset;
+}
+
+/* The chart's own line and area sit on the frost: lift the accent and soften
+   the grid so the data reads above the surface texture. */
+.board-grid {
+  stroke: color-mix(in srgb, var(--hairline) 70%, transparent);
+}
+
+.board-line-accent {
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lime) 35%, transparent));
+}
+
+/* Row rules inside the table card: one step dimmer than the card edge. */
+.board-row {
+  border-top-color: color-mix(in srgb, var(--hairline) 64%, transparent);
+}
+
+
+/* ---------- 27. Premium glass pass ----------
+   Added at the end so it wins: thicker frost, a lit top rim, and a two-layer
+   shadow. Each block leaves colour to the dark theme only. */
+
+/* 1. Frosted panels. The inset rim is written twice: --inset-hi first so a
+   theme can override it, then the literal edge. */
+.board-card,
+.board-chart-card,
+.board-side,
+.board-table {
+  border-color: var(--hairline-2);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 24px 60px -12px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    var(--inset-hi);
+}
+
+/* 2. Hover: a 2px lift and a longer shadow. Only on devices with a real
+   pointer, so a tap does not leave a card stuck in the lifted state. */
+@media (hover: hover) {
+  .board-card,
+  .board-chart-card,
+  .board-side {
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .board-card:hover,
+  .board-chart-card:hover,
+  .board-side:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--hairline-2) 60%, #fff 40%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.09) inset,
+      0 32px 72px -14px rgba(0, 0, 0, 0.62),
+      0 4px 12px rgba(0, 0, 0, 0.34),
+      var(--inset-hi);
+  }
+}
+
+/* 3. Figures: bigger, tighter, optically aligned. 700 rather than the house
+   650 because at 44px the lighter weight starts to look soft. */
+.board-hero-stats strong {
+  font-size: clamp(34px, 3.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+.board-hero-stats > div {
+  padding: 20px 22px;
+  gap: 4px;
+}
+
+.board-hero-stats span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The band itself gets the same rim, so it reads as one continuous surface. */
+.board-hero {
+  border: 1px solid var(--hairline-2);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 30px 70px -16px rgba(0, 0, 0, 0.6);
+}
+
+/* 4. Filter pills: active state gets a white halo rather than a fill change,
+   which would fight the glass around it. */
+html[data-mode="dark"] .board-filter:hover {
+  border-color: color-mix(in srgb, var(--hairline-2) 55%, #fff 45%);
+  background: var(--field-hover);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+html[data-mode="dark"] .board-filter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.1) inset;
+}
+
+/* The chart's own line and area sit on the frost: lift the accent and soften
+   the grid so the data reads above the surface texture. */
+.board-grid {
+  stroke: color-mix(in srgb, var(--hairline) 70%, transparent);
+}
+
+.board-line-accent {
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lime) 35%, transparent));
+}
+
+/* Row rules inside the table card: one step dimmer than the card edge. */
+.board-row {
+  border-top-color: color-mix(in srgb, var(--hairline) 64%, transparent);
+}
