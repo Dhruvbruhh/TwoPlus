@@ -1,0 +1,3 @@
+# Cloudflare Pages: SPA fallback. Real files are served first; any other path
+# returns index.html so React Router handles it client-side.
+/*    /index.html   200
