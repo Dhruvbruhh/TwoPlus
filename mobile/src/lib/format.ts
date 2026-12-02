@@ -131,11 +131,15 @@ export function nextSetNumber(sets: { set_number: number }[]) {
   return sets.reduce((max, s) => Math.max(max, s.set_number), 0) + 1;
 }
 
-/** "saved 14:05" or "saved 3 Nov, 14:05" for an offline copy. */
-export function savedAt(ms: number, now = Date.now()) {
+/**
+ * "2 Dec, 14:05" for an offline copy. The date is always shown: a copy from
+ * this morning is still stale by the afternoon, and money must say which day
+ * it describes.
+ */
+export function savedAt(ms: number) {
   const d = new Date(ms);
   const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  return dayKey(d) === dayKey(new Date(now)) ? `saved ${time}` : `saved ${shortDate(d.toISOString())}, ${time}`;
+  return `${shortDate(d.toISOString())}, ${time}`;
 }
 
 /**

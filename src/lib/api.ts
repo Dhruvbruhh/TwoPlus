@@ -365,9 +365,9 @@ export async function assignMembership(
 }
 
 // A renewal moves the end date and logs what changed in one server
-// transaction (renew_membership, 0006). The log row is what lets an owner
-// answer "when did he renew, and for how much" later. With 0018 the request
-// id makes a retried submit return the first result instead of renewing twice.
+// transaction (renew_membership, 0018). The request id makes a retried submit
+// return the first result instead of renewing twice. There is no client-side
+// fallback: two separate writes could leave a date with no history row.
 export async function updateMembershipExpiry(
   membershipId: string,
   endDate: string,
@@ -381,15 +381,19 @@ export async function updateMembershipExpiry(
     .single();
   throwIf(readError, "Could not load the membership");
   if (!current) throw err("That membership no longer exists");
-  const args = {
+  const { error } = await supabase.rpc("renew_membership", {
     p_organization_id: current.organization_id,
     p_membership_id: membershipId,
     p_new_end_date: endDate,
     p_amount_minor: opts.amount_minor ?? 0,
     p_note: opts.note?.trim() || null,
-  };
-  let { error } = await supabase.rpc("renew_membership", { ...args, p_request_id: opts.request_id ?? null });
-  if (missingFunction(error)) ({ error } = await supabase.rpc("renew_membership", args));
+    p_request_id: opts.request_id ?? null,
+  });
+  if (missingFunction(error)) {
+    throw err(
+      "Renewing a membership needs the transactional renewal function. Migration 0018 has not been applied to this database yet.",
+    );
+  }
   throwIf(error, "Could not renew the membership");
 }
 
@@ -691,8 +695,9 @@ export async function updateEnquiry(
 }
 
 // Creates (or re-links) the member, assigns the optional plan and marks the
-// enquiry converted in one transaction (0018). Returns null when the database
-// does not have convert_enquiry yet, so the caller can use the older steps.
+// enquiry converted in one transaction (0018/0022). The operation id makes a
+// retry return the same member. There is no multi-step fallback: a failure
+// halfway through would leave a member with no linked enquiry.
 export async function convertEnquiry(input: {
   enquiry_id: string;
   first_name?: string;
@@ -700,7 +705,8 @@ export async function convertEnquiry(input: {
   plan_id?: string | null;
   start_date?: string | null;
   end_date?: string | null;
-}): Promise<Member | null> {
+  request_id?: string;
+}): Promise<Member> {
   const { data, error } = await getSupabase().rpc("convert_enquiry", {
     p_enquiry_id: input.enquiry_id,
     p_first_name: input.first_name ?? null,
@@ -708,8 +714,13 @@ export async function convertEnquiry(input: {
     p_plan_id: input.plan_id ?? null,
     p_start_date: input.start_date ?? null,
     p_end_date: input.end_date ?? null,
+    p_request_id: input.request_id ?? null,
   });
-  if (missingFunction(error)) return null;
+  if (missingFunction(error)) {
+    throw err(
+      "Converting an enquiry needs the transactional conversion function. Migration 0022 has not been applied to this database yet.",
+    );
+  }
   throwIf(error, "Could not convert the enquiry");
   return data as Member;
 }
@@ -976,18 +987,23 @@ export async function listOrgMembers(orgId: string): Promise<OrgMemberRow[]> {
   return (data ?? []) as OrgMemberRow[];
 }
 
-// RLS allows this for the workspace owner only; everyone else gets a policy error.
+// RLS allows this for the workspace owner only. A blocked update returns zero
+// rows without an error, so treat that as a refusal instead of success.
 export async function updateOrgMemberRole(
   orgId: string,
   userId: string,
   role: OrgRole,
 ): Promise<void> {
-  const { error } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from("organization_members")
     .update({ role })
     .eq("organization_id", orgId)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("user_id");
   throwIf(error, "Could not change that role");
+  if (!data?.length) {
+    throw err("Only the workspace owner can change access roles.");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1645,12 +1661,10 @@ export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
   return (data ?? []) as unknown as InvoiceListRow[];
 }
 
-// The invoice number is the only client-supplied identifier in the table and it
-// must be unique per gym. Counting the year's existing rows gives a readable
-// series; the unique constraint is the real guard, so a concurrent create fails
-// loudly instead of overwriting.
-// shortcut: number derives from a count, so a deleted invoice can reuse a
-// number; switch to a per-org counter table if numbering must never repeat.
+// The invoice number must be unique per gym. It comes from a per-gym, per-year
+// counter row taken with FOR UPDATE, so two concurrent creates queue instead of
+// reading the same count. The request id makes a retried create return the first
+// invoice. There is no client-side numbering fallback for the same reason.
 export async function createInvoice(
   orgId: string,
   input: {
@@ -1663,9 +1677,7 @@ export async function createInvoice(
     request_id?: string;
   },
 ): Promise<Invoice> {
-  const supabase = getSupabase();
-  // 0018: numbered from a locked per-gym counter, replay-safe by request id.
-  const rpc = await supabase.rpc("create_invoice", {
+  const { data, error } = await getSupabase().rpc("create_invoice", {
     p_organization_id: orgId,
     p_member_id: input.member_id,
     p_total_minor: input.total_minor,
@@ -1675,32 +1687,11 @@ export async function createInvoice(
     p_notes: input.notes?.trim() || null,
     p_request_id: input.request_id ?? null,
   });
-  if (!rpc.error) return rpc.data as Invoice;
-  if (!missingFunction(rpc.error)) throwIf(rpc.error, "Could not create the invoice");
-  const { data: userData } = await supabase.auth.getUser();
-  const year = new Date().getFullYear();
-  const prefix = `INV-${year}-`;
-  const { count, error: countError } = await supabase
-    .from("invoices")
-    .select("id", { count: "exact", head: true })
-    .eq("organization_id", orgId)
-    .like("invoice_number", `${prefix}%`);
-  throwIf(countError, "Could not number the invoice");
-  const { data, error } = await supabase
-    .from("invoices")
-    .insert({
-      organization_id: orgId,
-      member_id: input.member_id,
-      membership_id: input.membership_id ?? null,
-      invoice_number: `${prefix}${String((count ?? 0) + 1).padStart(4, "0")}`,
-      issued_on: input.issued_on || new Date().toISOString().slice(0, 10),
-      due_on: input.due_on || null,
-      total_minor: input.total_minor,
-      notes: input.notes?.trim() || null,
-      created_by: userData.user?.id ?? null,
-    })
-    .select("*")
-    .single();
+  if (missingFunction(error)) {
+    throw err(
+      "Raising an invoice needs the transactional invoice function. Migration 0018 has not been applied to this database yet.",
+    );
+  }
   throwIf(error, "Could not create the invoice");
   return data as Invoice;
 }
@@ -1713,7 +1704,11 @@ export async function voidInvoice(invoiceId: string): Promise<void> {
     .eq("id", invoiceId)
     .select("id");
   throwIf(error, "Could not void the invoice");
-  if (!data?.length) throw err("You cannot void this invoice");
+  if (!data?.length) {
+    throw err(
+      "Only an owner, manager or finance can void this invoice, or it no longer exists.",
+    );
+  }
 }
 
 // Owner-only, destructive, and irreversible. Requires migration 0010, which adds

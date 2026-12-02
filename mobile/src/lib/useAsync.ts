@@ -43,7 +43,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], cacheKey
           const cached = await cacheGet<{ at: number; value: T }>(storeKey);
           if (cached?.value != null && mine === gen.current) {
             setData(cached.value);
-            setError(`Offline — showing your copy ${savedAt(cached.at)}. Figures may have changed since. (${message})`);
+            setError(`Showing your saved copy as of ${savedAt(cached.at)}. Figures may have changed since. (${message})`);
             return;
           }
         }

@@ -78,9 +78,17 @@ test("wipe reaches the offline cache: useAsync stores under CACHE_PREFIX, keys a
   }
 });
 
-test("account switch: a different user on this device wipes the previous member's data", () => {
-  assert.match(authSrc, /if \(last && last !== uid\) await wipeLocalMemberData\(\)/);
+test("account switch: a different user wipes the previous member's data, unsent writes are shown first", () => {
+  assert.match(authSrc, /const previous = await previousAccount\(uid\)/);
+  assert.match(authSrc, /setSwitchConflict\(\{ uid, previousMemberId: previous\.memberId, items: previous\.items \}\)/);
+  // "keep" leaves that account's queue alone; "discard" removes every queue.
+  assert.match(authSrc, /if \(action === "keep"\) await wipeForAccountSwitch\(conflict\.previousMemberId\)/);
+  assert.match(authSrc, /else await wipeLocalMemberData\(\)/);
+  assert.match(dataSrc, /export async function wipeForAccountSwitch/);
   assert.match(dataSrc, /k\.startsWith\(OUTBOX_PREFIX\)/);
+  const layout = readFileSync(new URL("../app/_layout.tsx", import.meta.url), "utf8");
+  assert.match(layout, /if \(switchConflict\) return <SwitchPrompt/);
+  assert.match(layout, /\{item\.label\}/);
 });
 
 test("android: Screen passes a bare RefreshControl (a wrapper drops the cloned children and blanks every tab)", () => {

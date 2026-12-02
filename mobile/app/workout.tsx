@@ -20,6 +20,7 @@ import {
   getActiveWorkoutPlan,
   getPreviousSets,
   getSets,
+  replayPending,
   startSession,
   logSet,
   type Exercise,
@@ -30,12 +31,13 @@ import { haptic, useReducedMotion } from "../src/lib/feedback";
 import { displayToKg, kgToDisplay, roundWeight, sessionPRs, volumeOf, type SessionPR } from "../src/lib/fitness";
 import { usePrefs } from "../src/lib/prefs";
 import {
-  drain,
   isNetworkError,
   readOutbox,
-  withPending,
+  withPendingSet,
   writeOutbox,
+  type OutboxItem,
   type PendingSet,
+  type SetFields,
 } from "../src/lib/outbox";
 import { Backdrop, Button, Card, Chip, EmptyState, ProgressBar, Row, Skeleton, T } from "../src/components/ui";
 import { PressableScale, Reveal, SwipeToComplete } from "../src/components/Motion";
@@ -83,7 +85,7 @@ export default function WorkoutScreen() {
   const [saving, setSaving] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [logged, setLogged] = useState<LoggedSet[]>([]);
-  const [pending, setPending] = useState<PendingSet[]>([]);
+  const [pending, setPending] = useState<OutboxItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   // Sets from earlier sessions, newest first: the "last time" numbers.
   const [previous, setPrevious] = useState<PreviousSet[]>([]);
@@ -105,34 +107,18 @@ export default function WorkoutScreen() {
     [member?.id],
   );
 
-  const send = useCallback(
-    (p: Omit<PendingSet, "queuedAt">) =>
-      logSet({
-        sessionId: p.sessionId,
-        exerciseId: p.exerciseId,
-        exerciseName: p.exerciseName,
-        setNumber: p.setNumber,
-        reps: p.reps,
-        weightKg: p.weightKg,
-      }),
-    [],
-  );
-
-  /** Replays queued sets; returns what is still waiting. */
+  /** Replays queued writes; returns what is still waiting. */
   const flush = useCallback(async () => {
-    if (!member) return [];
-    const queued = await readOutbox(member.id);
-    if (!queued.length) return queued;
-    const { left, error: why } = await drain(queued, send);
-    await writeOutbox(member.id, left);
+    if (!member) return [] as OutboxItem[];
+    const { left, sent, error: why } = await replayPending(member.id, member.organization_id);
     setPending(left);
-    const sent = queued.slice(0, queued.length - left.length);
-    if (sent.length) {
-      setLogged((prev) => merge(prev, sent.map(fromPending)));
+    const sets = sent.filter((p): p is PendingSet => p.kind === "set");
+    if (sets.length) {
+      setLogged((prev) => merge(prev, sets.map(fromPending)));
     }
-    if (why && !isNetworkError(why)) setError(`A queued set was refused: ${why}`);
+    if (why && !isNetworkError(why)) setError(`A queued change was refused: ${why}`);
     return left;
-  }, [member, send]);
+  }, [member]);
 
   // Create or resume today's session once the plan is known.
   useEffect(() => {
@@ -196,10 +182,11 @@ export default function WorkoutScreen() {
   }, [flash]);
 
   const exercises: Exercise[] = plan.data?.exercises ?? [];
-  const all = merge(logged, pending.map(fromPending));
+  const pendingSets = pending.filter((p): p is PendingSet => p.kind === "set");
+  const all = merge(logged, pendingSets.map(fromPending));
   const setsFor = (ex: Exercise) =>
     all.filter((s) => (s.exercise_id ? s.exercise_id === ex.id : s.exercise_name === ex.exercise_name));
-  const isPending = (n: number) => pending.some((p) => p.setNumber === n);
+  const isPending = (n: number) => pendingSets.some((p) => p.setNumber === n);
   const targetSets = exercises.reduce((n, ex) => n + (ex.sets ?? 0), 0);
 
   /** Opening an exercise starts the inputs from its last set today, else from last time. */
@@ -235,7 +222,7 @@ export default function WorkoutScreen() {
     }
     // Stored in kilograms whatever the member reads.
     const w = roundWeight(displayToKg(entered, imperial), false);
-    const item: Omit<PendingSet, "queuedAt"> = {
+    const item: SetFields = {
       sessionId,
       exerciseId: ex.id,
       exerciseName: ex.exercise_name,
@@ -246,11 +233,11 @@ export default function WorkoutScreen() {
     setSaving(true);
     setError(null);
     try {
-      // Queued sets go first so numbering and order stay intact.
+      // Queued writes go first so numbering and order stay intact.
       const waiting = await flush();
-      if (waiting.length) throw new Error("Network request failed (earlier sets still queued)");
-      await send(item);
-      const nextLogged = merge(logged, [fromPending({ ...item, queuedAt: 0 })]);
+      if (waiting.length) throw new Error("Network request failed (earlier changes still queued)");
+      await logSet(item);
+      const nextLogged = merge(logged, [fromPending(item)]);
       setLogged(nextLogged);
       const restSeconds = ex.rest_seconds;
       if (editing == null && restSeconds) {
@@ -271,7 +258,7 @@ export default function WorkoutScreen() {
       const message = e instanceof Error ? e.message : "Could not save that set.";
       if (isNetworkError(message)) {
         try {
-          const next = withPending(await readOutbox(member.id), item);
+          const next = withPendingSet(await readOutbox(member.id), item);
           await writeOutbox(member.id, next);
           setPending(next);
           setEditing(null);
@@ -321,7 +308,7 @@ export default function WorkoutScreen() {
   }
 
   const total = all.length;
-  const waiting = pending.length;
+  const waiting = pendingSets.length;
   function confirmClose() {
     if (total === 0) {
       router.back();
@@ -383,7 +370,7 @@ export default function WorkoutScreen() {
             <T variant="small" tone="muted" style={{ marginTop: 2 }}>
               {all.length} {all.length === 1 ? "set" : "sets"} logged
               {targetSets ? ` of ${targetSets}` : ""}
-              {pending.length ? ` · ${pending.length} waiting to sync` : ""}
+              {pendingSets.length ? ` · ${pendingSets.length} waiting to sync` : ""}
             </T>
             {targetSets ? (
               <ProgressBar progress={Math.min(1, all.length / targetSets)} style={{ marginTop: space.md }} />
@@ -763,7 +750,7 @@ function trimWeight(value: number) {
   return String(Math.round(value * 10) / 10);
 }
 
-function fromPending(p: PendingSet): LoggedSet {
+function fromPending(p: SetFields): LoggedSet {
   return {
     exercise_id: p.exerciseId,
     exercise_name: p.exerciseName,

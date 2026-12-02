@@ -20,6 +20,7 @@
     "desktop:icon": "node scripts/make-icon.mjs",
     "desktop:package": "npm run build && npm run desktop:icon && electron-packager . TwoPlus --platform=win32 --arch=x64 --out=release --overwrite --asar --icon=build/icon.ico --app-version=1.0.0 --win32metadata.CompanyName=TwoPlus --appCopyright=\"Copyright (C) 2026 TwoPlus\" --ignore=\"^/(?!(dist|electron)(/|$)|package\\.json$)\"",
     "test:db": "node --test supabase/tests/*.test.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

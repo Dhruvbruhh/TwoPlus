@@ -23,6 +23,7 @@ import {
   itemByLabel,
   pathFor,
 } from "@/lib/navigation"
+import { parseMemberCsv, phoneKey, type MemberImportRow } from "@/lib/member-import"
 import { useAuth } from "@/lib/auth"
 import { useOrg } from "@/lib/org"
 import { usePlatformAdmin } from "@/lib/use-platform-admin"
@@ -274,6 +275,8 @@ export default function App() {
   const [plan, setPlan] = useState("All plans")
   const [selected, setSelected] = useState<string[]>([])
   const [profile, setProfile] = useState<Member | null>(null)
+  const [importRows, setImportRows] = useState<MemberImportRow[]>([])
+  const [importFile, setImportFile] = useState("")
   const [modal, setModal] = useState("")
   const [modalError, setModalError] = useState("")
   const [modalBusy, setModalBusy] = useState(false)
@@ -289,6 +292,8 @@ export default function App() {
   useEffect(() => {
     requestId.current = crypto.randomUUID()
     createdInForm.current = null
+    setImportRows([])
+    setImportFile("")
     setDobDraft(modal === "Edit member" ? (profile?.dob ?? "") : "")
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modal])
@@ -353,6 +358,26 @@ export default function App() {
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [bellOpen])
+  // On a phone the on-screen keyboard shrinks the visual viewport without
+  // shrinking the layout viewport, so a fixed dialog can end up under the
+  // keyboard. Publish the visual viewport size; the modal CSS uses it.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const sync = () => {
+      document.documentElement.style.setProperty("--vv-height", `${vv.height}px`)
+      document.documentElement.style.setProperty("--vv-top", `${vv.offsetTop}px`)
+    }
+    sync()
+    vv.addEventListener("resize", sync)
+    vv.addEventListener("scroll", sync)
+    return () => {
+      vv.removeEventListener("resize", sync)
+      vv.removeEventListener("scroll", sync)
+      document.documentElement.style.removeProperty("--vv-height")
+      document.documentElement.style.removeProperty("--vv-top")
+    }
+  }, [])
   // Marking read only touches read_at, so patch the row locally instead of
   // reloading every table in the workspace.
   const unreadCount = reminders.filter((r) => !r.read_at).length
@@ -1133,6 +1158,18 @@ export default function App() {
 // RLS (0006). Receptionist may raise invoices but the void button must not
 // appear for them: RLS would silently reject the write.
 const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.role)
+  const chooseImportFile = async (file: File) => {
+    setImportFile(file.name)
+    setModalError("")
+    try {
+      setImportRows(parseMemberCsv(await file.text()))
+    } catch (err) {
+      setImportRows([])
+      setModalError(
+        err instanceof Error ? err.message : "Could not read that CSV file.",
+      )
+    }
+  }
   return (
     <div className={`app ${active === "Overview" ? "summary-view" : ""}`}>
       <nav className="app-side-nav" aria-label="Main navigation">
@@ -1359,6 +1396,12 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
               </p>
             </div>
             <div className="heading-actions">
+              {active === "Members" && canWrite && (
+                <Button secondary onClick={() => setModal("Import members")}>
+                  <Icon name="members" size={15} />
+                  Import CSV
+                </Button>
+              )}
               {![
                 "Community",
                 "Marketplace",
@@ -1371,7 +1414,8 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   Export
                 </Button>
               )}
-              {!["Settings", "Reports", "Workspace manual"].includes(active) && (
+              {!["Settings", "Reports", "Workspace manual"].includes(active) &&
+                (active !== "Access & roles" || isOwner) && (
                 <Button
                 disabled={!canWrite}
                 title={canWrite ? undefined : "Your role cannot add records here"}
@@ -1705,12 +1749,12 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   <tbody>
                     {reports.map((r) => (
                       <tr key={r.month}>
-                        <td>{r.label}</td>
-                        <td>{formatMoney(r.collectedMinor, org?.organization.currency)}</td>
-                        <td>{formatMoney(r.pendingMinor, org?.organization.currency)}</td>
-                        <td>{formatMoney(r.expensesMinor, org?.organization.currency)}</td>
-                        <td>{r.visits}</td>
-                        <td>{r.newMembers}</td>
+                        <td data-label="Month">{r.label}</td>
+                        <td data-label="Collected">{formatMoney(r.collectedMinor, org?.organization.currency)}</td>
+                        <td data-label="Pending">{formatMoney(r.pendingMinor, org?.organization.currency)}</td>
+                        <td data-label="Expenses">{formatMoney(r.expensesMinor, org?.organization.currency)}</td>
+                        <td data-label="Visits">{r.visits}</td>
+                        <td data-label="New members">{r.newMembers}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1834,16 +1878,14 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         Settle payment
                       </Button>
                     )}
-                    {active === "Invoices" && (
+                    {active === "Invoices" && canVoidInvoice && (
                       <Button
                         secondary
-                        disabled={!invoices.length || !canVoidInvoice}
+                        disabled={!invoices.length}
                         title={
-                          !canVoidInvoice
-                            ? "Your role cannot void invoices"
-                            : invoices.length
-                              ? undefined
-                              : "Raise an invoice first"
+                          invoices.length
+                            ? undefined
+                            : "Raise an invoice first"
                         }
                         onClick={() => setModal("Void invoice")}
                       >
@@ -1970,7 +2012,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         .map((r, i) => (
                           <tr key={i}>
                             {r.map((c, j) => (
-                              <td key={j}>
+                              <td key={j} data-label={module.columns[j]}>
                                 {j === 0 ? (
                                   <button
                                     className="table-name"
@@ -1988,7 +2030,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                                 )}
                               </td>
                             ))}
-                            <td>
+                            <td data-label="Actions">
                               <button
                                 className="row-more"
                                 aria-label={`View ${r[0]}`}
@@ -2480,9 +2522,11 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 <p>
                   {modal.startsWith("Details:")
                     ? "Record details"
-                    : modal === "Member filters" || modal === "Review order"
-                      ? "Changes stay in this session. Reloading clears them."
-                      : "Saved securely to your gym workspace."}
+                    : modal === "Import members"
+                      ? "Nothing is saved until you press Import. Existing phone numbers and member codes are skipped."
+                      : modal === "Member filters" || modal === "Review order"
+                        ? "Changes stay in this session. Reloading clears them."
+                        : "Saved securely to your gym workspace."}
                 </p>
               </div>
               <Button
@@ -2723,7 +2767,57 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   setModalError("")
                   setModalBusy(true)
                   try {
-                    if (modal === "Add member") {
+                    if (modal === "Import members") {
+                      // Match on phone or member code before each write. A retry
+                      // after a lost response therefore skips the row the server
+                      // already created, and a partial file can be re-imported.
+                      const fresh = await api.listMembers(orgId, { limit: 1000 })
+                      const phones = new Set(fresh.map((m) => phoneKey(m.phone)))
+                      const codes = new Set(
+                        fresh.map((m) => m.member_code.toLowerCase()),
+                      )
+                      let imported = 0
+                      const next = importRows.map((r) => ({ ...r }))
+                      for (const row of next) {
+                        if (row.error || row.state) continue
+                        const phone = phoneKey(row.phone)
+                        const code = row.member_code.toLowerCase()
+                        if (phones.has(phone) || (code && codes.has(code))) {
+                          row.state = "skipped"
+                          row.result = "Already in this workspace"
+                          continue
+                        }
+                        try {
+                          const created = await api.createMember(orgId, {
+                            first_name: row.first_name,
+                            last_name: row.last_name,
+                            phone: row.phone,
+                            email: row.email || undefined,
+                            joined_on: row.joined_on || undefined,
+                            member_code: row.member_code || undefined,
+                          })
+                          row.state = "imported"
+                          row.result = created.member_code
+                          phones.add(phone)
+                          if (code) codes.add(code)
+                          imported++
+                        } catch (err) {
+                          row.error =
+                            err instanceof Error
+                              ? err.message
+                              : "Could not import this row"
+                        }
+                      }
+                      setImportRows(next)
+                      if (imported) {
+                        notify(
+                          `${imported} member${imported === 1 ? "" : "s"} imported`,
+                        )
+                        reload()
+                      } else if (!next.some((r) => r.state === "imported")) {
+                        setModalError("No new rows were imported.")
+                      }
+                    } else if (modal === "Add member") {
                       const rawName = String(data.get("name") || "").trim()
                       const [first, ...rest] = rawName.split(/\s+/)
                       const planName = String(data.get("plan") || "Unassigned")
@@ -3326,7 +3420,77 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   }
                 }}
               >
-                {modal === "Add member" ? (
+                {modal === "Import members" ? (
+                  <>
+                    <label>
+                      CSV file
+                      <Input
+                        type="file"
+                        accept=".csv,text/csv"
+                        onChange={(e) => {
+                          const file = e.currentTarget.files?.[0]
+                          if (file) void chooseImportFile(file)
+                        }}
+                      />
+                    </label>
+                    <p>
+                      Columns: name (or first name and last name), phone,
+                      email, member code and joined date. The first row must be
+                      a header. Nothing is written until you press Import.
+                    </p>
+                    {importFile && (
+                      <div className="detail-line">
+                        <span>{importFile}</span>
+                        <strong>
+                          {importRows.filter((r) => !r.error && !r.state).length}{" "}
+                          ready
+                          {importRows.some((r) => r.error) &&
+                            `, ${importRows.filter((r) => r.error).length} with errors`}
+                        </strong>
+                      </div>
+                    )}
+                    {importRows.length > 0 && (
+                      <div className="table-scroll import-preview">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Row</th>
+                              <th>Name</th>
+                              <th>Phone</th>
+                              <th>Email</th>
+                              <th>Code</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {importRows.map((row) => (
+                              <tr key={row.line}>
+                                <td data-label="Row">{row.line}</td>
+                                <td data-label="Name">
+                                  {`${row.first_name} ${row.last_name}`.trim()}
+                                </td>
+                                <td data-label="Phone">{row.phone}</td>
+                                <td data-label="Email">{row.email || "—"}</td>
+                                <td data-label="Code">{row.member_code || "—"}</td>
+                                <td data-label="Status">
+                                  <span className={row.error ? "import-error" : undefined}>
+                                    {row.error
+                                      ? row.error
+                                      : row.state === "imported"
+                                        ? `Imported as ${row.result}`
+                                        : row.state === "skipped"
+                                          ? row.result
+                                          : "Ready"}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                ) : modal === "Add member" ? (
                   <>
                     <label>
                       Full name
@@ -4534,7 +4698,9 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   <Button type="submit" disabled={modalBusy}>
                     {modalBusy
                       ? "Saving…"
-                      : modal === "Add member"
+                      : modal === "Import members"
+                        ? "Import members"
+                        : modal === "Add member"
                         ? "Add member"
                         : modal === "Create plan"
                           ? "Create plan"

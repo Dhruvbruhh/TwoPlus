@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "./supabase";
 import { getMeals } from "./nutrition";
 import { CACHE_PREFIX } from "./useAsync";
-import { OUTBOX_PREFIX } from "./outbox";
+import { OUTBOX_PREFIX, drain, readOutbox, writeOutbox, type OutboxItem } from "./outbox";
 import { PREFS_PREFIX } from "./prefs";
 import { dayKey } from "./format";
 import type { ImportSet } from "./import-csv";
@@ -299,6 +299,55 @@ export async function bookClass(classId: string) {
 export async function cancelBooking(classId: string) {
   const { error } = await supabase.rpc("cancel_class_booking", { p_class_id: classId });
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Sends this member's queued writes oldest-first, stopping at the first
+ * failure, then rewrites the queue with what is left.
+ *
+ * Every op is idempotent on the server, so a replay after a crash between
+ * "sent" and "removed" cannot duplicate: workout_sets upserts on
+ * (session_id, set_number), measurements upsert on (member_id, measured_on),
+ * book_class returns the existing booking, and a second cancel of an already
+ * cancelled booking is treated as done.
+ */
+export async function replayPending(memberId: string, organizationId: string) {
+  const queued = await readOutbox(memberId);
+  if (!queued.length) return { left: queued, sent: [] as OutboxItem[], error: null as string | null };
+
+  const result = await drain(queued, async (op) => {
+    if (op.kind === "set") {
+      await logSet({
+        sessionId: op.sessionId,
+        exerciseId: op.exerciseId,
+        exerciseName: op.exerciseName,
+        setNumber: op.setNumber,
+        reps: op.reps,
+        weightKg: op.weightKg,
+      });
+    } else if (op.kind === "measurement") {
+      await addMeasurement({
+        memberId,
+        organizationId,
+        weightKg: op.weightKg,
+        heightCm: op.heightCm,
+        measuredOn: op.measuredOn,
+      });
+    } else if (op.kind === "class-book") {
+      await bookClass(op.classId);
+    } else {
+      try {
+        await cancelBooking(op.classId);
+      } catch (e) {
+        // The booking is already cancelled (an earlier attempt landed but its
+        // response was lost): the intent is satisfied, so it is not retried.
+        if (!/No booking to cancel/i.test(e instanceof Error ? e.message : "")) throw e;
+      }
+    }
+  });
+
+  await writeOutbox(memberId, result.left);
+  return result;
 }
 
 export async function getRecentSessions(memberId: string, limit = 30) {
@@ -704,6 +753,8 @@ export async function addMeasurement(input: {
   weightKg: number;
   heightCm?: number | null;
   notes?: string;
+  /** The day the member took the reading; a queued check-in replays onto it. */
+  measuredOn?: string;
 }) {
   const row = await one<Measurement>(
     supabase
@@ -716,7 +767,7 @@ export async function addMeasurement(input: {
         {
           member_id: input.memberId,
           organization_id: input.organizationId,
-          measured_on: dayKey(),
+          measured_on: input.measuredOn ?? dayKey(),
           weight_kg: input.weightKg,
           ...(input.heightCm != null ? { height_cm: input.heightCm } : {}),
           ...(input.notes ? { notes: input.notes.slice(0, 500) } : {}),
@@ -896,9 +947,19 @@ export async function deleteMyAccount(): Promise<{ member_erased: boolean; photo
   return data as { member_erased: boolean; photos_removed: number };
 }
 
+/** Device copies of a member's private data, as opposed to their unsent queue. */
+function isMemberDataKey(k: string) {
+  return (
+    k === "twoplus.water" ||
+    k === "twoplus.meals" ||
+    k.startsWith(CACHE_PREFIX) ||
+    k.startsWith(PREFS_PREFIX)
+  );
+}
+
 /**
  * Everything this device keeps about a member: the offline cache screens fall
- * back to, the meal and water logs, and (web builds) the session copy. The
+ * back to, the meal and water logs, their prefs, and their unsent queue. The
  * auth session itself lives in SecureStore or web localStorage and is cleared
  * by supabase.auth.signOut(); this clears the rest, so the next person who
  * opens the app on a shared phone cannot be served the previous member's
@@ -906,13 +967,20 @@ export async function deleteMyAccount(): Promise<{ member_erased: boolean; photo
  */
 export async function wipeLocalMemberData() {
   const keys = await AsyncStorage.getAllKeys();
+  const mine = keys.filter((k) => isMemberDataKey(k) || k.startsWith(OUTBOX_PREFIX));
+  if (mine.length) await AsyncStorage.multiRemove(mine);
+}
+
+/**
+ * Account switch: clears this phone's copy of the member who just left,
+ * including their unsent queue, but leaves any other account's queue alone.
+ * A queue the member chose to keep for the previous account still replays when
+ * that account signs in here again.
+ */
+export async function wipeForAccountSwitch(previousMemberId: string | null) {
+  const keys = await AsyncStorage.getAllKeys();
   const mine = keys.filter(
-    (k) =>
-      k === "twoplus.water" ||
-      k === "twoplus.meals" ||
-      k.startsWith(CACHE_PREFIX) ||
-      k.startsWith(OUTBOX_PREFIX) ||
-      k.startsWith(PREFS_PREFIX),
+    (k) => isMemberDataKey(k) || (previousMemberId != null && k === OUTBOX_PREFIX + previousMemberId),
   );
   if (mine.length) await AsyncStorage.multiRemove(mine);
 }

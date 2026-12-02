@@ -13,11 +13,17 @@ import {
   exportMyData,
   getInvoices,
   getProgressPhotos,
-  logSet,
+  replayPending,
   uploadProgressPhoto,
   wipeLocalMemberData,
 } from "../../src/lib/data";
-import { drain, readOutbox, writeOutbox, type PendingSet } from "../../src/lib/outbox";
+import {
+  isNetworkError,
+  readOutbox,
+  withPendingMeasurement,
+  writeOutbox,
+  type OutboxItem,
+} from "../../src/lib/outbox";
 import { haptic } from "../../src/lib/feedback";
 import {
   DAY_CHOICES,
@@ -76,6 +82,9 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [pane, setPane] = useState<Pane>("membership");
+  // Bumped when the Body pane queues a check-in, so the pending card below
+  // re-reads the queue without leaving the screen.
+  const [pendingTick, setPendingTick] = useState(0);
 
   const state = useAsync(
     async () => {
@@ -107,7 +116,7 @@ export default function ProfileScreen() {
     Alert.alert(
       "Sign out?",
       queued
-        ? `${queued} workout set(s) logged offline have not reached your gym yet and will be discarded from this phone. Open the workout while online first to sync them.`
+        ? `${queued} change(s) made offline have not reached your gym yet and will be discarded from this phone. Open the app while online first to sync them.`
         : "You will need your password to sign back in. Anything cached on this phone is removed.",
       [
         { text: "Cancel", style: "cancel" },
@@ -161,6 +170,20 @@ export default function ProfileScreen() {
       </View>
 
       <Segmented items={PANES} value={pane} onChange={setPane} />
+
+      {/* A cached copy is still readable offline, but money and plans must say
+          how old the copy is before the member acts on it. */}
+      {state.error ? (
+        <Card>
+          <Row gap={space.sm}>
+            <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
+            <T variant="small" tone="warning" style={{ flex: 1 }}>
+              {state.error}
+            </T>
+          </Row>
+          <Button label="Try again" variant="secondary" compact onPress={state.reload} style={{ marginTop: space.md }} />
+        </Card>
+      ) : null}
 
       {state.loading ? (
         <Skeleton height={200} />
@@ -310,7 +333,11 @@ export default function ProfileScreen() {
           measurements={state.data?.measurements ?? []}
           memberId={member?.id ?? ""}
           organizationId={member?.organization_id ?? ""}
-          onSaved={() => void state.refresh()}
+          onSaved={() => {
+            void state.refresh();
+            setPendingTick((t) => t + 1);
+          }}
+          onQueued={() => setPendingTick((t) => t + 1)}
         />
       ) : null}
 
@@ -319,7 +346,9 @@ export default function ProfileScreen() {
         <ProgressPhotos organizationId={member.organization_id} memberId={member.id} />
       ) : null}
 
-      {member ? <PendingWrites memberId={member.id} /> : null}
+      {member ? (
+        <PendingWrites memberId={member.id} organizationId={member.organization_id} tick={pendingTick} />
+      ) : null}
 
       <SectionHeader title="Account" />
       <Account onTools={() => router.push("/tools")} onSignOut={() => void confirmSignOut()} />
@@ -429,12 +458,21 @@ function ListRow({
 }
 
 /**
- * Sets logged while offline, kept per member on this phone. Replaying goes
- * through the same upsert as a live log, so a retry can only rewrite the set
- * it names, never add a second row.
+ * Writes made while offline, kept per member on this phone. Replaying goes
+ * through the same server calls as a live save, and each one is idempotent
+ * (set upsert, measurement upsert on member/day, booking dedupe), so a retry
+ * can only rewrite the row it names, never add a second one.
  */
-function PendingWrites({ memberId }: { memberId: string }) {
-  const [queued, setQueued] = useState<PendingSet[]>([]);
+function PendingWrites({
+  memberId,
+  organizationId,
+  tick,
+}: {
+  memberId: string;
+  organizationId: string;
+  tick: number;
+}) {
+  const [queued, setQueued] = useState<OutboxItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -444,22 +482,12 @@ function PendingWrites({ memberId }: { memberId: string }) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, tick]);
 
   async function retry() {
     setBusy(true);
     setErr(null);
-    const { left, error } = await drain(queued, (p) =>
-      logSet({
-        sessionId: p.sessionId,
-        exerciseId: p.exerciseId,
-        exerciseName: p.exerciseName,
-        setNumber: p.setNumber,
-        reps: p.reps,
-        weightKg: p.weightKg,
-      }),
-    );
-    await writeOutbox(memberId, left);
+    const { left, error } = await replayPending(memberId, organizationId);
     setQueued(left);
     setErr(error);
     setBusy(false);
@@ -472,13 +500,14 @@ function PendingWrites({ memberId }: { memberId: string }) {
       <SectionHeader title="Waiting to sync" />
       <Card>
         <T variant="caption" tone="muted">
-          {queued.length === 1 ? "1 set was" : `${queued.length} sets were`} logged without signal. They stay on
-          this phone until they reach your gym.
+          {queued.length === 1 ? "1 change is" : `${queued.length} changes are`} waiting to reach your gym. They stay
+          on this phone until they send, oldest first.
         </T>
         <View style={{ marginTop: space.md, gap: space.xs }}>
           {queued.map((p) => (
-            <T key={`${p.sessionId}:${p.setNumber}`} variant="small">
-              {p.exerciseName}: set {p.setNumber}, {p.reps} × {p.weightKg} kg
+            <T key={p.key} variant="small">
+              {p.label}
+              {p.kind === "class-book" ? " · the seat is not held until your gym confirms" : ""}
             </T>
           ))}
         </View>
@@ -663,11 +692,13 @@ function BodyPane({
   memberId,
   organizationId,
   onSaved,
+  onQueued,
 }: {
   measurements: Measurement[];
   memberId: string;
   organizationId: string;
   onSaved: () => void;
+  onQueued: () => void;
 }) {
   const latest = measurements[0] ?? null;
   const previous = measurements[1] ?? null;
@@ -701,7 +732,25 @@ function BodyPane({
       haptic.success();
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not save the check-in.");
+      const message = e instanceof Error ? e.message : "Could not save the check-in.";
+      if (isNetworkError(message)) {
+        // Queued with today's date, so a replay tomorrow still lands on today.
+        try {
+          const next = withPendingMeasurement(await readOutbox(memberId), {
+            measuredOn: dayKey(),
+            weightKg: w,
+            heightCm: latest?.height_cm ?? null,
+          });
+          await writeOutbox(memberId, next);
+          setMsg("No connection: the check-in is saved on this phone and will sync when you are back online.");
+          onQueued();
+          haptic.warning();
+        } catch (qe) {
+          setErr(qe instanceof Error ? qe.message : "Could not queue the check-in.");
+        }
+      } else {
+        setErr(message);
+      }
     } finally {
       setSaving(false);
     }

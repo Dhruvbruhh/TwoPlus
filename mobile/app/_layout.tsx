@@ -1,8 +1,8 @@
-import React, { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   Inter_400Regular,
@@ -11,8 +11,9 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import { AuthProvider, useAuth } from "../src/lib/auth";
-import { color } from "../src/lib/theme";
+import { AuthProvider, useAuth, type SwitchConflict } from "../src/lib/auth";
+import { Button, T } from "../src/components/ui";
+import { color, space } from "../src/lib/theme";
 
 /**
  * Root layout: fonts, safe area, auth, and the redirect that decides whether
@@ -50,7 +51,7 @@ export default function RootLayout() {
 }
 
 function Gate() {
-  const { ready, session } = useAuth();
+  const { ready, session, switchConflict, resolveSwitch } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -69,6 +70,10 @@ function Gate() {
     );
   }
 
+  // A different account signed in while the previous one still had unsent
+  // writes. The app stays behind this until the member chooses.
+  if (switchConflict) return <SwitchPrompt conflict={switchConflict} onResolve={resolveSwitch} />;
+
   return (
     <Stack
       screenOptions={{
@@ -85,5 +90,60 @@ function Gate() {
       <Stack.Screen name="exercise" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       <Stack.Screen name="import" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
     </Stack>
+  );
+}
+
+function SwitchPrompt({
+  conflict,
+  onResolve,
+}: {
+  conflict: SwitchConflict;
+  onResolve: (action: "discard" | "keep") => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<"discard" | "keep" | null>(null);
+
+  function choose(action: "discard" | "keep") {
+    setBusy(action);
+    void onResolve(action);
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top", "bottom"]}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: space.xl, gap: space.lg }}>
+        <View style={{ gap: space.sm }}>
+          <T variant="h2">Unsent changes from the last account</T>
+          <T variant="small" tone="muted">
+            A different account is signed in on this phone. These changes were made offline by the previous
+            account and never reached the gym:
+          </T>
+        </View>
+        <View style={{ gap: space.xs }}>
+          {conflict.items.map((item) => (
+            <T key={item.key} variant="small">
+              {item.label}
+            </T>
+          ))}
+        </View>
+        <View style={{ gap: space.sm }}>
+          <Button
+            label="Discard and continue"
+            variant="danger"
+            loading={busy === "discard"}
+            disabled={busy !== null}
+            onPress={() => choose("discard")}
+          />
+          <Button
+            label="Keep for that account"
+            variant="secondary"
+            loading={busy === "keep"}
+            disabled={busy !== null}
+            onPress={() => choose("keep")}
+          />
+          <T variant="caption" tone="faint">
+            Kept changes stay on this phone for that account and are removed if this account signs out.
+          </T>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }

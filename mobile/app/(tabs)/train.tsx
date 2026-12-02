@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,6 +18,14 @@ import {
   getUpcomingClasses,
 } from "../../src/lib/data";
 import { musclesWorked } from "../../src/lib/muscles";
+import {
+  isNetworkError,
+  readOutbox,
+  withPendingBooking,
+  writeOutbox,
+  type OutboxItem,
+  type PendingBooking,
+} from "../../src/lib/outbox";
 import { MuscleBody } from "../../src/components/MuscleBody";
 import { VolumeBars } from "../../src/components/charts";
 import { kgToDisplay, roundWeight, topLifts, volumeOf } from "../../src/lib/fitness";
@@ -63,6 +71,12 @@ export default function TrainScreen() {
   const unit = imperial ? "lb" : "kg";
   const [pane, setPane] = useState<Pane>("plan");
   const [busyClass, setBusyClass] = useState<string | null>(null);
+  // Booking and cancellation requests queued offline, per member.
+  const [pending, setPending] = useState<OutboxItem[]>([]);
+
+  useEffect(() => {
+    if (member) void readOutbox(member.id).then(setPending);
+  }, [member?.id]);
 
   const state = useAsync(
     async () => {
@@ -105,6 +119,15 @@ export default function TrainScreen() {
     [state.data],
   );
 
+  const requestedIds = useMemo(
+    () => new Set(pending.filter((p): p is PendingBooking => p.kind === "class-book").map((p) => p.classId)),
+    [pending],
+  );
+  const cancelRequestedIds = useMemo(
+    () => new Set(pending.filter((p): p is PendingBooking => p.kind === "class-cancel").map((p) => p.classId)),
+    [pending],
+  );
+
   /** Days in the plan, in the order the coach wrote them. */
   const days = useMemo(() => {
     const list = state.data?.plan?.exercises ?? [];
@@ -119,7 +142,20 @@ export default function TrainScreen() {
   }, [state.data]);
 
   async function toggleClass(classId: string) {
+    if (!member) return;
+    const cls = state.data?.classes.find((c) => c.id === classId);
     const booked = bookedIds.has(classId);
+
+    // A request still waiting to send is withdrawn locally: nothing has
+    // reached the gym yet, so there is nothing to cancel there.
+    if (requestedIds.has(classId)) {
+      const next = (await readOutbox(member.id)).filter((p) => !(p.kind === "class-book" && p.classId === classId));
+      await writeOutbox(member.id, next);
+      setPending(next);
+      haptic.selection();
+      return;
+    }
+
     setBusyClass(classId);
     try {
       if (booked) await cancelBooking(classId);
@@ -127,11 +163,26 @@ export default function TrainScreen() {
       haptic.success();
       await state.refresh();
     } catch (e) {
-      haptic.warning();
-      Alert.alert(
-        booked ? "Could not cancel" : "Could not book",
-        e instanceof Error ? e.message : "Try again in a moment.",
-      );
+      const message = e instanceof Error ? e.message : "Try again in a moment.";
+      if (isNetworkError(message) && cls) {
+        const next = withPendingBooking(
+          await readOutbox(member.id),
+          { classId, className: cls.name, startsAt: cls.starts_at },
+          booked ? "class-cancel" : "class-book",
+        );
+        await writeOutbox(member.id, next);
+        setPending(next);
+        haptic.warning();
+        Alert.alert(
+          booked ? "Cancellation requested" : "Booking requested",
+          booked
+            ? "You are offline. The cancellation is saved on this phone and will be sent when you reconnect."
+            : "You are offline. The request is saved on this phone and will be sent when you reconnect. Your seat is not held until the gym confirms.",
+        );
+      } else {
+        haptic.warning();
+        Alert.alert(booked ? "Could not cancel" : "Could not book", message);
+      }
     } finally {
       setBusyClass(null);
     }
@@ -340,8 +391,10 @@ export default function TrainScreen() {
         state.data?.classes.length ? (
           state.data.classes.map((c) => {
             const booked = bookedIds.has(c.id);
+            const requested = requestedIds.has(c.id);
+            const cancelRequested = cancelRequestedIds.has(c.id);
             const taken = state.data?.seats.get(c.id) ?? 0;
-            const full = c.capacity != null && taken >= c.capacity && !booked;
+            const full = c.capacity != null && taken >= c.capacity && !booked && !requested;
             return (
               <Card key={c.id}>
                 <Row style={{ justifyContent: "space-between" }}>
@@ -357,17 +410,40 @@ export default function TrainScreen() {
                       </T>
                     ) : null}
                   </View>
-                  {booked ? <Chip label="Booked" tone="success" /> : null}
+                  {booked ? (
+                    <Chip label="Booked" tone="success" />
+                  ) : requested ? (
+                    <Chip label="Requested" tone="warning" />
+                  ) : cancelRequested ? (
+                    <Chip label="Cancelling" tone="warning" />
+                  ) : null}
                 </Row>
                 <Button
-                  label={booked ? "Cancel booking" : full ? "Class full" : "Book a spot"}
-                  variant={booked ? "secondary" : "primary"}
+                  label={
+                    requested
+                      ? "Cancel request"
+                      : booked
+                        ? "Cancel booking"
+                        : full
+                          ? "Class full"
+                          : "Book a spot"
+                  }
+                  variant={booked || requested ? "secondary" : "primary"}
                   compact
                   disabled={full}
                   loading={busyClass === c.id}
                   onPress={() => toggleClass(c.id)}
                   style={{ marginTop: space.md }}
                 />
+                {requested ? (
+                  <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
+                    Waiting to send. Your seat is not held until the gym confirms.
+                  </T>
+                ) : cancelRequested ? (
+                  <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
+                    Waiting to send. The seat stays yours until your gym confirms the cancellation.
+                  </T>
+                ) : null}
               </Card>
             );
           })

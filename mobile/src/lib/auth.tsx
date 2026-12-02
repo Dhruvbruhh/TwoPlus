@@ -11,7 +11,8 @@ import * as WebBrowser from "expo-web-browser";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
-import { wipeLocalMemberData } from "./data";
+import { wipeForAccountSwitch, wipeLocalMemberData } from "./data";
+import { readOutbox, type OutboxItem } from "./outbox";
 
 /**
  * The member row behind a signed-in account.
@@ -79,6 +80,10 @@ type AuthState = {
   error: string | null;
   /** Why the member landed on the login screen without asking to, if known. */
   notice: string | null;
+  /** Unsent writes from the previous account on this phone, awaiting a choice. */
+  switchConflict: SwitchConflict | null;
+  /** "discard" drops them and continues; "keep" spares that account's queue. */
+  resolveSwitch: (action: "discard" | "keep") => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -86,21 +91,43 @@ type AuthState = {
   refreshMember: () => Promise<void>;
 };
 
+export type SwitchConflict = {
+  /** The account now signed in. */
+  uid: string;
+  /** The member whose queue is at stake. */
+  previousMemberId: string;
+  items: OutboxItem[];
+};
+
 const AuthContext = createContext<AuthState | null>(null);
 
 /** Password recovery completes on the web app, which owns /reset-password. */
 const RESET_URL = "https://twoplus.fit/reset-password";
 const LAST_USER_KEY = "twoplus.lastUser";
+const LAST_MEMBER_KEY = "twoplus.lastMember";
 
 /**
  * A different account on this device must never be served the previous
  * member's cache, queued sets or meal log, even when the first one never
  * signed out (expired session, reinstall over backup).
  */
-async function forgetPreviousUser(uid: string) {
+async function forgetPreviousUser(uid: string, previousMemberId: string | null) {
   const last = await AsyncStorage.getItem(LAST_USER_KEY).catch(() => null);
-  if (last && last !== uid) await wipeLocalMemberData();
+  if (last && last !== uid) await wipeForAccountSwitch(previousMemberId);
   if (last !== uid) await AsyncStorage.setItem(LAST_USER_KEY, uid).catch(() => {});
+}
+
+/**
+ * Who was signed in before this uid, and what they left unsent. Keys are per
+ * member, so a switch only puts that member's own outbox at risk.
+ */
+async function previousAccount(uid: string) {
+  const [last, memberId] = await Promise.all([
+    AsyncStorage.getItem(LAST_USER_KEY).catch(() => null),
+    AsyncStorage.getItem(LAST_MEMBER_KEY).catch(() => null),
+  ]);
+  if (!last || last === uid) return null;
+  return { memberId, items: memberId ? await readOutbox(memberId) : [] };
 }
 
 const MEMBER_COLUMNS =
@@ -113,6 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [unclaimed, setUnclaimed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [switchConflict, setSwitchConflict] = useState<SwitchConflict | null>(null);
   const signingOut = React.useRef(false);
 
   /**
@@ -126,7 +154,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const loadMember = useCallback(async (uid: string) => {
     setError(null);
-    await forgetPreviousUser(uid);
+    const previous = await previousAccount(uid);
+    if (previous?.items.length && previous.memberId) {
+      // Nothing is wiped until the member answers: the previous account's
+      // unsent writes must not disappear without them seeing what they are.
+      setSwitchConflict({ uid, previousMemberId: previous.memberId, items: previous.items });
+      return;
+    }
+    await forgetPreviousUser(uid, previous?.memberId ?? null);
+
+    const adopt = async (m: Member) => {
+      const next = await withGuardianConsent(m);
+      await AsyncStorage.setItem(LAST_MEMBER_KEY, next.id).catch(() => {});
+      setMember(next);
+      setUnclaimed(false);
+    };
+
     const first = await supabase
       .from("members")
       .select(MEMBER_COLUMNS)
@@ -140,8 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (first.data) {
-      setMember(await withGuardianConsent(first.data as Member));
-      setUnclaimed(false);
+      await adopt(first.data as Member);
       return;
     }
 
@@ -158,8 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .maybeSingle();
 
     if (second.data) {
-      setMember(await withGuardianConsent(second.data as Member));
-      setUnclaimed(false);
+      await adopt(second.data as Member);
     } else {
       setMember(null);
       setUnclaimed(true);
@@ -258,8 +299,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // The offline cache and on-device logs belong to the member, not the
     // phone: a shared device must not serve them to the next sign-in.
     await wipeLocalMemberData();
+    setSwitchConflict(null);
     setMember(null);
   }, []);
+
+  /**
+   * The member's answer to an account switch. "keep" spares only the previous
+   * account's unsent queue; their cache, meals, water and prefs still go, and
+   * a later sign-out from this phone removes the kept queue too.
+   */
+  const resolveSwitch = useCallback(
+    async (action: "discard" | "keep") => {
+      const conflict = switchConflict;
+      if (!conflict) return;
+      setSwitchConflict(null);
+      // Record the switch first, so the wipe below is the only one that runs.
+      await AsyncStorage.setItem(LAST_USER_KEY, conflict.uid).catch(() => {});
+      if (action === "keep") await wipeForAccountSwitch(conflict.previousMemberId);
+      else await wipeLocalMemberData();
+      await loadMember(conflict.uid);
+    },
+    [switchConflict, loadMember],
+  );
 
   const refreshMember = useCallback(async () => {
     if (session?.user.id) await loadMember(session.user.id);
@@ -273,13 +334,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unclaimed,
       error,
       notice,
+      switchConflict,
+      resolveSwitch,
       signIn,
       sendPasswordReset,
       signInWithGoogle,
       signOut,
       refreshMember,
     }),
-    [ready, session, member, unclaimed, error, notice, signIn, sendPasswordReset, signInWithGoogle, signOut, refreshMember],
+    [ready, session, member, unclaimed, error, notice, switchConflict, resolveSwitch, signIn, sendPasswordReset, signInWithGoogle, signOut, refreshMember],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

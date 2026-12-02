@@ -3495,3 +3495,147 @@ html[data-mode="dark"] .board-filter:focus-visible {
 .board-row {
   border-top-color: color-mix(in srgb, var(--hairline) 64%, transparent);
 }
+
+/* ---------- 28. Staff workspace on phones ----------
+   At 375px every workspace module has to stay usable: tables fold into cards,
+   the page never scrolls sideways, and a dialog is bounded by the visible
+   viewport so the on-screen keyboard cannot cover the field being typed in. */
+
+@media (max-width: 640px) {
+  .main-shell,
+  .main-shell > main,
+  .directory,
+  .panel,
+  .module-table-heading,
+  .table-toolbar,
+  .page-heading,
+  .detail-line {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .directory,
+  .panel {
+    overflow-wrap: anywhere;
+  }
+
+  .page-heading h1,
+  .detail-line {
+    overflow-wrap: anywhere;
+  }
+
+  .detail-line {
+    flex-wrap: wrap;
+  }
+
+  /* Tables become one card per row. */
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  .table-scroll table {
+    min-width: 0;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table-scroll thead {
+    display: none;
+  }
+
+  .table-scroll tbody,
+  .table-scroll tr,
+  .table-scroll td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-scroll tr {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--card-solid) 40%, transparent);
+  }
+
+  .table-scroll td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 5px 0;
+    border: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .table-scroll td[data-label="Actions"] {
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+
+  .table-scroll td[data-label="Actions"]::before {
+    content: none;
+  }
+
+  .import-preview {
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .import-error {
+    color: var(--red, #e5484d);
+    font-weight: 500;
+  }
+
+  /* The dialog sits inside the visual viewport, so the keyboard shrinks the
+     scroll area instead of hiding the focused input behind it. */
+  .modal-overlay {
+    padding: 8px;
+    align-items: end;
+  }
+
+  .modal {
+    max-height: calc(var(--vv-height, 100dvh) - 16px);
+    border-radius: 16px 16px 12px 12px;
+  }
+
+  .modal-footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--card-solid);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .modal-body {
+    padding-bottom: 20px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  /* iOS zooms the page when a focused control is under 16px. */
+  .modal-body input,
+  .modal-body select,
+  .modal-body textarea,
+  .search-field input {
+    font-size: 16px;
+  }
+
+  .modal-footer .btn {
+    flex: 1;
+  }
+}
