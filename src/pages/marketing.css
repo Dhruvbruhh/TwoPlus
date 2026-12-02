@@ -1615,3 +1615,212 @@ html[data-mode="dark"] .mk-feature-block {
 }
 
 .mk-actions { gap: 16px; margin-top: 40px; }
+
+/* ---------- Premium pass III: light bloom, deeper glass ---------- */
+
+/* The dashboard's fixed readability veil (body::after) paints over static
+   content, which greyed every marketing word. One stacking level fixes it. */
+.mk {
+  position: relative;
+  z-index: 1;
+
+  --mk-shadow-rest:
+    0 26px 60px -34px rgba(0, 0, 0, 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+  --mk-rim-light: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+html[data-mode="light"] .mk {
+  --mk-rim-light: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* The bloom: white at ~6%, high and behind the hero. Never a dark wash. */
+.mk-masthead::after {
+  content: "";
+  position: absolute;
+  inset: -120px -12% auto -12%;
+  height: 118%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 40% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 70%),
+    radial-gradient(34% 26% at 76% 4%, rgba(255, 255, 255, 0.045), transparent 70%);
+}
+
+html[data-mode="dark"] .mk-masthead::after {
+  background:
+    radial-gradient(56% 40% at 50% 0%, rgba(255, 255, 255, 0.085), transparent 70%),
+    radial-gradient(36% 26% at 78% 4%, rgba(255, 255, 255, 0.05), transparent 70%);
+}
+
+/* Hero type: one fluid line, 36px on a phone to 96px on a wide screen. */
+.mk-title-row {
+  padding: 64px 0 88px;
+}
+
+.mk-title-body h1 {
+  font-size: clamp(2.25rem, 1.2rem + 4.6vw, 6rem);
+  line-height: 0.92;
+  letter-spacing: -0.048em;
+  font-weight: 700;
+  color: var(--text);
+  max-width: min(100%, 15ch);
+}
+
+html[data-mode="dark"] .mk-title-body h1 {
+  text-shadow: 0 0 60px rgba(255, 255, 255, 0.07);
+}
+
+.mk-standfirst {
+  margin-top: 28px;
+  font-size: clamp(1.0625rem, 0.9rem + 0.45vw, 1.375rem);
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: 54ch;
+}
+
+.mk-actions {
+  margin-top: 40px;
+  gap: 16px 28px;
+}
+
+/* A one-word label must not wrap inside a pill. */
+.mk-button {
+  white-space: nowrap;
+}
+
+/* Primary action: taller, roomier, with a sheen across the top third. */
+.mk-button--lg {
+  min-height: 60px;
+  padding: 18px 32px;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0) 54%
+  );
+  box-shadow:
+    var(--mk-rim-light),
+    0 18px 36px -20px rgba(0, 0, 0, 0.58),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 300ms var(--ease),
+    box-shadow 300ms var(--ease);
+}
+
+.mk-button--lg:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 24px 50px -22px rgba(0, 0, 0, 0.64),
+    0 0 0 1px var(--hairline-2);
+}
+
+.mk-button--lg:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.mk-button--lg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+/* Dark: the pill is near-white on black, so it glows instead of shadowing. */
+html[data-mode="dark"] .mk-button--lg {
+  background-image: linear-gradient(
+    180deg,
+    #ffffff,
+    #f5f8f8 48%,
+    #e6ebeb
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 20px 46px -22px rgba(255, 255, 255, 0.26),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+html[data-mode="dark"] .mk-button--lg:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 26px 58px -24px rgba(255, 255, 255, 0.32),
+    0 0 0 1px var(--hairline-2);
+}
+
+/* Frosted frame around each photo instead of a bare crop. */
+.mk-band {
+  gap: 8px;
+  padding: 0 var(--mk-margin);
+  overflow: visible;
+}
+
+.mk-band-panel {
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--hairline-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: var(--mk-rim-light), var(--mk-shadow-rest);
+  transition:
+    flex-grow 500ms var(--ease),
+    box-shadow 500ms var(--ease),
+    border-color 500ms var(--ease);
+}
+
+.mk-band-panel img {
+  border-radius: 12px;
+}
+
+.mk-band-panel figcaption {
+  border-radius: var(--mk-r-sm);
+}
+
+.mk-band-panel:hover {
+  border-color: color-mix(in srgb, var(--hairline-2) 60%, var(--text));
+  box-shadow:
+    var(--mk-rim-light),
+    0 40px 80px -40px rgba(0, 0, 0, 0.68),
+    0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+/* The reading column sits on the same material, so the claims read as one set. */
+.mk-feature-block {
+  padding: 24px;
+  margin-top: 20px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--hairline-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: var(--mk-rim-light), var(--mk-shadow-rest);
+}
+
+.mk-features-read .mk-feature-block:first-of-type {
+  margin-top: 40px;
+}
+
+html[data-mode="dark"] .mk-feature-block {
+  padding: 28px;
+}
+
+.mk-feature-block .mk-feature-line {
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+/* A whisper of teal under the glass, only where the ground is black. */
+html[data-mode="dark"] .mk-band-panel,
+html[data-mode="dark"] .mk-feature-block {
+  box-shadow:
+    var(--mk-rim-light),
+    var(--mk-shadow-rest),
+    0 46px 90px -70px rgba(14, 122, 108, 0.55);
+}
+
+html[data-mode="dark"] .mk-band-panel:hover {
+  box-shadow:
+    var(--mk-rim-light),
+    0 40px 80px -40px rgba(0, 0, 0, 0.68),
+    0 46px 90px -64px rgba(14, 122, 108, 0.6);
+}
