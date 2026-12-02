@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -13,11 +13,21 @@ import {
   exportMyData,
   getInvoices,
   getProgressPhotos,
+  logSet,
   uploadProgressPhoto,
   wipeLocalMemberData,
 } from "../../src/lib/data";
-import { readOutbox } from "../../src/lib/outbox";
+import { drain, readOutbox, writeOutbox, type PendingSet } from "../../src/lib/outbox";
 import { haptic } from "../../src/lib/feedback";
+import {
+  DAY_CHOICES,
+  EXPERIENCES,
+  GOALS,
+  UNITS,
+  clampDays,
+  goalLabel,
+  usePrefs,
+} from "../../src/lib/prefs";
 import {
   addMeasurement,
   getAttendance,
@@ -43,7 +53,8 @@ import {
   Stat,
   T,
 } from "../../src/components/ui";
-import { color, glass, radius, space } from "../../src/lib/theme";
+import { VolumeBars } from "../../src/components/charts";
+import { color, glass, HIT, radius, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
 type Pane = "membership" | "payments" | "visits" | "body";
@@ -308,6 +319,8 @@ export default function ProfileScreen() {
         <ProgressPhotos organizationId={member.organization_id} memberId={member.id} />
       ) : null}
 
+      {member ? <PendingWrites memberId={member.id} /> : null}
+
       <SectionHeader title="Account" />
       <Account onTools={() => router.push("/tools")} onSignOut={() => void confirmSignOut()} />
       <T variant="caption" tone="faint" align="center">
@@ -318,6 +331,52 @@ export default function ProfileScreen() {
 }
 
 /** One settings row: icon, label, and a chevron when it opens somewhere. */
+function Choice<K extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { key: K; label: string }[];
+  value: K;
+  onChange: (next: K) => void;
+}) {
+  return (
+    <View style={{ gap: space.sm }} accessible={false}>
+      <T variant="caption" tone="faint">{label}</T>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable
+              key={o.key}
+              onPress={() => {
+                haptic.selection();
+                onChange(o.key);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${label}: ${o.label}`}
+              style={{
+                minHeight: HIT,
+                justifyContent: "center",
+                paddingHorizontal: space.lg,
+                borderRadius: radius.pill,
+                borderWidth: 1,
+                borderColor: on ? color.accentSoft : color.line,
+                backgroundColor: on ? color.accentSoft : color.surface,
+              }}
+            >
+              <T variant="smallStrong" tone={on ? "accent" : "muted"}>{o.label}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function ListRow({
   icon,
   label,
@@ -370,11 +429,84 @@ function ListRow({
 }
 
 /**
+ * Sets logged while offline, kept per member on this phone. Replaying goes
+ * through the same upsert as a live log, so a retry can only rewrite the set
+ * it names, never add a second row.
+ */
+function PendingWrites({ memberId }: { memberId: string }) {
+  const [queued, setQueued] = useState<PendingSet[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setQueued(await readOutbox(memberId));
+  }, [memberId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function retry() {
+    setBusy(true);
+    setErr(null);
+    const { left, error } = await drain(queued, (p) =>
+      logSet({
+        sessionId: p.sessionId,
+        exerciseId: p.exerciseId,
+        exerciseName: p.exerciseName,
+        setNumber: p.setNumber,
+        reps: p.reps,
+        weightKg: p.weightKg,
+      }),
+    );
+    await writeOutbox(memberId, left);
+    setQueued(left);
+    setErr(error);
+    setBusy(false);
+  }
+
+  if (!queued.length) return null;
+
+  return (
+    <>
+      <SectionHeader title="Waiting to sync" />
+      <Card>
+        <T variant="caption" tone="muted">
+          {queued.length === 1 ? "1 set was" : `${queued.length} sets were`} logged without signal. They stay on
+          this phone until they reach your gym.
+        </T>
+        <View style={{ marginTop: space.md, gap: space.xs }}>
+          {queued.map((p) => (
+            <T key={`${p.sessionId}:${p.setNumber}`} variant="small">
+              {p.exerciseName}: set {p.setNumber}, {p.reps} × {p.weightKg} kg
+            </T>
+          ))}
+        </View>
+        {err ? (
+          <T variant="caption" tone="danger" style={{ marginTop: space.sm }}>
+            {err}
+          </T>
+        ) : null}
+        <Button
+          label={busy ? "Sending…" : "Try again"}
+          compact
+          loading={busy}
+          onPress={() => void retry()}
+          style={{ marginTop: space.md }}
+        />
+      </Card>
+    </>
+  );
+}
+
+/**
  * Account actions as one grouped list. Export shares a JSON file; deletion
  * sits behind its own row and a typed confirmation, using the same RPC as the web app.
  */
 function Account({ onTools, onSignOut }: { onTools: () => void; onSignOut: () => void }) {
-  const { signOut } = useAuth();
+  const { member, signOut } = useAuth();
+  const { prefs, save } = usePrefs(member?.id);
+  const [editingSetup, setEditingSetup] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [working, setWorking] = useState<"" | "export" | "delete">("");
@@ -418,6 +550,46 @@ function Account({ onTools, onSignOut }: { onTools: () => void; onSignOut: () =>
   return (
     <View style={{ ...glass.pane, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" }}>
       <ListRow first icon="calculator-outline" label="Fitness tools" chevron onPress={onTools} />
+      {prefs ? (
+        <ListRow
+          icon="options-outline"
+          label="Training setup"
+          detail={`${goalLabel(prefs.goal)} · ${prefs.daysPerWeek} days · ${prefs.units}`}
+          chevron
+          onPress={() => {
+            haptic.selection();
+            setEditingSetup((v) => !v);
+          }}
+        />
+      ) : null}
+      {prefs && editingSetup ? (
+        <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.lg }}>
+          <Choice
+            label="Goal"
+            options={GOALS.map((g) => ({ key: g.key, label: g.label }))}
+            value={prefs.goal}
+            onChange={(goal) => void save({ ...prefs, goal })}
+          />
+          <Choice
+            label="Experience"
+            options={EXPERIENCES.map((e) => ({ key: e.key, label: e.label }))}
+            value={prefs.experience}
+            onChange={(experience) => void save({ ...prefs, experience })}
+          />
+          <Choice
+            label="Days a week"
+            options={DAY_CHOICES.map((d) => ({ key: String(d), label: `${d}` }))}
+            value={String(prefs.daysPerWeek)}
+            onChange={(v) => void save({ ...prefs, daysPerWeek: clampDays(Number(v)) })}
+          />
+          <Choice
+            label="Units"
+            options={UNITS.map((u) => ({ key: u.key, label: u.label }))}
+            value={prefs.units}
+            onChange={(units) => void save({ ...prefs, units })}
+          />
+        </View>
+      ) : null}
       <ListRow icon="download-outline" label="Export my data" busy={working === "export"} onPress={() => void doExport()} />
       <ListRow
         icon="shield-checkmark-outline"
@@ -588,6 +760,17 @@ function BodyPane({
 
       {measurements.length > 1 ? (
         <>
+          <SectionHeader title="Trend" />
+          <Card>
+            <VolumeBars
+              points={measurements
+                .slice(0, 8)
+                .filter((m) => m.weight_kg != null)
+                .reverse()
+                .map((m) => ({ label: shortDate(m.measured_on), value: Number(m.weight_kg) }))}
+              unit="kg"
+            />
+          </Card>
           <SectionHeader title="History" />
           {measurements.slice(1, 12).map((m) => (
             <Card key={m.id}>

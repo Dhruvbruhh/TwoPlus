@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { getMeals } from "./nutrition";
 import { CACHE_PREFIX } from "./useAsync";
 import { OUTBOX_PREFIX } from "./outbox";
+import { PREFS_PREFIX } from "./prefs";
 import { dayKey } from "./format";
 import type { ImportSet } from "./import-csv";
 
@@ -707,14 +708,21 @@ export async function addMeasurement(input: {
   const row = await one<Measurement>(
     supabase
       .from("fitness_measurements")
-      .insert({
-        member_id: input.memberId,
-        organization_id: input.organizationId,
-        measured_on: dayKey(),
-        weight_kg: input.weightKg,
-        height_cm: input.heightCm ?? null,
-        notes: input.notes?.slice(0, 500) ?? null,
-      })
+      // The table holds one row per (member_id, measured_on), so a second
+      // check-in the same day is an edit. The payload is sparse on purpose:
+      // PostgREST only updates the columns it is given, so a coach's body-fat
+      // or waist reading from this morning survives the member's weigh-in.
+      .upsert(
+        {
+          member_id: input.memberId,
+          organization_id: input.organizationId,
+          measured_on: dayKey(),
+          weight_kg: input.weightKg,
+          ...(input.heightCm != null ? { height_cm: input.heightCm } : {}),
+          ...(input.notes ? { notes: input.notes.slice(0, 500) } : {}),
+        },
+        { onConflict: "member_id,measured_on" },
+      )
       .select(
         "id, measured_on, weight_kg, height_cm, body_fat_pct, chest_cm, waist_cm, hips_cm, arms_cm, thighs_cm, notes",
       )
@@ -903,7 +911,8 @@ export async function wipeLocalMemberData() {
       k === "twoplus.water" ||
       k === "twoplus.meals" ||
       k.startsWith(CACHE_PREFIX) ||
-      k.startsWith(OUTBOX_PREFIX),
+      k.startsWith(OUTBOX_PREFIX) ||
+      k.startsWith(PREFS_PREFIX),
   );
   if (mine.length) await AsyncStorage.multiRemove(mine);
 }

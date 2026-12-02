@@ -71,3 +71,6 @@ SHA256SUMS
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+graphify-out/
+dist-web-baseline/

@@ -29,6 +29,7 @@ import {
   Row,
   Screen,
   SectionHeader,
+  Skeleton,
   T,
 } from "../../src/components/ui";
 import { color, radius, space, type } from "../../src/lib/theme";
@@ -150,7 +151,17 @@ export default function NutritionScreen() {
         </T>
       </View>
 
-      {state.loading ? null : (
+      {state.loading ? (
+        <>
+          <Skeleton height={260} />
+          <Row gap={space.sm}>
+            <Skeleton height={52} style={{ flex: 1 }} />
+            <Skeleton height={52} style={{ flex: 1 }} />
+          </Row>
+          <Skeleton height={112} />
+          <Skeleton height={88} />
+        </>
+      ) : (
         <>
           {/* Calorie ring: the one hero number. */}
           <Card style={{ alignItems: "center", paddingVertical: space.xl }}>
@@ -314,6 +325,25 @@ export default function NutritionScreen() {
           ) : null}
         </>
       )}
+
+      {/* A failed load must say so and offer the retry, not silently show zeros. */}
+      {state.error ? (
+        <Card>
+          <Row gap={space.sm}>
+            <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
+            <T variant="small" tone="warning" style={{ flex: 1 }}>
+              {state.error}
+            </T>
+          </Row>
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            onPress={state.reload}
+            style={{ marginTop: space.md }}
+          />
+        </Card>
+      ) : null}
 
       {/* Manual add sheet: minimal fields, honest about being an estimate. */}
       {adding && draft ? (

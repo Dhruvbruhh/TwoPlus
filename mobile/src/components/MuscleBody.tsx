@@ -43,11 +43,13 @@ const BACK: Region[] = [
 ];
 
 function Figure({ regions, vol, max, label }: { regions: Region[]; vol: Map<MuscleGroup, number>; max: number; label: string }) {
+  // One accent, rising in opacity with the work done: the same white the rest
+  // of the app uses for "this is yours", never a second brand hue.
   const fill = (g: MuscleGroup) => {
     const v = vol.get(g) ?? 0;
     if (v <= 0 || max <= 0) return color.surfaceRaised;
-    const o = 0.22 + 0.78 * (v / max);
-    return `rgba(123,92,214,${o.toFixed(2)})`;
+    const o = 0.24 + 0.76 * (v / max);
+    return `rgba(255,255,255,${o.toFixed(2)})`;
   };
   return (
     <View style={{ alignItems: "center", flex: 1 }}>

@@ -107,6 +107,19 @@ export const type = {
   mono: { fontSize: 13, lineHeight: 18, fontWeight: "600" as const, letterSpacing: 0 },
 } as const;
 
+/**
+ * Font families, one per weight. They live here rather than in `ui.tsx` so the
+ * motion primitives can set type without importing the whole component kit
+ * (which imports them back — an import cycle Metro resolves unpredictably).
+ * Never pair a `fontWeight` with these: Android resolves the pair inconsistently.
+ */
+export const font = {
+  regular: "Inter_400Regular",
+  medium: "Inter_500Medium",
+  semi: "Inter_600SemiBold",
+  bold: "Inter_700Bold",
+} as const;
+
 export const motion = {
   fast: 140,
   base: 220,

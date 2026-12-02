@@ -7,7 +7,9 @@ import { color, space } from "../../src/lib/theme";
 import { GlassDock, type DockIcon } from "../../src/components/GlassDock";
 import { useAuth } from "../../src/lib/auth";
 import { dayKey, isMinor } from "../../src/lib/format";
+import { usePrefs } from "../../src/lib/prefs";
 import { Button, Card, EmptyState, Screen, T } from "../../src/components/ui";
+import { Onboarding } from "../../src/components/Onboarding";
 
 /**
  * Five destinations (the HIG/Material 3 ceiling); Coach and Tools are
@@ -22,6 +24,8 @@ import { Button, Card, EmptyState, Screen, T } from "../../src/components/ui";
  */
 export default function TabsLayout() {
   const { member, signOut, refreshMember } = useAuth();
+  const { prefs, ready } = usePrefs(member?.id);
+  const [onboardedNow, setOnboardedNow] = useState(false);
   if (member && member.guardian_consent_at === null && isMinor(member.date_of_birth, dayKey())) {
     return (
       <Screen>
@@ -41,6 +45,12 @@ export default function TabsLayout() {
   }
   if (member && member.privacy_notice_accepted_at === null) {
     return <PrivacyNotice onAgreed={() => void refreshMember()} />;
+  }
+  // Onboarding runs once, after the legal gates (consent then notice), so a
+  // member is never asked to answer a survey before they are allowed in. It is
+  // skipped on later launches because `prefs` is stored per member.
+  if (member && ready && !prefs && !onboardedNow) {
+    return <Onboarding onDone={() => setOnboardedNow(true)} />;
   }
   return (
     <Tabs

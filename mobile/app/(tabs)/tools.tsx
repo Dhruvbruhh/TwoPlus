@@ -20,7 +20,7 @@ import {
   type ActivityKey,
   type Sex,
 } from "../../src/lib/fitness";
-import { BackButton, Button, Card, Chip, Row, Screen, SectionHeader, T } from "../../src/components/ui";
+import { BackButton, Button, Card, Chip, EmptyState, Row, Screen, SectionHeader, Skeleton, T } from "../../src/components/ui";
 import { color, radius, space, type } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
@@ -102,6 +102,14 @@ export default function ToolsScreen() {
       </View>
 
       {/* Energy: BMR and TDEE from the member's own stats. */}
+      {state.loading ? (
+        <>
+          <Skeleton height={210} />
+          <Skeleton height={96} />
+          <Skeleton height={140} />
+        </>
+      ) : (
+        <>
       <Card>
         <T variant="caption" tone="faint">Your stats</T>
         <Row gap={space.xs} style={{ marginTop: space.sm, flexWrap: "wrap" }}>
@@ -290,6 +298,8 @@ export default function ToolsScreen() {
           35 ml per kg bodyweight, +500 ml on training days. Stored on this device only.
         </T>
       </Card>
+        </>
+      )}
 
       <SectionHeader title="Import" />
       <Card>
@@ -308,6 +318,13 @@ export default function ToolsScreen() {
       {state.error ? (
         <Card>
           <T variant="small" tone="warning">{state.error}</T>
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            onPress={state.reload}
+            style={{ marginTop: space.md }}
+          />
         </Card>
       ) : null}
     </Screen>

@@ -12,6 +12,7 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import { useAuth } from "../src/lib/auth";
 import { useAsync } from "../src/lib/useAsync";
 import {
@@ -25,7 +26,9 @@ import {
   type PreviousSet,
 } from "../src/lib/data";
 import { lastTimeSets, nextSetNumber } from "../src/lib/format";
-import { haptic } from "../src/lib/feedback";
+import { haptic, useReducedMotion } from "../src/lib/feedback";
+import { displayToKg, kgToDisplay, roundWeight, sessionPRs, volumeOf, type SessionPR } from "../src/lib/fitness";
+import { usePrefs } from "../src/lib/prefs";
 import {
   drain,
   isNetworkError,
@@ -35,6 +38,7 @@ import {
   type PendingSet,
 } from "../src/lib/outbox";
 import { Backdrop, Button, Card, Chip, EmptyState, ProgressBar, Row, Skeleton, T } from "../src/components/ui";
+import { PressableScale, Reveal, SwipeToComplete } from "../src/components/Motion";
 import { color, glass, radius, space, type } from "../src/lib/theme";
 import { ui } from "../src/components/ui";
 
@@ -46,6 +50,8 @@ type LoggedSet = {
   weight_kg: number | null;
 };
 
+type Summary = { sets: number; volume: number; minutes: number; prs: SessionPR[] };
+
 /**
  * The live workout.
  *
@@ -54,10 +60,18 @@ type LoggedSet = {
  * by set number, so a replay rewrites that set instead of adding one. Set
  * numbers are session-wide, matching the web app and the table's unique key.
  * Tapping a logged set loads it for correction; only that set changes.
+ *
+ * Logging is one tap: the next set row opens prefilled from the last set of
+ * this exercise today, else from the same set last time, and shows exactly
+ * what will be written ("10 × 20 kg"). The same row can also be swiped right,
+ * because mid-set thumbs are less precise than the row is wide.
  */
 export default function WorkoutScreen() {
   const { member } = useAuth();
   const router = useRouter();
+  const { prefs } = usePrefs(member?.id);
+  const imperial = prefs?.units === "lb";
+  const unit = imperial ? "lb" : "kg";
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -77,7 +91,11 @@ export default function WorkoutScreen() {
   // restarts it when two sets in a row have the same rest.
   const [rest, setRest] = useState<{ total: number; key: number } | null>(null);
   const [restLeft, setRestLeft] = useState(0);
+  // The record just set, shown briefly over the logger. One at a time.
+  const [flash, setFlash] = useState<SessionPR | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const bootstrapped = useRef(false);
+  const reduced = useReducedMotion();
 
   const plan = useAsync(
     async () => {
@@ -170,11 +188,19 @@ export default function WorkoutScreen() {
     return () => clearInterval(t);
   }, [startedAt]);
 
+  // A record badge is a moment, not a notification: it leaves on its own.
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2200);
+    return () => clearTimeout(t);
+  }, [flash]);
+
   const exercises: Exercise[] = plan.data?.exercises ?? [];
   const all = merge(logged, pending.map(fromPending));
   const setsFor = (ex: Exercise) =>
     all.filter((s) => (s.exercise_id ? s.exercise_id === ex.id : s.exercise_name === ex.exercise_name));
   const isPending = (n: number) => pending.some((p) => p.setNumber === n);
+  const targetSets = exercises.reduce((n, ex) => n + (ex.sets ?? 0), 0);
 
   /** Opening an exercise starts the inputs from its last set today, else from last time. */
   function openExerciseFor(ex: Exercise) {
@@ -184,29 +210,31 @@ export default function WorkoutScreen() {
     const from = today[today.length - 1] ?? lastTimeSets(previous, ex)[0];
     if (from) {
       setReps(String(from.reps ?? ""));
-      setWeight(String(from.weight_kg ?? ""));
+      setWeight(from.weight_kg != null ? trimWeight(kgToDisplay(Number(from.weight_kg), imperial)) : "");
     }
   }
 
   function startEdit(s: LoggedSet) {
     setEditing(s.set_number);
     setReps(String(s.reps ?? ""));
-    setWeight(String(s.weight_kg ?? ""));
+    setWeight(s.weight_kg != null ? trimWeight(kgToDisplay(Number(s.weight_kg), imperial)) : "");
     setError(null);
   }
 
   async function save(ex: Exercise) {
     if (!sessionId || !member) return;
     const r = Number(reps);
-    const w = Number(weight.replace(",", "."));
+    const entered = Number(weight.replace(",", "."));
     if (!Number.isInteger(r) || r <= 0 || r > 1000) {
       setError("Enter how many reps you did (a whole number).");
       return;
     }
-    if (!Number.isFinite(w) || w < 0 || w > 1000) {
-      setError("Enter the weight you used in kg, or 0 for bodyweight.");
+    if (!Number.isFinite(entered) || entered < 0 || entered > 2000) {
+      setError(`Enter the weight you used in ${unit}, or 0 for bodyweight.`);
       return;
     }
+    // Stored in kilograms whatever the member reads.
+    const w = roundWeight(displayToKg(entered, imperial), false);
     const item: Omit<PendingSet, "queuedAt"> = {
       sessionId,
       exerciseId: ex.id,
@@ -222,13 +250,23 @@ export default function WorkoutScreen() {
       const waiting = await flush();
       if (waiting.length) throw new Error("Network request failed (earlier sets still queued)");
       await send(item);
-      setLogged((prev) => merge(prev, [fromPending({ ...item, queuedAt: 0 })]));
+      const nextLogged = merge(logged, [fromPending({ ...item, queuedAt: 0 })]);
+      setLogged(nextLogged);
       const restSeconds = ex.rest_seconds;
       if (editing == null && restSeconds) {
         setRest((prev) => ({ total: restSeconds, key: (prev?.key ?? 0) + 1 }));
       }
       setEditing(null);
       haptic.success();
+      if (editing == null) {
+        // Judge the whole session against earlier sessions, so two records in
+        // one workout both count and a correction never re-celebrates.
+        const pr = sessionPRs(
+          nextLogged.filter((s) => s.exercise_id === ex.id || s.exercise_name === ex.exercise_name),
+          previous,
+        ).find((p) => p.exercise === ex.exercise_name);
+        if (pr) setFlash(pr);
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not save that set.";
       if (isNetworkError(message)) {
@@ -265,9 +303,16 @@ export default function WorkoutScreen() {
         setError(`${waiting.length} set${waiting.length === 1 ? " is" : "s are"} still waiting for a connection. Finish when you are back online.`);
         return;
       }
-      await finishSession(sessionId, Math.max(1, Math.round(elapsed / 60)));
+      const minutes = Math.max(1, Math.round(elapsed / 60));
+      const mine = all;
+      await finishSession(sessionId, minutes);
       haptic.success();
-      router.back();
+      setSummary({
+        sets: mine.length,
+        volume: volumeOf(mine),
+        minutes,
+        prs: sessionPRs(mine, previous),
+      });
     } catch (e) {
       Alert.alert("Could not finish", e instanceof Error ? e.message : "Try again in a moment.");
     } finally {
@@ -337,8 +382,12 @@ export default function WorkoutScreen() {
             </T>
             <T variant="small" tone="muted" style={{ marginTop: 2 }}>
               {all.length} {all.length === 1 ? "set" : "sets"} logged
+              {targetSets ? ` of ${targetSets}` : ""}
               {pending.length ? ` · ${pending.length} waiting to sync` : ""}
             </T>
+            {targetSets ? (
+              <ProgressBar progress={Math.min(1, all.length / targetSets)} style={{ marginTop: space.md }} />
+            ) : null}
           </View>
 
           {plan.loading ? (
@@ -358,142 +407,180 @@ export default function WorkoutScreen() {
               body="Your coach has not assigned a plan yet. Ask at the desk or your trainer to assign one; it will appear here."
             />
           ) : (
-            exercises.map((ex) => {
+            exercises.map((ex, i) => {
               const open = openExercise === ex.id;
               const done = setsFor(ex);
               const editingHere = editing != null && done.some((s) => s.set_number === editing);
+              const last = lastTimeSets(previous, ex);
+              const preview = `${reps || "—"} × ${weight || "0"} ${unit}`;
               return (
-                <Card key={ex.id}>
-                  <Pressable
-                    onPress={() => {
-                      if (open) {
-                        setOpenExercise(null);
-                        setEditing(null);
-                      } else openExerciseFor(ex);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: open }}
-                    accessibilityLabel={`${ex.exercise_name}, ${done.length} sets logged`}
-                  >
-                    <Row style={{ justifyContent: "space-between" }}>
-                      <View style={{ flex: 1, paddingRight: space.sm }}>
-                        <T variant="bodyStrong" numberOfLines={2}>
-                          {ex.exercise_name}
-                        </T>
-                        <T variant="caption" tone="faint" style={{ marginTop: 2 }}>
-                          {[ex.sets ? `${ex.sets} sets` : null, ex.reps ? `${ex.reps} reps` : null]
-                            .filter(Boolean)
-                            .join(" · ") || "No target set"}
+                <Reveal key={ex.id} index={i}>
+                  <Card>
+                    <Pressable
+                      onPress={() => {
+                        if (open) {
+                          setOpenExercise(null);
+                          setEditing(null);
+                        } else openExerciseFor(ex);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: open }}
+                      accessibilityLabel={`${ex.exercise_name}, ${done.length} sets logged`}
+                    >
+                      <Row style={{ justifyContent: "space-between" }}>
+                        <View style={{ flex: 1, paddingRight: space.sm }}>
+                          <T variant="bodyStrong" numberOfLines={2}>
+                            {ex.exercise_name}
+                          </T>
+                          <T variant="caption" tone="faint" style={{ marginTop: 2 }}>
+                            {[ex.sets ? `${ex.sets} sets` : null, ex.reps ? `${ex.reps} reps` : null]
+                              .filter(Boolean)
+                              .join(" · ") || "No target set"}
+                          </T>
+                        </View>
+                        {done.length > 0 ? (
+                          <Chip
+                            label={ex.sets ? `${done.length} / ${ex.sets}` : `${done.length} done`}
+                            tone={ex.sets && done.length >= ex.sets ? "success" : "surface"}
+                          />
+                        ) : null}
+                        <Ionicons
+                          name={open ? "chevron-up" : "chevron-down"}
+                          size={17}
+                          color={color.textFaint}
+                          style={{ marginLeft: space.sm }}
+                        />
+                      </Row>
+                    </Pressable>
+
+                    {open ? (
+                      <View style={{ marginTop: space.md, gap: space.md }}>
+                        {ex.instructions ? (
+                          <T variant="small" tone="muted">
+                            {ex.instructions}
+                          </T>
+                        ) : null}
+
+                        <Pressable
+                          onPress={() => router.push(`/exercise?name=${encodeURIComponent(ex.exercise_name)}`)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`History and records for ${ex.exercise_name}`}
+                          hitSlop={8}
+                          style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" }, pressed ? { opacity: 0.6 } : null]}
+                        >
+                          <Ionicons name="stats-chart-outline" size={15} color={color.accentText} />
+                          <T variant="smallStrong" tone="accent">History & records</T>
+                        </Pressable>
+
+                        {last.length ? (
+                          <T variant="small" tone="faint">
+                            Last time:{" "}
+                            {last
+                              .map((p) => `${p.reps ?? "—"} × ${trimWeight(kgToDisplay(Number(p.weight_kg ?? 0), imperial))} ${unit}`)
+                              .join(" · ")}
+                          </T>
+                        ) : null}
+
+                        {done.length ? (
+                          <View style={{ gap: space.xs }}>
+                            {done.map((s) => (
+                              <Pressable
+                                key={s.set_number}
+                                onPress={() => startEdit(s)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Set ${s.set_number}: ${s.reps ?? 0} reps at ${trimWeight(kgToDisplay(Number(s.weight_kg ?? 0), imperial))} ${unit}. Tap to correct.`}
+                                style={[s_.setRow, editing === s.set_number && s_.setRowOn]}
+                              >
+                                <T variant="small" style={{ flex: 1 }}>
+                                  Set {s.set_number} · {s.reps ?? "—"} × {trimWeight(kgToDisplay(Number(s.weight_kg ?? 0), imperial))} {unit}
+                                </T>
+                                {isPending(s.set_number) ? (
+                                  <Chip label="Waiting to sync" tone="warning" icon="cloud-upload-outline" />
+                                ) : (
+                                  <Ionicons name="checkmark-circle" size={17} color={color.success} />
+                                )}
+                              </Pressable>
+                            ))}
+                          </View>
+                        ) : null}
+
+                        {/* The next set: two editable numbers, then one wide row that logs it. */}
+                        <Row gap={space.sm}>
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <T variant="caption" tone="faint">
+                              Reps
+                            </T>
+                            <TextInput
+                              value={reps}
+                              onChangeText={setReps}
+                              keyboardType="number-pad"
+                              selectTextOnFocus
+                              style={s_.num}
+                              accessibilityLabel="Repetitions"
+                            />
+                          </View>
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <T variant="caption" tone="faint">
+                              Weight ({unit})
+                            </T>
+                            <TextInput
+                              value={weight}
+                              onChangeText={setWeight}
+                              keyboardType="decimal-pad"
+                              selectTextOnFocus
+                              style={s_.num}
+                              accessibilityLabel={`Weight in ${imperial ? "pounds" : "kilograms"}`}
+                            />
+                          </View>
+                        </Row>
+
+                        <SwipeToComplete
+                          onComplete={() => void save(ex)}
+                          label={editingHere ? "Apply" : "Log set"}
+                          disabled={saving || !sessionId}
+                        >
+                          <PressableScale
+                            onPress={() => void save(ex)}
+                            disabled={saving || !sessionId}
+                            accessibilityRole="button"
+                            accessibilityLabel={editingHere ? `Update set ${editing} as ${preview}` : `Log set ${nextSetNumber(all)} as ${preview}`}
+                            style={{ minHeight: 56 }}
+                          >
+                            <View style={s_.logRow}>
+                              {saving ? (
+                                <T variant="bodyStrong" tone="muted">Saving…</T>
+                              ) : (
+                                <>
+                                  <Ionicons
+                                    name={editingHere ? "checkmark" : "add-circle"}
+                                    size={20}
+                                    color={color.onAccent}
+                                  />
+                                  <T variant="bodyStrong" style={{ color: color.onAccent }} numberOfLines={1}>
+                                    {editingHere ? `Update set ${editing}` : `Log set ${nextSetNumber(all)}`}
+                                  </T>
+                                  <T
+                                    variant="smallStrong"
+                                    numberOfLines={1}
+                                    style={{ color: color.onAccent, opacity: 0.7, marginLeft: "auto" }}
+                                  >
+                                    {preview}
+                                  </T>
+                                </>
+                              )}
+                            </View>
+                          </PressableScale>
+                        </SwipeToComplete>
+                        {editingHere ? (
+                          <Button label="Cancel correction" variant="secondary" compact onPress={() => setEditing(null)} />
+                        ) : null}
+                        <T variant="caption" tone="faint">
+                          Swipe the row right to log without looking.
                         </T>
                       </View>
-                      {done.length > 0 ? (
-                        <Chip
-                          label={ex.sets ? `${done.length} / ${ex.sets}` : `${done.length} done`}
-                          tone={ex.sets && done.length >= ex.sets ? "success" : "surface"}
-                        />
-                      ) : null}
-                      <Ionicons
-                        name={open ? "chevron-up" : "chevron-down"}
-                        size={17}
-                        color={color.textFaint}
-                        style={{ marginLeft: space.sm }}
-                      />
-                    </Row>
-                  </Pressable>
-
-                  {open ? (
-                    <View style={{ marginTop: space.md, gap: space.md }}>
-                      {ex.instructions ? (
-                        <T variant="small" tone="muted">
-                          {ex.instructions}
-                        </T>
-                      ) : null}
-
-                      <Pressable
-                        onPress={() => router.push(`/exercise?name=${encodeURIComponent(ex.exercise_name)}`)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`History and records for ${ex.exercise_name}`}
-                        hitSlop={8}
-                        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" }, pressed ? { opacity: 0.6 } : null]}
-                      >
-                        <Ionicons name="stats-chart-outline" size={15} color={color.accentText} />
-                        <T variant="smallStrong" tone="accent">History & records</T>
-                      </Pressable>
-
-                      {(() => {
-                        const last = lastTimeSets(previous, ex);
-                        return last.length ? (
-                          <T variant="small" tone="faint">
-                            Last time: {last.map((p) => `${p.reps ?? "—"} × ${p.weight_kg ?? 0} kg`).join(" · ")}
-                          </T>
-                        ) : null;
-                      })()}
-
-                      {done.length ? (
-                        <View style={{ gap: space.xs }}>
-                          {done.map((s) => (
-                            <Pressable
-                              key={s.set_number}
-                              onPress={() => startEdit(s)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Set ${s.set_number}: ${s.reps ?? 0} reps at ${s.weight_kg ?? 0} kilograms. Tap to correct.`}
-                              style={[s_.setRow, editing === s.set_number && s_.setRowOn]}
-                            >
-                              <T variant="small" style={{ flex: 1 }}>
-                                Set {s.set_number} · {s.reps ?? "—"} × {s.weight_kg ?? 0} kg
-                              </T>
-                              {isPending(s.set_number) ? (
-                                <Chip label="Waiting to sync" tone="warning" icon="cloud-upload-outline" />
-                              ) : (
-                                <Ionicons name="create-outline" size={16} color={color.textFaint} />
-                              )}
-                            </Pressable>
-                          ))}
-                        </View>
-                      ) : null}
-
-                      <Row gap={space.sm}>
-                        <View style={{ flex: 1, gap: 4 }}>
-                          <T variant="caption" tone="faint">
-                            Reps
-                          </T>
-                          <TextInput
-                            value={reps}
-                            onChangeText={setReps}
-                            keyboardType="number-pad"
-                            selectTextOnFocus
-                            style={s_.num}
-                            accessibilityLabel="Repetitions"
-                          />
-                        </View>
-                        <View style={{ flex: 1, gap: 4 }}>
-                          <T variant="caption" tone="faint">
-                            Weight (kg)
-                          </T>
-                          <TextInput
-                            value={weight}
-                            onChangeText={setWeight}
-                            keyboardType="decimal-pad"
-                            selectTextOnFocus
-                            style={s_.num}
-                            accessibilityLabel="Weight in kilograms"
-                          />
-                        </View>
-                      </Row>
-                      <Button
-                        label={editingHere ? `Update set ${editing}` : `Log set ${nextSetNumber(all)}`}
-                        icon={editingHere ? "checkmark" : "add"}
-                        compact
-                        loading={saving}
-                        disabled={!sessionId}
-                        onPress={() => void save(ex)}
-                      />
-                      {editingHere ? (
-                        <Button label="Cancel correction" variant="secondary" compact onPress={() => setEditing(null)} />
-                      ) : null}
-                    </View>
-                  ) : null}
-                </Card>
+                    ) : null}
+                  </Card>
+                </Reveal>
               );
             })
           )}
@@ -501,14 +588,24 @@ export default function WorkoutScreen() {
 
         <View style={{ paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm }}>
           {rest ? (
-            <View style={s_.rest} accessibilityLiveRegion="polite">
+            <View style={s_.rest} accessibilityLiveRegion="polite" accessibilityLabel={`Rest ${restLeft} seconds left`}>
               <Row style={{ justifyContent: "space-between" }}>
                 <T variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>
                   Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}
                 </T>
-                <Pressable onPress={() => setRest(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip rest">
-                  <T variant="smallStrong" tone="muted">Skip</T>
-                </Pressable>
+                <Row gap={space.lg}>
+                  <Pressable
+                    onPress={() => setRest((prev) => (prev ? { total: prev.total, key: prev.key } : prev))}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Restart rest timer"
+                  >
+                    <T variant="smallStrong" tone="muted">Restart</T>
+                  </Pressable>
+                  <Pressable onPress={() => setRest(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip rest">
+                    <T variant="smallStrong" tone="muted">Skip</T>
+                  </Pressable>
+                </Row>
               </Row>
               <ProgressBar progress={rest.total ? restLeft / rest.total : 0} style={{ marginTop: space.sm }} />
             </View>
@@ -547,8 +644,123 @@ export default function WorkoutScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+
+      {/* A record, earned and brief. */}
+      {flash ? (
+        <Animated.View
+          pointerEvents="none"
+          entering={reduced ? undefined : FadeInDown.duration(220)}
+          exiting={FadeOut.duration(200)}
+          style={s_.flash}
+          accessibilityLiveRegion="polite"
+        >
+          <View style={s_.flashCard}>
+            <Ionicons name="trophy" size={20} color={color.warning} />
+            <View style={{ flex: 1 }}>
+              <T variant="smallStrong">New record</T>
+              <T variant="caption" tone="muted" numberOfLines={1}>
+                {flash.exercise} ·{" "}
+                {flash.kind === "weight"
+                  ? `${trimWeight(kgToDisplay(flash.value, imperial))} ${unit}`
+                  : `${trimWeight(kgToDisplay(flash.value, imperial))} ${unit} est. max`}
+              </T>
+            </View>
+          </View>
+        </Animated.View>
+      ) : null}
+
+      {summary ? (
+        <FinishSummary
+          summary={summary}
+          imperial={imperial}
+          onDone={() => {
+            setSummary(null);
+            router.back();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
+}
+
+/** The end of the loop: what this session actually was, before returning home. */
+function FinishSummary({
+  summary,
+  imperial,
+  onDone,
+}: {
+  summary: Summary;
+  imperial: boolean;
+  onDone: () => void;
+}) {
+  const unit = imperial ? "lb" : "kg";
+  return (
+    <View style={s_.sheetWrap}>
+      <View style={s_.sheet}>
+        <Ionicons name="checkmark-circle" size={34} color={color.success} style={{ alignSelf: "center" }} />
+        <T variant="h2" align="center" style={{ marginTop: space.md }}>
+          Session done
+        </T>
+        <T variant="small" tone="muted" align="center" style={{ marginTop: space.xs }}>
+          Saved to your history. Your coach can see it.
+        </T>
+
+        <Row gap={space.lg} style={{ marginTop: space.xl, justifyContent: "space-between" }}>
+          <View style={{ flex: 1 }}>
+            <T variant="caption" tone="faint">Volume</T>
+            <T variant="h2">
+              {Math.round(kgToDisplay(summary.volume, imperial)).toLocaleString()}
+            </T>
+            <T variant="caption" tone="faint">{unit} moved</T>
+          </View>
+          <View style={{ flex: 1 }}>
+            <T variant="caption" tone="faint">Sets</T>
+            <T variant="h2">{summary.sets}</T>
+            <T variant="caption" tone="faint">logged</T>
+          </View>
+          <View style={{ flex: 1 }}>
+            <T variant="caption" tone="faint">Time</T>
+            <T variant="h2">{summary.minutes}</T>
+            <T variant="caption" tone="faint">minutes</T>
+          </View>
+        </Row>
+
+        {summary.prs.length ? (
+          <View style={{ marginTop: space.xl, gap: space.sm }}>
+            <Row gap={space.xs}>
+              <Ionicons name="trophy" size={16} color={color.warning} />
+              <T variant="caption" tone="faint">
+                {summary.prs.length === 1 ? "One record today" : `${summary.prs.length} records today`}
+              </T>
+            </Row>
+            {summary.prs.map((p) => (
+              <Row key={`${p.exercise}-${p.kind}`} style={{ justifyContent: "space-between" }}>
+                <T variant="small" numberOfLines={1} style={{ flex: 1, paddingRight: space.sm }}>
+                  {p.exercise}
+                </T>
+                <T variant="smallStrong">
+                  {trimWeight(kgToDisplay(p.value, imperial))} {unit}
+                  {p.kind === "oneRm" ? " est." : ""}
+                </T>
+              </Row>
+            ))}
+          </View>
+        ) : (
+          <T variant="caption" tone="faint" style={{ marginTop: space.xl }}>
+            No records this session. Consistency is the work.
+          </T>
+        )}
+
+        <Button label="Done" onPress={onDone} style={{ marginTop: space.xxl }} />
+      </View>
+    </View>
+  );
+}
+
+/** 45.4 stays 45.4; 45.0 becomes 45, so a logged weight reads like a plate. */
+function trimWeight(value: number) {
+  if (!Number.isFinite(value)) return "0";
+  return String(Math.round(value * 10) / 10);
 }
 
 function fromPending(p: PendingSet): LoggedSet {
@@ -588,6 +800,16 @@ const s_ = {
     backgroundColor: color.surfaceRaised,
   },
   setRowOn: { borderWidth: 1, borderColor: color.accentBright },
+  logRow: {
+    ...glass.glow,
+    minHeight: 56,
+    borderRadius: radius.md,
+    backgroundColor: color.accent,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+  },
   rest: {
     ...glass.pane,
     padding: space.md,
@@ -599,5 +821,37 @@ const s_ = {
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     backgroundColor: color.surfaceRaised,
+  },
+  flash: {
+    position: "absolute",
+    left: space.xl,
+    right: space.xl,
+    bottom: 150,
+  },
+  flashCard: {
+    ...glass.pane,
+    borderRadius: radius.lg,
+    padding: space.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    borderWidth: 1,
+    borderColor: "rgba(224,177,105,0.4)",
+  },
+  sheetWrap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: color.scrim,
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: color.surfaceSolid,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    padding: space.xl,
+    paddingBottom: space.xxl,
   },
 } as const;

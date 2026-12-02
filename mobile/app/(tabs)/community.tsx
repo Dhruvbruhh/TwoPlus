@@ -189,6 +189,13 @@ export default function CommunityScreen() {
               {state.error}
             </T>
           </Row>
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            onPress={() => void state.reload()}
+            style={{ marginTop: space.md }}
+          />
         </Card>
       ) : null}
     </Screen>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, BackHandler, Pressable, Share, Text, View } from "react-native";
+import { Alert, BackHandler, Linking, Pressable, Share, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +7,7 @@ import * as Location from "expo-location";
 import { useAuth } from "../src/lib/auth";
 import { saveRun } from "../src/lib/data";
 import { formatClock, formatPaceShort, runNote, totalKm, type Point } from "../src/lib/run";
-import { Backdrop, Button, T } from "../src/components/ui";
+import { Backdrop, Button, Row, T } from "../src/components/ui";
 import { color, radius, space } from "../src/lib/theme";
 
 /**
@@ -26,6 +26,9 @@ export default function RunScreen() {
   const [seconds, setSeconds] = useState(0);
   const [points, setPoints] = useState<Point[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error` so the fix (a system settings trip) can be offered
+  // as an action rather than buried in the message.
+  const [denied, setDenied] = useState(false);
   const watchRef = useRef<Location.LocationSubscription | null>(null);
   const secondsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -48,9 +51,15 @@ export default function RunScreen() {
 
   const start = useCallback(async () => {
     setError(null);
+    setDenied(false);
     const perm = await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) {
-      setError("Location permission is needed to track your run.");
+      setDenied(true);
+      setError(
+        perm.canAskAgain
+          ? "Location permission is needed to track your run. Allow it when the phone asks, then try again."
+          : "Location permission is off for TwoPlus. Turn it on in system settings, then come back and start the run.",
+      );
       return;
     }
     setStatus("tracking");
@@ -195,6 +204,26 @@ export default function RunScreen() {
             {error}
           </T>
         </View>
+      ) : null}
+      {/* Denial is recoverable: offer the two routes out of it inline. */}
+      {denied ? (
+        <Row gap={space.sm} style={{ alignSelf: "stretch" }}>
+          <Button
+            label="Open settings"
+            icon="settings-outline"
+            variant="secondary"
+            compact
+            onPress={() => void Linking.openSettings()}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            onPress={() => void start()}
+            style={{ flex: 1 }}
+          />
+        </Row>
       ) : null}
 
       {status === "tracking" ? (

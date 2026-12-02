@@ -10,6 +10,7 @@ import {
   addWater,
   getActiveWorkoutPlan,
   getAttendance,
+  getInvoices,
   getMeasurements,
   getMemberships,
   getMyBookings,
@@ -19,9 +20,20 @@ import {
   getWaterLog,
   bmiOf,
 } from "../../src/lib/data";
-import { clockTime, dayKey, daysLeft, shortDate, streakFrom, weekStrip } from "../../src/lib/format";
+import {
+  clockTime,
+  dayKey,
+  daysLeft,
+  formatMoney,
+  invoiceBalance,
+  shortDate,
+  streakFrom,
+  weekStrip,
+} from "../../src/lib/format";
 import { dailyMissions, progressionFrom, XP_SESSION, XP_VISIT } from "../../src/lib/progression";
-import { waterTargetMl } from "../../src/lib/fitness";
+import { waterTargetMl, weekProgress } from "../../src/lib/fitness";
+import { usePrefs } from "../../src/lib/prefs";
+import { Ring } from "../../src/components/charts";
 import {
   Button,
   Card,
@@ -49,11 +61,12 @@ export default function HomeScreen() {
   const { member, unclaimed, signOut, error: authError, refreshMember } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { prefs } = usePrefs(member?.id);
 
   const state = useAsync(
     async () => {
       if (!member) return null;
-      const [org, memberships, attendance, plan, classes, bookings, measurements, sessions, water] =
+      const [org, memberships, attendance, plan, classes, bookings, measurements, sessions, water, invoices] =
         await Promise.all([
           getOrg(member.organization_id),
           getMemberships(member.id),
@@ -64,8 +77,9 @@ export default function HomeScreen() {
           getMeasurements(member.id),
           getRecentSessions(member.id, 30),
           getWaterLog(),
+          getInvoices(member.id),
         ]);
-      return { org, memberships, attendance, plan, classes, bookings, measurements, sessions, water };
+      return { org, memberships, attendance, plan, classes, bookings, measurements, sessions, water, invoices };
     },
     [member?.id, member?.organization_id],
     member ? `home:${member.id}` : undefined,
@@ -91,6 +105,12 @@ export default function HomeScreen() {
     const bookedIds = new Set(d.bookings.filter((b) => b.status === "booked").map((b) => b.class_id));
     const nextClass = d.classes[0] ?? null;
 
+    // Dues are invoice totals minus payments the gym has verified. No invoices
+    // at all is a different answer from "nothing owed": say so rather than
+    // showing a confident zero.
+    const billed = d.invoices.filter((i) => i.status !== "void");
+    const outstanding = billed.reduce((sum, i) => sum + invoiceBalance(i), 0);
+
     // Engagement: derived from the same records the rest of the app uses.
     const today = dayKey();
     const completedDays = d.sessions
@@ -115,17 +135,23 @@ export default function HomeScreen() {
       mealsTarget: 0,
     });
 
+    const trainedThisWeek = weekStrip(today, completedDays, visitDays).filter((w) => w.trained).length;
+    const goal = weekProgress(trainedThisWeek, prefs?.daysPerWeek ?? 3);
+
     return {
       active,
       left,
       streak: streakFrom(d.attendance.map((a) => a.check_in)),
       week: weekStrip(today, completedDays, visitDays),
+      weeklyGoal: goal,
       visitsThisMonth,
       latest,
       bmi: bmiOf(latest?.weight_kg ?? null, latest?.height_cm ?? null),
       weightDelta,
       nextClass,
       isBooked: nextClass ? bookedIds.has(nextClass.id) : false,
+      billedCount: billed.length,
+      outstanding,
       exerciseCount: d.plan?.exercises.length ?? 0,
       progression,
       missions,
@@ -133,7 +159,7 @@ export default function HomeScreen() {
       waterGoal,
       trainedToday,
     };
-  }, [state.data]);
+  }, [state.data, prefs?.daysPerWeek]);
 
   if (unclaimed) {
     return (
@@ -237,29 +263,58 @@ export default function HomeScreen() {
 
           {/* This week at a glance, Monday first: a filled day is a workout, a ring is a gym visit. */}
           {view ? (
-            <View
-              style={s.week}
-              accessible
-              accessibilityLabel={`This week: ${view.week.filter((w) => w.trained).length} workouts, ${view.week.filter((w) => w.visited && !w.trained).length} other gym visits`}
-            >
-              {view.week.map((w) => (
-                <View key={w.day} style={s.weekDay}>
-                  <T variant="caption" tone={w.isToday ? "text" : "faint"} style={w.isToday ? { fontFamily: ui.family.semi } : null}>
-                    {w.letter}
+            <Card>
+              <Row gap={space.lg} style={{ alignItems: "center" }}>
+                <Ring
+                  progress={view.weeklyGoal.progress}
+                  accessibilityLabel={`${view.weeklyGoal.done} of ${view.weeklyGoal.goal} workouts this week`}
+                >
+                  <T variant="h3" style={{ fontVariant: ["tabular-nums"] }}>
+                    {view.weeklyGoal.done}/{view.weeklyGoal.goal}
                   </T>
-                  <View
-                    style={[
-                      s.weekDot,
-                      w.trained ? s.weekTrained : w.visited ? s.weekVisited : null,
-                      w.isToday && !w.trained ? s.weekToday : null,
-                      w.isFuture ? { opacity: 0.35 } : null,
-                    ]}
-                  >
-                    {w.trained ? <Ionicons name="checkmark" size={14} color={color.onAccent} /> : null}
-                  </View>
+                </Ring>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T variant="bodyStrong" numberOfLines={1}>
+                    {view.weeklyGoal.progress >= 1
+                      ? "Week goal met"
+                      : `${view.weeklyGoal.goal - view.weeklyGoal.done} to go this week`}
+                  </T>
+                  <Row gap={space.xs} style={{ marginTop: 3 }}>
+                    <Ionicons
+                      name={view.streak > 0 ? "flame" : "flame-outline"}
+                      size={14}
+                      color={view.streak > 0 ? color.peach : color.textFaint}
+                    />
+                    <T variant="caption" tone={view.streak > 0 ? "text" : "faint"} numberOfLines={1}>
+                      {view.streak > 0 ? `${view.streak} day streak` : "Train today to start a streak"}
+                    </T>
+                  </Row>
                 </View>
-              ))}
-            </View>
+              </Row>
+              <View
+                style={s.week}
+                accessible
+                accessibilityLabel={`This week: ${view.week.filter((w) => w.trained).length} workouts, ${view.week.filter((w) => w.visited && !w.trained).length} other gym visits`}
+              >
+                {view.week.map((w) => (
+                  <View key={w.day} style={s.weekDay}>
+                    <T variant="caption" tone={w.isToday ? "text" : "faint"} style={w.isToday ? { fontFamily: ui.family.semi } : null}>
+                      {w.letter}
+                    </T>
+                    <View
+                      style={[
+                        s.weekDot,
+                        w.trained ? s.weekTrained : w.visited ? s.weekVisited : null,
+                        w.isToday && !w.trained ? s.weekToday : null,
+                        w.isFuture ? { opacity: 0.35 } : null,
+                      ]}
+                    >
+                      {w.trained ? <Ionicons name="checkmark" size={14} color={color.onAccent} /> : null}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </Card>
           ) : null}
 
           {/* Membership: one line while it is fine, louder only when it needs action. */}
@@ -289,6 +344,20 @@ export default function HomeScreen() {
                 No membership on file. See the front desk to start one.
               </T>
             )}
+            {/* Dues: three honest answers, never a confident zero when the gym
+                has simply not billed anything. */}
+            {view && view.billedCount > 0 ? (
+              <Row style={{ justifyContent: "space-between", marginTop: space.md }}>
+                <T variant="caption" tone="faint">
+                  Dues
+                </T>
+                {view.outstanding > 0 ? (
+                  <Chip label={`${formatMoney(view.outstanding, state.data?.org?.currency ?? "INR")} due`} tone="warning" />
+                ) : (
+                  <Chip label="Settled" tone="success" />
+                )}
+              </Row>
+            ) : null}
           </Card>
 
           <View style={{ gap: space.sm }}>

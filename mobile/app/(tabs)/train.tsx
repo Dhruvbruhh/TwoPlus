@@ -19,6 +19,9 @@ import {
 } from "../../src/lib/data";
 import { musclesWorked } from "../../src/lib/muscles";
 import { MuscleBody } from "../../src/components/MuscleBody";
+import { VolumeBars } from "../../src/components/charts";
+import { kgToDisplay, roundWeight, topLifts, volumeOf } from "../../src/lib/fitness";
+import { usePrefs } from "../../src/lib/prefs";
 import { clockTime, humanise, shortDate } from "../../src/lib/format";
 import {
   Button,
@@ -55,6 +58,9 @@ export default function TrainScreen() {
   const { member } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { prefs } = usePrefs(member?.id);
+  const imperial = prefs?.units === "lb";
+  const unit = imperial ? "lb" : "kg";
   const [pane, setPane] = useState<Pane>("plan");
   const [busyClass, setBusyClass] = useState<string | null>(null);
 
@@ -77,6 +83,22 @@ export default function TrainScreen() {
   );
 
   const muscleVol = useMemo(() => musclesWorked(state.data?.recentSets ?? []), [state.data]);
+
+  // Progress is read from the same sets the rest of Train uses: one series of
+  // bars per completed session (heaviest 8, oldest first), plus the member's
+  // strongest lifts. Today's in-progress session is excluded so a half-logged
+  // workout never looks like a drop.
+  const progress = useMemo(() => {
+    const sets = state.data?.recentSets ?? [];
+    const sessions = state.data?.sessions ?? [];
+    const completed = sessions.filter((s) => s.completed_at != null).slice(0, 8).reverse();
+    const points = completed.map((s) => ({
+      label: shortDate(s.performed_on),
+      // Volume is stored in kilograms; the axis reads in the member's unit.
+      value: roundWeight(kgToDisplay(volumeOf(sets.filter((r) => r.session_id === s.id)), imperial), imperial),
+    }));
+    return { points, lifts: topLifts(sets) };
+  }, [state.data, imperial]);
 
   const bookedIds = useMemo(
     () => new Set((state.data?.bookings ?? []).filter((b) => b.status === "booked").map((b) => b.class_id)),
@@ -204,38 +226,86 @@ export default function TrainScreen() {
         )
       ) : pane === "history" ? (
         state.data?.sessions.length ? (
-          state.data.sessions.map((s) => (
-            <Card key={s.id}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <View style={{ flex: 1 }}>
-                  <T variant="bodyStrong">{shortDate(s.performed_on)}</T>
-                  <T variant="small" tone="muted" style={{ marginTop: 2 }}>
-                    {[
-                      s.duration_minutes ? `${s.duration_minutes} min` : null,
-                      s.completed_at ? "completed" : "in progress",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+          <>
+            {progress.points.length > 1 ? (
+              <Card>
+                <Row style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+                  <T variant="bodyStrong">Volume</T>
+                  <T variant="caption" tone="faint">
+                    reps × weight
                   </T>
+                </Row>
+                <View style={{ marginTop: space.md }}>
+                  <VolumeBars points={progress.points} unit={unit} />
                 </View>
-                {s.completed_at ? (
-                  <Chip label="Done" tone="success" icon="checkmark" />
-                ) : (
-                  <Chip label="Open" tone="warning" />
-                )}
-              </Row>
-              {s.note ? (
-                <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
-                  {s.note}
+                <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
+                  Total load per completed session, most recent on the right.
                 </T>
-              ) : null}
-            </Card>
-          ))
+              </Card>
+            ) : null}
+
+            {progress.lifts.length ? (
+              <Card>
+                <T variant="bodyStrong">Strongest lifts</T>
+                <T variant="caption" tone="faint" style={{ marginTop: 2 }}>
+                  Best estimated one-rep max from your logged sets.
+                </T>
+                <View style={{ marginTop: space.md, gap: space.sm }}>
+                  {progress.lifts.map((l) => (
+                    <Row key={l.exercise} style={{ justifyContent: "space-between", alignItems: "center" }}>
+                      <T variant="small" numberOfLines={1} style={{ flex: 1, paddingRight: space.sm }}>
+                        {l.exercise}
+                      </T>
+                      <T variant="smallStrong" style={{ fontVariant: ["tabular-nums"] }}>
+                        {roundWeight(kgToDisplay(l.bestOneRm, imperial), imperial)} {unit}
+                      </T>
+                    </Row>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+
+            <SectionHeader title="Sessions" />
+            {state.data.sessions.map((s) => {
+              const sets = (state.data?.recentSets ?? []).filter((r) => r.session_id === s.id);
+              const volume = volumeOf(sets);
+              return (
+                <Card key={s.id}>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <View style={{ flex: 1 }}>
+                      <T variant="bodyStrong">{shortDate(s.performed_on)}</T>
+                      <T variant="small" tone="muted" style={{ marginTop: 2 }}>
+                        {[
+                          s.duration_minutes ? `${s.duration_minutes} min` : null,
+                          sets.length ? `${sets.length} ${sets.length === 1 ? "set" : "sets"}` : null,
+                          volume > 0
+                            ? `${Math.round(roundWeight(kgToDisplay(volume, imperial), imperial)).toLocaleString()} ${unit} moved`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || (s.completed_at ? "completed" : "in progress")}
+                      </T>
+                    </View>
+                    {s.completed_at ? (
+                      <Chip label="Done" tone="success" icon="checkmark" />
+                    ) : (
+                      <Chip label="Open" tone="warning" />
+                    )}
+                  </Row>
+                  {s.note ? (
+                    <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
+                      {s.note}
+                    </T>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </>
         ) : (
           <EmptyState
             icon="time-outline"
             title="No sessions yet"
-            body="Your first logged workout will show up here with its duration and notes."
+            body="Your first logged workout will show up here with its duration, volume and notes."
           />
         )
       ) : pane === "muscles" ? (

@@ -10,6 +10,9 @@ import { exerciseHistory } from "../src/lib/fitness";
 import { musclesFor, MUSCLE_LABEL } from "../src/lib/muscles";
 import { shortDate } from "../src/lib/format";
 import { Backdrop, Card, Chip, EmptyState, Row, Skeleton, Stat, T } from "../src/components/ui";
+import { VolumeBars } from "../src/components/charts";
+import { kgToDisplay, roundWeight, volumeOf } from "../src/lib/fitness";
+import { usePrefs } from "../src/lib/prefs";
 import { color, space } from "../src/lib/theme";
 
 /** Everything the member has done on one exercise: records, then each session. */
@@ -18,6 +21,10 @@ export default function ExerciseScreen() {
   const router = useRouter();
   const { name } = useLocalSearchParams<{ name: string }>();
   const exerciseName = (name ?? "").trim();
+  const { prefs } = usePrefs(member?.id);
+  const imperial = prefs?.units === "lb";
+  const unit = imperial ? "lb" : "kg";
+  const shown = (kg: number) => roundWeight(kgToDisplay(kg, imperial), imperial);
 
   const state = useAsync(
     async () => {
@@ -65,14 +72,47 @@ export default function ExerciseScreen() {
             <Card>
               <T variant="caption" tone="faint">Personal records</T>
               <Row gap={space.lg} style={{ marginTop: space.sm }}>
-                <Stat label="Heaviest" value={pr?.heaviestKg != null ? String(pr.heaviestKg) : "—"} unit="kg" />
-                <Stat label="Best 1RM" value={pr?.bestOneRm != null ? String(Math.round(pr.bestOneRm)) : "—"} unit="kg" tone="accent" />
-                <Stat label="Best set" value={pr?.bestSetVolume != null ? String(Math.round(pr.bestSetVolume)) : "—"} unit="kg·reps" />
+                <Stat
+                  label="Heaviest"
+                  value={pr?.heaviestKg != null ? String(shown(pr.heaviestKg)) : "—"}
+                  unit={unit}
+                />
+                <Stat
+                  label="Best 1RM"
+                  value={pr?.bestOneRm != null ? String(Math.round(shown(pr.bestOneRm))) : "—"}
+                  unit={unit}
+                  tone="accent"
+                />
+                <Stat
+                  label="Best set"
+                  value={pr?.bestSetVolume != null ? String(Math.round(shown(pr.bestSetVolume))) : "—"}
+                  unit={`${unit}·reps`}
+                />
               </Row>
               <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
                 Best 1RM is an Epley estimate from your logged sets, not a tested max.
               </T>
             </Card>
+
+            {days.length > 1 ? (
+              <Card>
+                <T variant="bodyStrong">Volume</T>
+                <View style={{ marginTop: space.md }}>
+                  <VolumeBars
+                    points={[...days]
+                      .reverse()
+                      .map((d) => ({
+                        label: shortDate(d.performed_on),
+                        value: roundWeight(kgToDisplay(volumeOf(d.sets), imperial), imperial),
+                      }))}
+                    unit={unit}
+                  />
+                </View>
+                <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
+                  Total load per session for this exercise, oldest on the left.
+                </T>
+              </Card>
+            ) : null}
 
             {days.map((d) => (
               <Card key={d.session_id}>
@@ -80,7 +120,7 @@ export default function ExerciseScreen() {
                 <View style={{ marginTop: space.sm, gap: space.xs }}>
                   {d.sets.map((s) => (
                     <T key={s.set_number} variant="small" tone="muted">
-                      Set {s.set_number} · {s.reps ?? "—"} × {s.weight_kg ?? 0} kg
+                      Set {s.set_number} · {s.reps ?? "—"} × {shown(Number(s.weight_kg ?? 0))} {unit}
                     </T>
                   ))}
                 </View>

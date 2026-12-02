@@ -106,6 +106,18 @@ export default function CoachScreen() {
             ))}
           </View>
         </Card>
+      ) : !state.loading && state.data ? (
+        // Nothing to say is a real answer, so it is stated rather than left as
+        // a gap: the member knows the card is waiting on their own records.
+        <Card>
+          <Row gap={space.sm}>
+            <Ionicons name="analytics-outline" size={17} color={color.textMuted} />
+            <T variant="small" tone="muted" style={{ flex: 1 }}>
+              Not enough data yet. Log a couple of workouts or a weight check-in and this becomes a
+              short read on your week.
+            </T>
+          </Row>
+        </Card>
       ) : null}
 
       {state.loading ? (
@@ -236,11 +248,19 @@ export default function CoachScreen() {
             />
           )}
         </>
-      ) : (
+      ) : state.data ? (
         <EmptyState
           icon="person-outline"
           title="No coach assigned"
-          body="Your gym has not assigned a trainer to your profile yet. Ask the front desk and it will appear here."
+          body="Your gym has not assigned a trainer to your profile yet. Ask at the front desk and they will appear here, with the plan and diet they set."
+        />
+      ) : (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Could not load your coach"
+          body={state.error ?? "The connection dropped before your coach's details arrived."}
+          action="Try again"
+          onAction={state.reload}
         />
       )}
     </Screen>

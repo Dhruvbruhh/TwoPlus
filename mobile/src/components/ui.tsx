@@ -21,8 +21,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
-import { color, glass, gutter, HIT, motion, radius, space, type } from "../lib/theme";
+import { color, font, glass, gutter, HIT, motion, radius, space, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
+import { PressableScale } from "./Motion";
 
 /**
  * Shared primitives. Every screen composes these rather than styling raw
@@ -32,12 +33,7 @@ import { haptic, useReducedMotion } from "../lib/feedback";
  * `fontWeight` alongside it, because Android resolves that pair inconsistently.
  */
 
-const family = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semi: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
-} as const;
+const family = font;
 
 const weightFamily: Record<string, string> = {
   "400": family.regular,
@@ -156,15 +152,15 @@ export function Card({
   const inner = <View style={[s.card, style]}>{children}</View>;
   if (!onPress) return inner;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       android_ripple={{ color: color.line }}
-      style={({ pressed }) => (pressed ? { opacity: 0.92, transform: [{ scale: 0.985 }] } : null)}
+      pressedScale={0.985}
     >
       {inner}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -263,7 +259,7 @@ export function Button({
         : color.text;
 
   return (
-    <Pressable
+    <PressableScale
       onPress={
         inert
           ? undefined
@@ -276,16 +272,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inert, busy: !!loading }}
       android_ripple={{ color: color.lineStrong }}
-      style={({ pressed }) => [
-        s.button,
-        look,
-        {
-          minHeight: compact ? HIT - 4 : 52,
-          opacity: inert ? 0.5 : pressed ? 0.88 : 1,
-          transform: [{ scale: pressed && !inert ? 0.97 : 1 }],
-        },
-        style,
-      ]}
+      style={[s.button, look, { minHeight: compact ? HIT - 4 : 52, opacity: inert ? 0.5 : 1 }, style]}
     >
       {loading ? (
         <ActivityIndicator color={fg} />
@@ -306,7 +293,7 @@ export function Button({
           </Text>
         </>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

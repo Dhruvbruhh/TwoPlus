@@ -124,6 +124,104 @@ export function macroSplit(calories: number, ratios = { protein: 0.3, carbs: 0.4
   };
 }
 
+/** One kilogram in pounds, exact by definition. */
+export const KG_PER_LB = 0.45359237;
+
+/**
+ * Weight is stored in kilograms. Imperial is a display choice only, converted
+ * at the edge (entry fields and the one place weight is printed large).
+ */
+export function kgToDisplay(kg: number, imperial: boolean) {
+  return imperial ? kg / KG_PER_LB : kg;
+}
+
+export function displayToKg(value: number, imperial: boolean) {
+  return imperial ? value * KG_PER_LB : value;
+}
+
+/** 0.1 kg / 0.5 lb precision: heavier than that is noise on a gym scale. */
+export function roundWeight(value: number, imperial = false) {
+  const step = imperial ? 0.5 : 0.1;
+  return Math.round(value / step) * step;
+}
+
+type VolumeSet = { reps: number | null; weight_kg: number | null };
+
+/** Total load moved: sum of reps x weight. Bodyweight sets add 0, by design. */
+export function volumeOf(sets: VolumeSet[]) {
+  return sets.reduce((sum, s) => sum + (s.reps ?? 0) * (s.weight_kg ?? 0), 0);
+}
+
+export type SessionPR = {
+  exercise: string;
+  kind: "weight" | "oneRm";
+  value: number;
+  previous: number | null;
+};
+
+type PRSet = { exercise_name: string; reps: number | null; weight_kg: number | null };
+
+/**
+ * Records set today that beat every earlier set of the same exercise.
+ *
+ * `history` is earlier sessions only, so the comparison is against the member's
+ * own past. A lift with no history is a first attempt, not a record: celebrating
+ * a baseline would make the badge meaningless on day one.
+ */
+export function sessionPRs(today: PRSet[], history: PRSet[]): SessionPR[] {
+  const best = (sets: PRSet[], pick: (s: PRSet) => number | null) =>
+    sets.reduce((max: number | null, s) => {
+      const v = pick(s);
+      return v != null && (max == null || v > max) ? v : max;
+    }, null);
+
+  const names = [...new Set(today.map((s) => s.exercise_name))];
+  const out: SessionPR[] = [];
+  for (const name of names) {
+    const mine = today.filter((s) => s.exercise_name === name);
+    const prior = history.filter((s) => s.exercise_name === name);
+    if (!prior.length) continue;
+    const heavy = best(mine, (s) => (s.weight_kg != null && s.weight_kg > 0 ? s.weight_kg : null));
+    const heavyBefore = best(prior, (s) => (s.weight_kg != null && s.weight_kg > 0 ? s.weight_kg : null));
+    // One record per lift: the heavier bar is the clearer story, and the
+    // estimated max only speaks when the weight itself did not move.
+    if (heavy != null && (heavyBefore == null || heavy > heavyBefore)) {
+      out.push({ exercise: name, kind: "weight", value: heavy, previous: heavyBefore });
+      continue;
+    }
+    const rm = best(mine, (s) => oneRepMax(s.weight_kg ?? 0, s.reps ?? 0));
+    const rmBefore = best(prior, (s) => oneRepMax(s.weight_kg ?? 0, s.reps ?? 0));
+    if (rm != null && (rmBefore == null || rm > rmBefore)) {
+      out.push({ exercise: name, kind: "oneRm", value: rm, previous: rmBefore });
+    }
+  }
+  return out;
+}
+
+/** Best estimated 1RM per exercise over the given sets, strongest first. */
+export function topLifts(sets: PRSet[], limit = 4) {
+  const byName = new Map<string, { best: number; heaviest: number }>();
+  for (const s of sets) {
+    const rm = oneRepMax(s.weight_kg ?? 0, s.reps ?? 0);
+    if (rm == null) continue;
+    const cur = byName.get(s.exercise_name) ?? { best: 0, heaviest: 0 };
+    byName.set(s.exercise_name, {
+      best: Math.max(cur.best, rm),
+      heaviest: Math.max(cur.heaviest, s.weight_kg ?? 0),
+    });
+  }
+  return [...byName.entries()]
+    .map(([exercise, v]) => ({ exercise, bestOneRm: v.best, heaviestKg: v.heaviest }))
+    .sort((a, b) => b.bestOneRm - a.bestOneRm)
+    .slice(0, limit);
+}
+
+/** Sessions per week against the member's own target, clamped to 0..1. */
+export function weekProgress(trainedThisWeek: number, perWeek: number) {
+  const goal = Math.max(1, Math.round(perWeek));
+  return { done: trainedThisWeek, goal, progress: Math.min(1, trainedThisWeek / goal) };
+}
+
 /** Running pace, min/km, from distance (km) and duration (seconds). */
 export function paceMinPerKm(distanceKm: number, durationSec: number) {
   if (distanceKm <= 0 || durationSec <= 0) return null;

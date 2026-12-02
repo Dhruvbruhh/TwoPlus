@@ -42,6 +42,15 @@ test("wipe: covers the offline cache prefix and both on-device logs", () => {
   assert.match(dataSrc, /multiRemove/);
 });
 
+test("wipe: the training setup is per member, so sign-out removes it too", () => {
+  // Regression: prefs left behind meant the next account on a shared phone
+  // skipped onboarding and inherited the previous member's goal and units.
+  const prefsSrc = readFileSync(new URL("../src/lib/prefs.ts", import.meta.url), "utf8");
+  assert.match(prefsSrc, /export const PREFS_PREFIX = "twoplus\.prefs:"/);
+  assert.match(dataSrc, /k\.startsWith\(PREFS_PREFIX\)/);
+  assert.match(prefsSrc, /const key = \(memberId: string\) => `\$\{PREFS_PREFIX\}\$\{memberId\}`/);
+});
+
 test("wipe: runs on sign-out and before sign-out on deletion", () => {
   assert.match(authSrc, /await wipeLocalMemberData\(\)/);
   const deleteIdx = profileSrc.indexOf("await deleteMyAccount()");
