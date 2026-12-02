@@ -1,6 +1,6 @@
 # Deploy the web CRM to Cloudflare Pages
 
-Moves the **web frontend** (Vite + React SPA, `src/`) from Vercel to Cloudflare
+The CRM already uses @cloudflare/vite-plugin, so it deploys as a Cloudflare **Worker** (static assets + SPA handling) via `wrangler deploy`. Supabase stays; mobile unaffected.
 Pages. The **Supabase backend stays** — Postgres, RLS, RPCs, auth and storage
 have no Cloudflare equivalent, so the app on Pages still talks to Supabase. The
 **mobile app is unaffected**.
@@ -30,7 +30,7 @@ login; it is not done from this session.
 ```bash
 npm run build
 npx wrangler login
-npx wrangler pages deploy dist --project-name twoplus-crm
+npx wrangler deploy
 ```
 
 Or connect the Git repo in the Cloudflare Pages dashboard with:
