@@ -1317,3 +1317,301 @@ html[data-mode="dark"] .mk-masthead::before {
     0 10px 26px -10px color-mix(in srgb, var(--mk-glow) 45%, transparent),
     0 0 0 4px color-mix(in srgb, var(--mk-glow) 22%, transparent);
 }
+
+/* ---------- Premium pass II (light glow, deeper glass) ---------- */
+
+.mk {
+  --mk-glass-shadow:
+    0 26px 60px -34px rgba(0, 0, 0, 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+  --mk-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html[data-mode="light"] .mk {
+  --mk-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* A light bloom high behind the hero. White at ~6%, never a dark wash. */
+.mk-hero,
+.mk-masthead {
+  position: relative;
+  isolation: isolate;
+}
+
+.mk-hero::after,
+.mk-masthead::after {
+  content: "";
+  position: absolute;
+  inset: -240px 0 auto 0;
+  height: 132%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 46% at 50% -8%, rgba(255, 255, 255, 0.075), transparent 72%),
+    radial-gradient(36% 30% at 74% 0%, rgba(255, 255, 255, 0.05), transparent 70%);
+}
+
+/* Hero: fewer lines, larger, tighter. The clamp keeps 36px on a phone
+   and stops at 96px on a wide screen with no breakpoint. */
+.mk-title-row {
+  padding: 64px 0 88px;
+}
+
+.mk-title-body h1 {
+  font-size: clamp(2.25rem, 1.2rem + 4.6vw, 6rem);
+  line-height: 0.92;
+  letter-spacing: -0.048em;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mk-standfirst {
+  margin-top: 28px;
+  font-size: clamp(1.0625rem, 0.9rem + 0.45vw, 1.375rem);
+  color: var(--text-2);
+  max-width: 54ch;
+}
+
+.mk-actions {
+  margin-top: 40px;
+  gap: 16px 28px;
+}
+
+/* Primary action: a taller pill with a top sheen, so the light sits on it. */
+.mk-button--lg {
+  min-height: 60px;
+  padding: 18px 32px;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26),
+    rgba(255, 255, 255, 0) 52%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 18px 36px -20px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 300ms var(--ease),
+    box-shadow 300ms var(--ease),
+    opacity 300ms var(--ease);
+}
+
+.mk-button--lg:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 24px 50px -22px rgba(0, 0, 0, 0.65),
+    0 0 0 1px var(--hairline-2);
+}
+
+.mk-button--lg:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.mk-button--lg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 0 6px color-mix(in srgb, var(--focus) 22%, transparent);
+}
+
+/* Dark is the reference: the pill is ink on black, so the sheen has to be
+   painted and the bloom has to be light, not shadow. */
+html[data-mode="dark"] .mk-button--lg {
+  background-image: linear-gradient(180deg, #ffffff, #e7ebeb 60%, #dfe4e4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 20px 44px -22px rgba(255, 255, 255, 0.26),
+    0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+html[data-mode="dark"] .mk-button--lg:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 26px 56px -24px rgba(255, 255, 255, 0.32),
+    0 0 0 1px var(--hairline-2);
+}
+
+/* Frosted frames: a glass mat around each photo instead of a bare crop. */
+.mk-band {
+  gap: 8px;
+  padding: 0 var(--mk-margin);
+  overflow: visible;
+}
+
+.mk-band-panel {
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--hairline-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: var(--mk-glass-rim), var(--mk-glass-shadow);
+  transition:
+    flex-grow 500ms var(--ease),
+    box-shadow 500ms var(--ease),
+    border-color 500ms var(--ease);
+}
+
+.mk-band-panel img {
+  border-radius: 12px;
+}
+
+.mk-band-panel figcaption {
+  border-radius: var(--mk-r-sm);
+}
+
+.mk-band-panel:hover {
+  border-color: color-mix(in srgb, var(--hairline-2) 55%, var(--text));
+  box-shadow:
+    var(--mk-glass-rim),
+    0 40px 80px -40px rgba(0, 0, 0, 0.7),
+    0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+/* Same glass on the reading column, so the three claims sit on one material. */
+.mk-feature-block {
+  padding: 24px;
+  margin-top: 16px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--hairline-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: var(--mk-glass-rim), var(--mk-glass-shadow);
+}
+
+.mk-features-read .mk-feature-block:first-of-type {
+  margin-top: 40px;
+}
+
+.mk-feature-block .mk-feature-line {
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+/* A whisper of teal under the glass, only where the ground is black. */
+html[data-mode="dark"] .mk-band-panel,
+html[data-mode="dark"] .mk-feature-block {
+  box-shadow:
+    var(--mk-glass-rim),
+    var(--mk-glass-shadow),
+    0 46px 90px -70px rgba(14, 122, 108, 0.55);
+}
+
+/* ---------- Premium: dark glass (divveflow.uk direction) ---------- */
+
+html[data-mode="dark"] .mk {
+  --text: #f4f4f4;
+  --text-2: #a7b2b6;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-2: rgba(255, 255, 255, 0.16);
+  --focus: #ffffff;
+}
+
+html[data-mode="dark"] .mk-masthead::before {
+  background:
+    radial-gradient(58% 50% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%),
+    radial-gradient(36% 28% at 84% 4%, rgba(255, 255, 255, 0.035), transparent 72%);
+}
+
+html[data-mode="dark"] .mk-title-body h1 { color: var(--text); }
+html[data-mode="dark"] .mk-standfirst { color: var(--text-2); }
+
+html[data-mode="dark"] .mk-band-panel,
+html[data-mode="dark"] .mk-feature-block {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(0, 0, 0, 0.55),
+    0 28px 64px -30px rgba(0, 0, 0, 0.85);
+}
+
+html[data-mode="dark"] .mk-feature-block {
+  padding: 28px;
+  margin-top: 16px;
+  border-radius: var(--mk-r-lg);
+}
+
+.mk-button--lg {
+  min-height: 54px;
+  padding: 15px 26px;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.mk-button--lg:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 16px 34px -14px color-mix(in srgb, var(--mk-glow) 50%, transparent);
+}
+
+.mk-actions { gap: 16px; margin-top: 40px; }
+
+html[data-mode="dark"] .mk :focus-visible { outline-color: var(--focus); }
+
+/* ---------- Premium pass v2 (opencode-generated, reviewed) ---------- */
+/* ---------- Premium: dark glass ---------- */
+
+html[data-mode="dark"] .mk {
+  --text: #f4f4f4;
+  --text-2: #a7b2b6;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-2: rgba(255, 255, 255, 0.16);
+  --focus: #ffffff;
+}
+
+html[data-mode="dark"] .mk-masthead::before {
+  background:
+    radial-gradient(58% 50% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%),
+    radial-gradient(36% 28% at 84% 4%, rgba(255, 255, 255, 0.035), transparent 72%);
+}
+
+html[data-mode="dark"] .mk-title-body h1 { color: var(--text); }
+html[data-mode="dark"] .mk-standfirst { color: var(--text-2); }
+html[data-mode="dark"] .mk :focus-visible { outline-color: var(--focus); }
+
+html[data-mode="dark"] .mk-band-panel,
+html[data-mode="dark"] .mk-feature-block {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(0, 0, 0, 0.55),
+    0 28px 64px -30px rgba(0, 0, 0, 0.85);
+}
+
+html[data-mode="dark"] .mk-feature-block {
+  padding: 28px;
+  margin-top: 16px;
+  border-radius: var(--mk-r-lg);
+}
+
+.mk-button--lg {
+  min-height: 54px;
+  padding: 15px 26px;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.mk-button--lg:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 16px 34px -14px color-mix(in srgb, var(--mk-glow) 50%, transparent);
+}
+
+.mk-actions { gap: 16px; margin-top: 40px; }
