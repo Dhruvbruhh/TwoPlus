@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
+    "preview": "npm run build && wrangler dev",
     "check": "npm run build && npm run lint",
     "test": "playwright test",
     "test:gate": "npm run check && npm run test",
@@ -19,7 +19,8 @@
     "desktop:smoke": "npm run build && electron . --smoke-check",
     "desktop:icon": "node scripts/make-icon.mjs",
     "desktop:package": "npm run build && npm run desktop:icon && electron-packager . TwoPlus --platform=win32 --arch=x64 --out=release --overwrite --asar --icon=build/icon.ico --app-version=1.0.0 --win32metadata.CompanyName=TwoPlus --appCopyright=\"Copyright (C) 2026 TwoPlus\" --ignore=\"^/(?!(dist|electron)(/|$)|package\\.json$)\"",
-    "test:db": "node --test supabase/tests/*.test.mjs"
+    "test:db": "node --test supabase/tests/*.test.mjs",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.0",
@@ -42,6 +43,7 @@
     "@capacitor/android": "^8.6.0",
     "@capacitor/cli": "^8.6.0",
     "@capacitor/ios": "^8.6.0",
+    "@cloudflare/vite-plugin": "^1.70.2",
     "@electric-sql/pglite": "^0.5.16",
     "@electron/packager": "^20.3.0",
     "@playwright/test": "^1.64.1",
@@ -55,6 +57,7 @@
     "oxlint": "^1.88.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
-    "vite": "^8.3.4"
+    "vite": "^8.3.4",
+    "wrangler": "^4.170.0"
   }
 }

@@ -3,8 +3,10 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import path from 'path'
 
+import { cloudflare } from "@cloudflare/vite-plugin";
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), cloudflare()],
   // Without an explicit cssTarget the minifier collapses each backdrop-filter
   // pair down to the -webkit- prefix alone, which Firefox does not support.
   build: { cssTarget: "safari13" },

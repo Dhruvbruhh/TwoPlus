@@ -66,3 +66,8 @@ SHA256SUMS
 
 # SkillSpector scan output. Regenerate with the /skillspector command.
 .skillspector/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
