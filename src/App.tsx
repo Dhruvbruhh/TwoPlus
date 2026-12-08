@@ -71,7 +71,14 @@ import {
   type StaffMember,
   type WorkoutPlanListRow,
 } from "@/lib/types"
-import { GOALS, goalLabel } from "@/lib/goal-presets"
+import {
+  DIET_PREFS,
+  GOALS,
+  dietPrefLabel,
+  goalLabel,
+  mealFor,
+  type DietPref,
+} from "@/lib/goal-presets"
 import {
   AGE_BANDS,
   HEALTH_FLAGS,
@@ -119,6 +126,7 @@ type Member = {
   goal?: string
   healthFlags?: string[]
   clearanceDate?: string
+  dietPreference?: string
 }
 
 /**
@@ -197,6 +205,22 @@ function GoalSafetyFields({ member }: { member?: Member | null }) {
           ))}
         </Select>
       </label>
+      <div className="health-flags" role="radiogroup" aria-label="Diet preference">
+        <span>Diet preference</span>
+        <div className="flag-grid">
+          {DIET_PREFS.map((pref) => (
+            <label className="check" key={pref.id}>
+              <input
+                type="radio"
+                name="diet_preference"
+                value={pref.id}
+                defaultChecked={member?.dietPreference === pref.id}
+              />
+              {pref.label}
+            </label>
+          ))}
+        </div>
+      </div>
       <div className="health-flags">
         <span>Health flags</span>
         <div className="flag-grid">
@@ -356,6 +380,7 @@ export default function App() {
   const [query, setQuery] = useState("")
   const [plan, setPlan] = useState("All plans")
   const [goalFilter, setGoalFilter] = useState("All goals")
+  const [dietFilter, setDietFilter] = useState("All diets")
   const [presetReport, setPresetReport] = useState<string[]>([])
   const [selected, setSelected] = useState<string[]>([])
   const [profile, setProfile] = useState<Member | null>(null)
@@ -732,6 +757,7 @@ export default function App() {
           goal: row.goal ?? undefined,
           healthFlags: row.health_flags ?? [],
           clearanceDate: row.clearance_date ?? undefined,
+          dietPreference: row.diet_preference ?? undefined,
         }
       })
       setMembers(rows)
@@ -960,6 +986,12 @@ export default function App() {
       notify("Pick a goal for this member first.")
       return
     }
+    const pref = profile.dietPreference as DietPref | undefined
+    if (!pref || !DIET_PREFS.some((p) => p.id === pref)) {
+      notify("Pick a diet preference first: veg, non-veg, eggetarian or vegan.")
+      setModal("Goal & safety")
+      return
+    }
     if (
       (assignedWorkout || assignedDiet) &&
       !window.confirm(
@@ -1003,13 +1035,7 @@ export default function App() {
         await api.addDietMeal(diet.id, {
           name: meal.name,
           timing: meal.timing,
-          items: [
-            ...mealItems(meal.veg),
-            ...mealItems(meal.nonVeg).map((item) => ({
-              ...item,
-              food_item: `Non-veg: ${item.food_item}`,
-            })),
-          ],
+          items: mealItems(mealFor(meal, pref)),
         })
       }
       await api.assignDietPlan(orgId, {
@@ -1451,6 +1477,7 @@ export default function App() {
       (plan === "All plans" || m.plan === plan) &&
       (goalFilter === "All goals" ||
         (goalFilter === "No goal" ? !m.goal : m.goal === goalFilter)) &&
+      (dietFilter === "All diets" || m.dietPreference === dietFilter) &&
       `${m.name} ${m.email} ${m.phone}`
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -2087,6 +2114,21 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         </option>
                       ))}
                     </Select>
+                    <Select
+                      aria-label="Filter diet"
+                      value={dietFilter}
+                      onChange={(e) => {
+                        setDietFilter(e.target.value)
+                        setPage(1)
+                      }}
+                    >
+                      <option>All diets</option>
+                      {DIET_PREFS.map((pref) => (
+                        <option key={pref.id} value={pref.id}>
+                          {pref.short}
+                        </option>
+                      ))}
+                    </Select>
                     <Button
                       secondary
                       onClick={() => setModal("Member filters")}
@@ -2168,6 +2210,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                           setQuery("")
                           setPlan("All plans")
                           setGoalFilter("All goals")
+                          setDietFilter("All diets")
                           setTab("All members")
                         }}
                       >
@@ -2982,6 +3025,10 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 <span>Goal</span>
                 <strong>{profileGoal ?? "Not set"}</strong>
               </div>
+              <div className="detail-line">
+                <span>Diet</span>
+                <strong>{dietPrefLabel(profile.dietPreference) || "Not set"}</strong>
+              </div>
               {profileSafety?.band && (
                 <div className="detail-line">
                   <span>Age band</span>
@@ -3705,6 +3752,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         goal: String(data.get("goal") || "") || null,
                         healthFlags: data.getAll("health_flags").map(String),
                         clearanceDate: String(data.get("clearance_date") || "") || null,
+                        dietPreference: String(data.get("diet_preference") || "") || null,
                       })
                       setModal("")
                       notify("Member saved to your workspace")
@@ -3714,16 +3762,20 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       const healthFlags = data.getAll("health_flags").map(String)
                       const clearanceDate =
                         String(data.get("clearance_date") || "") || null
+                      const dietPreference =
+                        String(data.get("diet_preference") || "") || null
                       await api.saveMemberGoal(profile.memberId, {
                         goal,
                         healthFlags,
                         clearanceDate,
+                        dietPreference,
                       })
                       setProfile({
                         ...profile,
                         goal: goal ?? undefined,
                         healthFlags,
                         clearanceDate: clearanceDate ?? undefined,
+                        dietPreference: dietPreference ?? undefined,
                       })
                       setModal("")
                       notify("Goal and safety details updated")
@@ -3961,6 +4013,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         goal: String(data.get("goal") || "") || null,
                         healthFlags: data.getAll("health_flags").map(String),
                         clearanceDate: String(data.get("clearance_date") || "") || null,
+                        dietPreference: String(data.get("diet_preference") || "") || null,
                       })
                       setModal("")
                       setProfile(null)

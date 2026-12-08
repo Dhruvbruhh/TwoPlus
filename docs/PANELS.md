@@ -192,3 +192,8 @@ gets a plan with no avoided exercise.
 - A plan assignment row carries the member's name, so the member drawer matches
   the assigned plan by full name. Renaming a member updates the member record
   but not an already saved assignment display until it is reassigned.
+
+## Diet preference
+
+Each member has a diet preference: Vegetarian, Non-vegetarian, Eggetarian or Vegan. Set it in Add member, Edit member or Goal & safety. Apply preset plan uses it (veg and non-veg come from the preset, eggetarian uses the egg meal when it has no meat or fish, vegan swaps dairy and honey for soy, tofu and peanut butter). Owner home shows counts; the member list filters by it. Needs migration 0025_member_diet_preference.sql; without it the preference is skipped and everything else saves.
+

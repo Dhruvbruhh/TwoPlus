@@ -301,6 +301,7 @@ function gym(): DemoStore {
       goal: GOALS[i % GOALS.length].id,
       health_flags: demoFlags(i),
       clearance_date: null,
+      diet_preference: (["veg", "nonveg", "egg", "vegan"] as const)[i % 4],
     };
     members.push(member);
 
@@ -669,12 +670,13 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     if (!member) throw new Error("That member no longer exists");
     Object.assign(member, patch);
   },
-  async saveMemberGoal(memberId: string, input: { goal: string | null; healthFlags: string[]; clearanceDate: string | null }) {
+  async saveMemberGoal(memberId: string, input: { goal: string | null; healthFlags: string[]; clearanceDate: string | null; dietPreference?: string | null }) {
     const member = gym().members.find((m) => m.id === memberId);
     if (!member) throw new Error("That member no longer exists");
     member.goal = input.goal;
     member.health_flags = input.healthFlags;
     member.clearance_date = input.clearanceDate;
+    if (input.dietPreference !== undefined) member.diet_preference = input.dietPreference;
   },
 
   // Plans & memberships ------------------------------------------------------

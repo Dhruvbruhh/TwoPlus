@@ -281,6 +281,7 @@ export async function updateMember(
       | "goal"
       | "health_flags"
       | "clearance_date"
+      | "diet_preference"
     >
   >,
 ): Promise<void> {
@@ -299,6 +300,7 @@ export async function updateMember(
     delete fallback.goal;
     delete fallback.health_flags;
     delete fallback.clearance_date;
+    delete fallback.diet_preference;
     const retry = await getSupabase()
       .from("members")
       .update(fallback)
@@ -320,8 +322,19 @@ export async function saveMemberGoal(
     goal: string | null;
     healthFlags: string[];
     clearanceDate: string | null;
+    dietPreference?: string | null;
   },
 ): Promise<void> {
+  if (input.dietPreference !== undefined) {
+    const diet = await getSupabase().rpc("set_member_diet_preference", {
+      p_member_id: memberId,
+      p_diet_preference: input.dietPreference,
+    });
+    // Before migration 0025 the preference has nowhere to live; skip it.
+    if (diet.error && !missingFunction(diet.error)) {
+      throwIf(diet.error, "Could not save the diet preference");
+    }
+  }
   const rpc = await getSupabase().rpc("set_member_safety", {
     p_member_id: memberId,
     p_goal: input.goal,

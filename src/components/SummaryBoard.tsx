@@ -6,7 +6,7 @@
 // blocks in index.css target, so the composition changed and the hooks stayed.
 import { Icon } from "../icons"
 import { buildAttention, type AttentionEnquiry, type AttentionItem } from "@/lib/attention"
-import { GOALS } from "@/lib/goal-presets"
+import { DIET_PREFS, GOALS } from "@/lib/goal-presets"
 import { formatMoney, type DashboardStats, type ReportMonth } from "@/lib/types"
 
 export type BoardMember = {
@@ -22,6 +22,7 @@ export type BoardMember = {
   due: string
   dueMinor?: number
   goal?: string
+  dietPreference?: string
 }
 
 export type AttentionAction = "renew" | "payment" | "whatsapp" | "contacted"
@@ -490,6 +491,16 @@ export function SummaryBoard({
             <span>No goal</span>
             <strong>{noGoalCount}</strong>
           </li>
+        </ul>
+        <ul className="board-goal-list" aria-label="Members by diet">
+          {DIET_PREFS.map((pref) => (
+            <li key={pref.id}>
+              <span>{pref.short}</span>
+              <strong>
+                {members.filter((member) => member.dietPreference === pref.id).length}
+              </strong>
+            </li>
+          ))}
         </ul>
       </section>
     </div>

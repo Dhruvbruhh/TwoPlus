@@ -88,6 +88,8 @@ export type Member = {
   health_flags?: string[] | null;
   /** Date a doctor cleared the member for training (migration 0024). */
   clearance_date?: string | null;
+  /** veg | nonveg | egg | vegan (migration 0025). */
+  diet_preference?: string | null;
 };
 
 export type MembershipStatus =

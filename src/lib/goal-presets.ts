@@ -31,6 +31,66 @@ export type PresetDietMeal = {
   nonVeg: string[];
 };
 
+export type DietPref = "veg" | "nonveg" | "egg" | "vegan";
+
+export const DIET_PREFS: { id: DietPref; label: string; short: string }[] = [
+  { id: "veg", label: "Vegetarian", short: "Veg" },
+  { id: "nonveg", label: "Non-vegetarian", short: "Non-veg" },
+  { id: "egg", label: "Eggetarian (veg + eggs)", short: "Egg" },
+  { id: "vegan", label: "Vegan (no dairy, eggs, meat, fish, honey)", short: "Vegan" },
+];
+
+export function dietPrefLabel(id: string | null | undefined, short = false): string {
+  const pref = DIET_PREFS.find((p) => p.id === id);
+  return pref ? (short ? pref.short : pref.label) : "";
+}
+
+const MEAT_FISH = /chicken|fish|mutton|prawn|meat|tuna|salmon|keema/i;
+const EGG = /\begg/i;
+
+// Dairy and honey items swapped for plant-protein equivalents, matched on the
+// food name. Order matters: the first match wins.
+const VEGAN_SWAPS: [RegExp, string][] = [
+  [/paneer/i, "Tofu"],
+  [/greek yoghurt|yoghurt|yogurt|curd|dahi/i, "Soy curd"],
+  [/buttermilk|chaas/i, "Soy buttermilk"],
+  [/whey/i, "Pea protein shake"],
+  [/milk/i, "Soy milk"],
+  [/ghee|butter/i, "Peanut butter"],
+  [/cheese/i, "Roasted chana"],
+  [/honey/i, "Jaggery"],
+];
+
+export const VEGAN_FORBIDDEN =
+  /paneer|(?<!soy )curd|dahi|yoghurt|yogurt|(?<!peanut )butter(?!milk)|(?<!soy )buttermilk|ghee|cheese|whey|(?<!soy |butter)milk|honey|\begg|chicken|fish|mutton|prawn|meat|tuna|salmon|keema/i;
+
+const VEGAN_ANY = /greek yoghurt|yoghurt|yogurt|paneer|curd|dahi|buttermilk|chaas|whey|(?<!peanut )butter|ghee|cheese|honey|milk/gi;
+
+function swapVegan(food: string): string {
+  // One pass, so "Soy milk" is never swapped again. "Oats with milk" keeps
+  // its shape: "Oats with soy milk".
+  return food.replace(VEGAN_ANY, (hit, offset: number) => {
+    const swap = VEGAN_SWAPS.find(([pattern]) => pattern.test(hit))?.[1] ?? hit;
+    return offset === 0 ? swap : swap.toLowerCase();
+  });
+}
+
+/**
+ * The [food, portion, food, portion...] list for one meal and one preference.
+ * Veg and non-veg come from the preset; eggetarian uses the non-veg meal when
+ * it has eggs and no meat or fish, otherwise the veg meal; vegan is the veg
+ * meal with dairy and honey swapped for plant protein.
+ */
+export function mealFor(meal: PresetDietMeal, pref: DietPref): string[] {
+  if (pref === "nonveg") return meal.nonVeg;
+  if (pref === "veg") return meal.veg;
+  if (pref === "egg") {
+    const nonVeg = meal.nonVeg.join(" ");
+    return EGG.test(nonVeg) && !MEAT_FISH.test(nonVeg) ? meal.nonVeg : meal.veg;
+  }
+  return meal.veg.map((value, i) => (i % 2 === 0 ? swapVegan(value) : value));
+}
+
 export type GoalPreset = {
   id: GoalId;
   label: string;

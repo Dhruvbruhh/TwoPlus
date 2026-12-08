@@ -1,7 +1,7 @@
 import { useState } from "react";
 import FlipCard from "@/components/ui/FlipCard";
 import { Icon } from "@/icons";
-import { goalLabel } from "@/lib/goal-presets";
+import { dietPrefLabel, goalLabel } from "@/lib/goal-presets";
 
 export type MemberCardData = {
   name: string;
@@ -18,6 +18,7 @@ export type MemberCardData = {
   photo?: string;
   /** Readable goal label, shown as a badge on the card. */
   goal?: string;
+  dietPreference?: string;
 };
 
 type Props = {
@@ -83,8 +84,12 @@ export function MemberCard({
         {member.name}
       </strong>
 
-      {member.goal && (
-        <span className="member-card-goal">{goalLabel(member.goal)}</span>
+      {(member.goal || member.dietPreference) && (
+        <span className="member-card-goal">
+          {[goalLabel(member.goal), dietPrefLabel(member.dietPreference, true)]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
       )}
 
       <div className="member-card-front-foot">
