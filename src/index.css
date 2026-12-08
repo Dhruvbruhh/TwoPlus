@@ -3055,27 +3055,26 @@ html[data-mode="light"] .app-side-floating-dock {
      middle column take the leftover space and scroll, instead of sizing to its
      content and spilling past the header on both sides. */
   .unified-header {
-    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     padding: 8px 10px;
     margin: 10px 12px 16px;
   }
 
-  /* Below md the vertical dock renders its mobile button instead, so the fixed
-     rail box is empty but still positioned. Park it in the header's reserved
-     first column (34-82px). Top-align rather than centre: the header is 64px
-     tall on Overview and 100px when a section nav wraps, so a fixed centre
-     offset would fall outside one of them. */
+  /* The side rail is replaced by the bottom tab bar on phones, so its fixed
+     box would otherwise leave an empty gutter and a dead menu button. */
   .app-side-nav {
-    left: 38px;
-    top: 32px;
-    transform: none;
+    display: none;
+  }
+
+  .top-actions {
+    grid-column: 2;
   }
 
   /* The dock becomes a single 40px button on mobile, so the 96px rail gutter
-     only squeezes the header. */
+     only squeezes the header. Extra bottom padding clears the tab bar. */
   .app {
-    padding: 10px 12px 24px;
+    padding: 10px 12px calc(84px + env(safe-area-inset-bottom));
   }
 
   .app-side-nav ~ .main-shell {
@@ -3083,6 +3082,7 @@ html[data-mode="light"] .app-side-floating-dock {
   }
 
   .uh-nav {
+    grid-column: 1;
     gap: 6px;
     justify-self: stretch;
     justify-content: flex-start;
@@ -3699,21 +3699,36 @@ html[data-mode="dark"] .board-filter:focus-visible {
     font-weight: 500;
   }
 
-  /* The dialog sits inside the visual viewport, so the keyboard shrinks the
-     scroll area instead of hiding the focused input behind it. */
+  /* The dialog is a full-screen sheet on a phone; its header and footer stay
+     pinned so the title and the Save action never scroll away. The height
+     follows the visual viewport, so the keyboard shrinks the scrolling body
+     instead of covering the focused input or the footer. */
   .modal-overlay {
-    padding: 8px;
-    align-items: end;
+    padding: 0;
+    align-items: flex-start;
   }
 
   .modal {
-    max-height: calc(var(--vv-height, 100dvh) - 16px);
-    border-radius: 16px 16px 12px 12px;
+    width: 100%;
+    height: var(--vv-height, 100dvh);
+    max-height: var(--vv-height, 100dvh);
+    border: 0;
+    border-radius: 0;
+    margin-top: var(--vv-top, 0);
+  }
+
+  .modal-heading {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--card-solid);
+    padding-top: max(16px, env(safe-area-inset-top));
   }
 
   .modal-footer {
     position: sticky;
     bottom: 0;
+    z-index: 2;
     background: var(--card-solid);
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
@@ -4550,4 +4565,234 @@ html[data-mode="dark"] .board-filter:focus-visible {
 
 .workspace-locked > .btn {
   margin-left: auto;
+}
+
+/* ---------- 32. Phone bottom tab bar ---------- */
+
+/* Below the md breakpoint the fixed rail becomes a bottom bar: five tap
+   targets, role aware, with every other section in the More sheet. It is drawn
+   above page content but below dialogs. */
+.mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--hairline-2);
+    background: color-mix(in srgb, var(--card-solid) 86%, transparent);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    animation: tabbar-in 200ms ease both;
+  }
+
+  @keyframes tabbar-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  .mobile-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    color: var(--text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+
+  .mobile-tab span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-tab.is-active {
+    color: var(--text);
+    background: color-mix(in srgb, var(--lime) 13%, transparent);
+  }
+
+  .mobile-tab.is-active svg {
+    color: var(--lime);
+  }
+
+  .mobile-more-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 81;
+    background: rgba(4, 8, 10, 0.5);
+  }
+
+  /* Sits just above the bar so the bar stays usable while the sheet is open.
+     Above the demo banner too, or the banner hides the sheet's own header. */
+  .mobile-more {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 82;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 88px);
+    border: 1px solid var(--hairline-2);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    background: var(--card-solid);
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.4);
+    animation: more-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes more-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  .mobile-more-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--hairline);
+    background: var(--card-solid);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .mobile-more-close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+    border-radius: 10px;
+    color: var(--text-2);
+  }
+
+  .mobile-more-body {
+    overflow-y: auto;
+    padding: 4px 10px 16px;
+    overscroll-behavior: contain;
+  }
+
+  .mobile-more-group > span {
+    display: block;
+    margin: 14px 6px 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .mobile-more-group a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--text-2);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .mobile-more-group a.is-active {
+    color: var(--text);
+    background: var(--field);
+  }
+
+  .mobile-more-group a.is-active svg {
+    color: var(--lime);
+  }
+
+  /* Phone controls stay finger sized at every width below the rail swap. */
+  .btn,
+  .input,
+  .icon-button,
+  .tabs button,
+  .member-card-action,
+  .member-card-icon,
+  .account-trigger,
+  .board-filter,
+  .page-footer button {
+    min-height: 44px;
+  }
+
+  .bell-toggle__button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* iOS zooms the page when a focused control is under 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* The toast must clear the tab bar, not hide behind it. */
+  .toast {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* One compact row: the demo banner should take a bar, not a screen. */
+  .demo-banner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .demo-banner > span {
+    min-width: 0;
+  }
+
+  .demo-banner-note {
+    display: none;
+  }
+
+  .demo-banner-exit {
+    flex: none;
+  }
+
+  /* The member drawer header stays put while the record scrolls. */
+  .drawer-top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--card-solid);
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+
+  .profile-details {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tabbar,
+  .mobile-more {
+    animation: none;
+  }
 }

@@ -125,6 +125,46 @@ tab or exiting resets the sample.
 6. Import members through Members > Import CSV, or add them one by one. Phone
    numbers must include the country code for WhatsApp links to work.
 
+## Mobile layout (web)
+
+The web app is usable from 360px up; the desktop layout is unchanged at 768px
+and wider.
+
+- **Navigation.** Below 768px the fixed side rail is replaced by a bottom tab
+  bar. Owner: Home, Members, Money, Reports, More. Coach: Home, Members,
+  Sessions, More. The active tab follows the open module. More opens a sheet
+  listing every section the role can reach, so no page is desktop-only. The bar
+  respects `env(safe-area-inset-bottom)` and page content carries the same
+  padding, so the last row is never hidden behind it.
+- **Headers.** The category strip under the unified header scrolls sideways
+  with touch, and every category is also in the More sheet.
+- **Tables.** At 640px and below, tables fold into labelled cards
+  (`data-label` per cell). From 641 to 767px they scroll inside their own
+  container with the first column pinned. The page itself never scrolls
+  sideways.
+- **Dialogs and the member drawer.** On phones both become full-screen sheets.
+  The title and close button stay pinned at the top, the action buttons stay
+  pinned at the bottom, and the height follows the visual viewport so the
+  keyboard never covers the focused field. The drawer header stays visible
+  while the record scrolls.
+- **Forms.** One column, labels above fields, 16px controls (no iOS zoom),
+  correct `type` (tel, email, number, date) and `inputmode` where relevant.
+- **Touch.** Primary actions sit at full width within thumb reach. Buttons,
+  tabs, and icon controls are at least 44px tall. Nothing needs a swipe: the
+  drawer and dialogs all open by tap, and the bottom bar never hides a section.
+  The workspace removal control stays a deliberate slide (or keyboard
+  Left/Right/End) so a destructive action cannot be triggered by one tap.
+- **Content.** Stats stack in one or two columns, SVG charts scale to their
+  container, long names truncate with an ellipsis, and type and spacing use the
+  existing clamp() and CSS variables.
+- **Motion and theme.** The bar and sheet entrances are skipped under
+  `prefers-reduced-motion: reduce`. Viewport meta and theme-color are set in
+  `index.html`.
+
+Checked at 360, 375, 414 and 768px on the owner and coach demos: every module
+reports `document.documentElement.scrollWidth <= window.innerWidth`, with no
+console errors.
+
 ## Verification
 
 From the repo root:

@@ -8,6 +8,7 @@ import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
 import { HoldButton } from "@/components/HoldButton"
 import { useNavigate, useParams } from "react-router-dom"
 import { FloatingDock } from "@/components/ui/floating-dock"
+import { MobileTabBar } from "@/components/MobileTabBar"
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar"
 import RubberSegment from "@/components/ui/RubberSegment"
 import BellToggle from "@/components/ui/BellToggle"
@@ -1617,6 +1618,13 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
           }))}
         />
       </nav>
+      {org && (
+        <MobileTabBar
+          categories={navCategories}
+          active={active}
+          isCoach={!!isCoach}
+        />
+      )}
       <header className="unified-header">
         <div className="uh-nav" role="navigation" aria-label={`${activeCat.label} sections`}>
           {(() => {
