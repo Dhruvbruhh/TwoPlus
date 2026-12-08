@@ -1704,6 +1704,25 @@ html[data-mode="light"] .badge.red {
   white-space: nowrap;
 }
 
+/* Goal preset badge, top-right over the photo. */
+.member-card-goal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  max-width: 55%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(10, 15, 17, 0.62);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 10.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
 .member-card-face--back {
   padding: 12px 13px;
 }
@@ -1886,6 +1905,33 @@ html[data-mode="light"] .badge.red {
 
 .board-chart-card {
   min-height: 232px;
+}
+
+.board-goals {
+  grid-column: 1 / -1;
+}
+
+.board-goal-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-goal-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12.5px;
+}
+
+.board-goal-list strong {
+  font-variant-numeric: tabular-nums;
 }
 
 .board-table {
@@ -2417,6 +2463,59 @@ html[data-mode="light"] .badge.red {
   font-size: 12px;
   font-weight: 600;
   color: var(--text);
+}
+
+/* Goal and health fields, inside the member forms. */
+.goal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.goal-fields legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.health-flags > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.flag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.goal-report {
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 12px;
+}
+.goal-report ul,
+.safety-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+.goal-report li,
+.safety-list li {
+  margin: 2px 0;
+}
+.safety-block {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.safety-block > span {
+  display: block;
+  font-weight: 600;
+  color: var(--text-3);
 }
 .modal-body label.check {
   flex-direction: row;
@@ -4212,6 +4311,23 @@ html[data-mode="dark"] .board-filter:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 10px;
+  margin-top: 10px;
+}
+
+/* Coach home: members grouped by goal preset. */
+.coach-goal-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.coach-goal-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.coach-goal-group:first-child h4 {
   margin-top: 10px;
 }
 

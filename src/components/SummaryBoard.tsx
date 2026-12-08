@@ -6,6 +6,7 @@
 // blocks in index.css target, so the composition changed and the hooks stayed.
 import { Icon } from "../icons"
 import { buildAttention, type AttentionEnquiry, type AttentionItem } from "@/lib/attention"
+import { GOALS } from "@/lib/goal-presets"
 import { formatMoney, type DashboardStats, type ReportMonth } from "@/lib/types"
 
 export type BoardMember = {
@@ -20,6 +21,7 @@ export type BoardMember = {
   joinedISO?: string
   due: string
   dueMinor?: number
+  goal?: string
 }
 
 export type AttentionAction = "renew" | "payment" | "whatsapp" | "contacted"
@@ -112,6 +114,14 @@ export function SummaryBoard({
     if (m.plan && m.plan !== "Unassigned") planCounts.set(m.plan, (planCounts.get(m.plan) ?? 0) + 1)
   }
   const topPlan = [...planCounts.entries()].sort((a, b) => b[1] - a[1])[0] ?? null
+
+  // Owner dashboard: how many members are training for each goal preset.
+  const goalCounts = GOALS.map((goal) => ({
+    id: goal.id,
+    label: goal.label,
+    count: members.filter((member) => member.goal === goal.id).length,
+  }))
+  const noGoalCount = members.filter((member) => !member.goal).length
 
   const attention = buildAttention({ members, enquiries, lastVisitByMember: lastVisits })
 
@@ -459,6 +469,28 @@ export function SummaryBoard({
             </button>
           </div>
         )}
+      </section>
+
+      <section className="board-card board-goals" aria-label="Members by goal">
+        <div className="board-card-head">
+          <div>
+            <h3>Members by goal</h3>
+            <p>Who is training for what.</p>
+          </div>
+          <Icon name="activity" size={18} />
+        </div>
+        <ul className="board-goal-list">
+          {goalCounts.map((goal) => (
+            <li key={goal.id}>
+              <span>{goal.label}</span>
+              <strong>{goal.count}</strong>
+            </li>
+          ))}
+          <li>
+            <span>No goal</span>
+            <strong>{noGoalCount}</strong>
+          </li>
+        </ul>
       </section>
     </div>
   )

@@ -57,6 +57,37 @@ diet plans, record measurements and add internal notes. Renewal, payment,
 billing and archive controls are hidden. The database policies in migration
 `0023_panels.sql` allow a trainer to read and write internal notes.
 
+## Goals and safety
+
+Every member can carry one goal from nine built-in presets: Fat loss, Muscle
+building, Strength, General fitness, Beginner, Endurance, Weight gain,
+Senior / mobility, and Post-injury rehab (light). The presets live in
+`src/lib/goal-presets.ts`; the safety rules live in `src/lib/safety-rules.ts`.
+
+- The goal picker is on Add member and Edit member, and on the **Goal & safety**
+  form in the member drawer so a coach can edit it too. The goal shows as a badge
+  on the member card and in the drawer, and the member list can be filtered by
+  goal.
+- **Apply preset plan** in the drawer creates the member's workout and diet from
+  the template using the normal plan APIs. The coach can edit both afterwards.
+  If the member already has an active plan, the app asks before replacing it.
+- The owner Overview shows **Members by goal** counts. The coach home groups the
+  coach's own member list by goal.
+- Health flags are multi-select: knee pain, lower back pain, shoulder injury,
+  high blood pressure, diabetes, heart condition, osteoporosis, pregnancy,
+  recent surgery and asthma. Age bands come from date of birth: Teen (under 18),
+  Adult (18-49), 50-64, 65+.
+- Applying a preset filters avoided exercises and swaps them for a safer option.
+  The drawer lists exactly what changed. Adding an exercise to a plan warns, but
+  does not block, when a member on that plan has a matching flag, and names the
+  safer swap.
+- Heart condition, pregnancy, recent surgery or 65+ starting out shows a
+  **Doctor clearance recommended** badge. A clearance date can be recorded on the
+  member.
+- The member drawer has a Safety card with the age band, flags, what to avoid,
+  safer swaps, intensity caps and must-do notes. This is general fitness
+  guidance, not medical advice.
+
 ## Demo mode
 
 Two buttons on the login page start the demo:
@@ -81,12 +112,17 @@ tab or exiting resets the sample.
 1. Apply `supabase/migrations/0023_panels.sql` once. It adds the optional
    organization `logo_url` column and lets trainers record member notes. The app
    saves the rest of the gym profile even before the column exists.
-2. In Settings, set the gym name, phone, address and logo URL.
-3. In Memberships, create the real plans with duration and price.
-4. In Trainers and staff, add coaches, then assign members to a coach from Edit
+2. Apply `supabase/migrations/0024_member_goals.sql` once. It adds the optional
+   `goal`, `health_flags` and `clearance_date` columns and the narrow
+   `set_member_safety` RPC, which lets a trainer edit goal and safety fields on
+   their own members. Without it the app still runs; goal and safety fields are
+   simply not persisted.
+3. In Settings, set the gym name, phone, address and logo URL.
+4. In Memberships, create the real plans with duration and price.
+5. In Trainers and staff, add coaches, then assign members to a coach from Edit
    member. A coach login must be linked to the staff record (linked by user id)
    or their panel starts with no members.
-5. Import members through Members > Import CSV, or add them one by one. Phone
+6. Import members through Members > Import CSV, or add them one by one. Phone
    numbers must include the country code for WhatsApp links to work.
 
 ## Verification
@@ -103,6 +139,11 @@ npm run test:db
 `tests/panels.test.mjs` covers role gating (a trainer cannot open finance or
 admin routes) and the needs-attention generator (expiry, dues, 48-hour
 follow-up, 14-day absence, frozen and converted records excluded).
+
+`tests/goals.test.mjs` checks that every goal preset has a valid workout and
+diet template, that every safety rule's avoid list and swaps name real preset
+exercises, that age bands are correct, and that a 65+ member with osteoporosis
+gets a plan with no avoided exercise.
 
 ## Known limits
 

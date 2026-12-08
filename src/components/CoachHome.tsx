@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { Icon } from "@/icons"
 import { Badge, Button } from "@/components/kit"
+import { GOALS } from "@/lib/goal-presets"
 import { daysUntil, formatDate, type ClassBookingRow, type GymClass } from "@/lib/types"
 
 const DAY = 86_400_000
@@ -16,6 +17,7 @@ export type CoachMember = {
   status: string
   expiresISO?: string
   trainerId?: string
+  goal?: string
 }
 
 type Props = {
@@ -69,6 +71,21 @@ export function CoachHome({
     () => members.filter((m) => m.memberId && (!trainerId || m.trainerId === trainerId)),
     [members, trainerId],
   )
+  // The coach's own members, grouped by the goal preset the owner picked.
+  const goalGroups = useMemo(() => {
+    const groups = GOALS.map((goal) => ({
+      id: goal.id as string,
+      label: goal.label,
+      members: [] as CoachMember[],
+    }))
+    groups.push({ id: "", label: "No goal", members: [] })
+    const byId = new Map(groups.map((group) => [group.id, group]))
+    for (const member of mine) {
+      const group = byId.get(member.goal ?? "") ?? byId.get("")
+      group?.members.push(member)
+    }
+    return groups.filter((group) => group.members.length > 0)
+  }, [mine])
   const sessions = useMemo(
     () =>
       classes
@@ -312,22 +329,32 @@ export function CoachHome({
             <p>No members are assigned to you yet. The owner can assign members from Edit member.</p>
           </div>
         ) : (
-          <div className="coach-member-grid">
-            {mine.map((member) => (
-              <div key={member.memberId} className="coach-member">
-                <button type="button" className="coach-member-name" onClick={() => onOpenMember(member)}>
-                  <strong>{member.name}</strong>
-                  <small>{member.plan} · {member.status}</small>
-                </button>
-                <div className="coach-member-actions">
-                  <Button secondary onClick={() => onAssignWorkout(member)} aria-label={`Assign workout to ${member.name}`}>
-                    Workout
-                  </Button>
-                  <Button secondary onClick={() => onAssignDiet(member)} aria-label={`Assign diet to ${member.name}`}>
-                    Diet
-                  </Button>
+          <div className="coach-goal-groups">
+            {goalGroups.map((group) => (
+              <section key={group.id || "none"} className="coach-goal-group">
+                <h4>
+                  {group.label}
+                  <Badge>{group.members.length}</Badge>
+                </h4>
+                <div className="coach-member-grid">
+                  {group.members.map((member) => (
+                    <div key={member.memberId} className="coach-member">
+                      <button type="button" className="coach-member-name" onClick={() => onOpenMember(member)}>
+                        <strong>{member.name}</strong>
+                        <small>{member.plan} · {member.status}</small>
+                      </button>
+                      <div className="coach-member-actions">
+                        <Button secondary onClick={() => onAssignWorkout(member)} aria-label={`Assign workout to ${member.name}`}>
+                          Workout
+                        </Button>
+                        <Button secondary onClick={() => onAssignDiet(member)} aria-label={`Assign diet to ${member.name}`}>
+                          Diet
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
+              </section>
             ))}
           </div>
         )}

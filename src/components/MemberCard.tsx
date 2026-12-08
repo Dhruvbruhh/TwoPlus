@@ -1,6 +1,7 @@
 import { useState } from "react";
 import FlipCard from "@/components/ui/FlipCard";
 import { Icon } from "@/icons";
+import { goalLabel } from "@/lib/goal-presets";
 
 export type MemberCardData = {
   name: string;
@@ -15,6 +16,8 @@ export type MemberCardData = {
   memberId?: string;
   membershipId?: string;
   photo?: string;
+  /** Readable goal label, shown as a badge on the card. */
+  goal?: string;
 };
 
 type Props = {
@@ -79,6 +82,10 @@ export function MemberCard({
       <strong className="member-card-title" title={member.name}>
         {member.name}
       </strong>
+
+      {member.goal && (
+        <span className="member-card-goal">{goalLabel(member.goal)}</span>
+      )}
 
       <div className="member-card-front-foot">
         <span>{member.plan}</span>

@@ -82,6 +82,12 @@ export type Member = {
   guardian_name?: string | null;
   guardian_phone?: string | null;
   guardian_consent_at?: string | null;
+  /** Goal preset id (migration 0024). Absent until that migration is applied. */
+  goal?: string | null;
+  /** Health flags such as knee_pain (migration 0024). */
+  health_flags?: string[] | null;
+  /** Date a doctor cleared the member for training (migration 0024). */
+  clearance_date?: string | null;
 };
 
 export type MembershipStatus =

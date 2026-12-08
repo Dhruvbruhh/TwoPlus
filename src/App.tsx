@@ -70,6 +70,14 @@ import {
   type StaffMember,
   type WorkoutPlanListRow,
 } from "@/lib/types"
+import { GOALS, goalLabel } from "@/lib/goal-presets"
+import {
+  AGE_BANDS,
+  HEALTH_FLAGS,
+  applySafety,
+  assessSafety,
+  avoidedReason,
+} from "@/lib/safety-rules"
 
 const descriptions: Record<string, string> = {
   "Workspace manual":
@@ -107,6 +115,9 @@ type Member = {
   guardianName?: string
   guardianPhone?: string
   guardianConsentAt?: string
+  goal?: string
+  healthFlags?: string[]
+  clearanceDate?: string
 }
 
 /**
@@ -156,6 +167,63 @@ function GuardianFields({ dob, member }: { dob: string; member?: Member | null }
         <input type="checkbox" name="guardian_consent" required defaultChecked={!!member?.guardianConsentAt} />
         They have agreed to the gym keeping this member's details
       </label>
+    </fieldset>
+  )
+}
+
+/** Turns ["Poha", "1 bowl", "Tea", "1 cup"] into diet meal items. */
+function mealItems(flat: string[]) {
+  const items: { food_item: string; portion: string }[] = []
+  for (let i = 0; i < flat.length; i += 2) {
+    items.push({ food_item: flat[i], portion: flat[i + 1] ?? "" })
+  }
+  return items
+}
+
+/** Goal, health flags and clearance, shared by the add, edit and safety forms. */
+function GoalSafetyFields({ member }: { member?: Member | null }) {
+  return (
+    <fieldset className="goal-fields">
+      <legend>Goal and health</legend>
+      <label>
+        Goal
+        <Select name="goal" defaultValue={member?.goal ?? ""}>
+          <option value="">No goal yet</option>
+          {GOALS.map((goal) => (
+            <option key={goal.id} value={goal.id}>
+              {goal.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <div className="health-flags">
+        <span>Health flags</span>
+        <div className="flag-grid">
+          {HEALTH_FLAGS.map((flag) => (
+            <label className="check" key={flag.id}>
+              <input
+                type="checkbox"
+                name="health_flags"
+                value={flag.id}
+                defaultChecked={member?.healthFlags?.includes(flag.id)}
+              />
+              {flag.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <label>
+        Doctor clearance date (if recommended)
+        <Input
+          type="date"
+          name="clearance_date"
+          defaultValue={member?.clearanceDate ?? ""}
+        />
+      </label>
+      <p className="muted">
+        Heart condition, pregnancy, recent surgery or starting at 65+ should get a
+        doctor's clearance. General fitness guidance, not medical advice.
+      </p>
     </fieldset>
   )
 }
@@ -286,6 +354,8 @@ export default function App() {
   const [tab, setTab] = useState("All members")
   const [query, setQuery] = useState("")
   const [plan, setPlan] = useState("All plans")
+  const [goalFilter, setGoalFilter] = useState("All goals")
+  const [presetReport, setPresetReport] = useState<string[]>([])
   const [selected, setSelected] = useState<string[]>([])
   const [profile, setProfile] = useState<Member | null>(null)
   const [importRows, setImportRows] = useState<MemberImportRow[]>([])
@@ -302,6 +372,10 @@ export default function App() {
   const createdInForm = useRef<string | null>(null)
   // The date of birth typed in the open member form; drives the guardian fields.
   const [dobDraft, setDobDraft] = useState("")
+  // Clear the last "what changed" report when a different member is opened.
+  useEffect(() => {
+    setPresetReport([])
+  }, [profile?.memberId])
   useEffect(() => {
     requestId.current = crypto.randomUUID()
     createdInForm.current = null
@@ -654,6 +728,9 @@ export default function App() {
           guardianName: row.guardian_name ?? undefined,
           guardianPhone: row.guardian_phone ?? undefined,
           guardianConsentAt: row.guardian_consent_at ?? undefined,
+          goal: row.goal ?? undefined,
+          healthFlags: row.health_flags ?? [],
+          clearanceDate: row.clearance_date ?? undefined,
         }
       })
       setMembers(rows)
@@ -871,6 +948,91 @@ export default function App() {
       : undefined
   const assignedWorkout = planFor(workoutPlans)
   const assignedDiet = planFor(dietPlans)
+
+  // Creates the member's workout and diet from the chosen goal template. The
+  // safety rules filter the exercises before they are written, and the report
+  // lists every swap so the coach can explain it to the member.
+  const applyGoalPreset = async () => {
+    if (!org || !profile?.memberId) return
+    const preset = GOALS.find((goal) => goal.id === profile.goal)
+    if (!preset) {
+      notify("Pick a goal for this member first.")
+      return
+    }
+    if (
+      (assignedWorkout || assignedDiet) &&
+      !window.confirm(
+        "This member already has an active workout or diet plan. Replace it with the goal preset?",
+      )
+    ) {
+      return
+    }
+    const orgId = org.organization.id
+    const safety = applySafety(
+      preset.plan.exercises,
+      profile.age || null,
+      profile.healthFlags ?? [],
+    )
+    const changes = safety.changes.map((change) =>
+      change.to ? `${change.from} → ${change.to}` : `${change.from} removed`,
+    )
+    setModalBusy(true)
+    try {
+      const workout = await api.createWorkoutPlan(orgId, {
+        name: `${preset.label} · ${profile.name}`,
+        goal: preset.label,
+        description: `${preset.plan.split} · ${preset.plan.daysPerWeek} days per week. Safety-adjusted.`,
+        exercises: safety.exercises.map((exercise) => ({
+          day_label: exercise.day_label,
+          exercise_name: exercise.exercise_name,
+          sets: exercise.sets,
+          reps: exercise.reps,
+          rest_seconds: exercise.rest_seconds,
+        })),
+      })
+      await api.assignWorkoutPlan(orgId, {
+        member_id: profile.memberId,
+        plan_id: workout.id,
+      })
+      const diet = await api.createDietPlan(orgId, {
+        name: `${preset.label} diet · ${profile.name}`,
+        description: `${preset.diet.calorieApproach} Protein target ${preset.diet.proteinPerKg}. General fitness guidance, not medical advice.`,
+      })
+      for (const meal of preset.diet.sampleDay) {
+        await api.addDietMeal(diet.id, {
+          name: meal.name,
+          timing: meal.timing,
+          items: [
+            ...mealItems(meal.veg),
+            ...mealItems(meal.nonVeg).map((item) => ({
+              ...item,
+              food_item: `Non-veg: ${item.food_item}`,
+            })),
+          ],
+        })
+      }
+      await api.assignDietPlan(orgId, {
+        member_id: profile.memberId,
+        plan_id: diet.id,
+      })
+      setPresetReport(changes.length ? changes : ["No safety changes were needed."])
+      await reload()
+      notify(
+        `${preset.label} plan applied${changes.length ? ` with ${changes.length} safety change${changes.length === 1 ? "" : "s"}` : ""}.`,
+      )
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not apply the preset.")
+    } finally {
+      setModalBusy(false)
+    }
+  }
+  // Safety assessment for the open member, shared by the Goal and Safety cards.
+  const profileSafety = profile
+    ? assessSafety(profile.age || null, profile.healthFlags ?? [])
+    : null
+  const profileGoal = goalLabel(profile?.goal)
+  const canManagePlans =
+    org?.role === "owner" || org?.role === "manager" || isCoach
   // The employee record linked to the signed-in login. Only a trainer's view is
   // scoped by it, but resolving it here keeps one lookup as the single source.
   const myStaff = session
@@ -1286,6 +1448,8 @@ export default function App() {
     (m) =>
       (tab === "All members" || m.status === tab) &&
       (plan === "All plans" || m.plan === plan) &&
+      (goalFilter === "All goals" ||
+        (goalFilter === "No goal" ? !m.goal : m.goal === goalFilter)) &&
       `${m.name} ${m.email} ${m.phone}`
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -1899,6 +2063,22 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         <option key={p.id}>{p.name}</option>
                       ))}
                     </Select>
+                    <Select
+                      aria-label="Filter goal"
+                      value={goalFilter}
+                      onChange={(e) => {
+                        setGoalFilter(e.target.value)
+                        setPage(1)
+                      }}
+                    >
+                      <option>All goals</option>
+                      <option>No goal</option>
+                      {GOALS.map((goal) => (
+                        <option key={goal.id} value={goal.id}>
+                          {goal.label}
+                        </option>
+                      ))}
+                    </Select>
                     <Button
                       secondary
                       onClick={() => setModal("Member filters")}
@@ -1979,6 +2159,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         onClick={() => {
                           setQuery("")
                           setPlan("All plans")
+                          setGoalFilter("All goals")
                           setTab("All members")
                         }}
                       >
@@ -2788,6 +2969,110 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   <strong>{v}</strong>
                 </div>
               ))}
+              <Title>Goal</Title>
+              <div className="detail-line">
+                <span>Goal</span>
+                <strong>{profileGoal ?? "Not set"}</strong>
+              </div>
+              {profileSafety?.band && (
+                <div className="detail-line">
+                  <span>Age band</span>
+                  <strong>
+                    {AGE_BANDS.find((band) => band.id === profileSafety.band)?.label}
+                  </strong>
+                </div>
+              )}
+              <div className="profile-actions">
+                <Button secondary onClick={() => setModal("Goal & safety")}>
+                  Edit goal &amp; safety
+                </Button>
+                {canManagePlans && profile.goal && (
+                  <Button onClick={applyGoalPreset} disabled={modalBusy}>
+                    Apply preset plan
+                  </Button>
+                )}
+              </div>
+              {presetReport.length > 0 && (
+                <div className="goal-report">
+                  <strong>Preset applied. What changed:</strong>
+                  <ul>
+                    {presetReport.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {profileSafety && (
+                <>
+                  <Title>Safety</Title>
+                  <div className="detail-line">
+                    <span>Health flags</span>
+                    <strong>
+                      {HEALTH_FLAGS.filter((flag) =>
+                        profileSafety.flags.includes(flag.id),
+                      )
+                        .map((flag) => flag.label)
+                        .join(", ") || "None"}
+                    </strong>
+                  </div>
+                  <div className="detail-line">
+                    <span>What to avoid</span>
+                    <strong>{profileSafety.avoid.join(", ") || "Nothing specific"}</strong>
+                  </div>
+                  {profileSafety.swaps.length > 0 && (
+                    <div className="safety-block">
+                      <span>Safer swaps</span>
+                      <ul className="safety-list">
+                        {profileSafety.swaps.map((swap) => (
+                          <li key={swap.from}>
+                            {swap.from} → {swap.to}
+                            <span className="muted"> {swap.reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profileSafety.intensityCaps.length > 0 && (
+                    <div className="safety-block">
+                      <span>Intensity</span>
+                      <ul className="safety-list">
+                        {profileSafety.intensityCaps.map((cap) => (
+                          <li key={cap}>{cap}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profileSafety.mustDo.length > 0 && (
+                    <div className="safety-block">
+                      <span>Must do</span>
+                      <ul className="safety-list">
+                        {profileSafety.mustDo.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profileSafety.doctorClearance && (
+                    <div className="safety-block">
+                      <Badge>Doctor clearance recommended</Badge>
+                      <p className="muted">
+                        {profile.clearanceDate
+                          ? `Recorded ${formatDate(profile.clearanceDate)}.`
+                          : "Not recorded yet."}
+                      </p>
+                      <Button
+                        secondary
+                        onClick={() => setModal("Goal & safety")}
+                      >
+                        Record clearance
+                      </Button>
+                    </div>
+                  )}
+                  <p className="muted">
+                    General fitness guidance, not medical advice.
+                  </p>
+                </>
+              )}
               <Title>{isCoach ? "Membership" : "Membership & payments"}</Title>
               {[
                 ["Current plan", profile.plan],
@@ -3103,6 +3388,24 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     ))}
                   </Select>
                 </label>
+                <label>
+                  Goal
+                  <Select
+                    value={goalFilter}
+                    onChange={(e) => {
+                      setGoalFilter(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option>All goals</option>
+                    <option>No goal</option>
+                    {GOALS.map((goal) => (
+                      <option key={goal.id} value={goal.id}>
+                        {goal.label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
                 <Button onClick={() => setModal("")}>Apply filters</Button>
               </div>
             ) : modal === "Review order" ? (
@@ -3390,8 +3693,32 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                           end_date: end,
                         })
                       }
+                      await api.saveMemberGoal(created.id, {
+                        goal: String(data.get("goal") || "") || null,
+                        healthFlags: data.getAll("health_flags").map(String),
+                        clearanceDate: String(data.get("clearance_date") || "") || null,
+                      })
                       setModal("")
                       notify("Member saved to your workspace")
+                      reload()
+                    } else if (modal === "Goal & safety" && profile?.memberId) {
+                      const goal = String(data.get("goal") || "") || null
+                      const healthFlags = data.getAll("health_flags").map(String)
+                      const clearanceDate =
+                        String(data.get("clearance_date") || "") || null
+                      await api.saveMemberGoal(profile.memberId, {
+                        goal,
+                        healthFlags,
+                        clearanceDate,
+                      })
+                      setProfile({
+                        ...profile,
+                        goal: goal ?? undefined,
+                        healthFlags,
+                        clearanceDate: clearanceDate ?? undefined,
+                      })
+                      setModal("")
+                      notify("Goal and safety details updated")
                       reload()
                     } else if (modal === "Renew membership" && profile?.membershipId) {
                       const rupees = Number(String(data.get("amount") || "0"))
@@ -3621,6 +3948,11 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         date_of_birth: String(data.get("dob") || "") || null,
                         photo_url: String(data.get("photo") || "").trim() || null,
                         trainer_id: String(data.get("trainer") || "") || null,
+                      })
+                      await api.saveMemberGoal(profile.memberId, {
+                        goal: String(data.get("goal") || "") || null,
+                        healthFlags: data.getAll("health_flags").map(String),
+                        clearanceDate: String(data.get("clearance_date") || "") || null,
                       })
                       setModal("")
                       setProfile(null)
@@ -3876,6 +4208,37 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     } else if (modal === "Add exercise") {
                       const planId = String(data.get("plan") || "")
                       if (!planId) throw new Error("Select a workout plan")
+                      const exerciseName = String(data.get("exercise") || "").trim()
+                      // Warn, do not block: a coach may have a reason, but they
+                      // should see the safety rule and the safer swap first.
+                      const warnings: string[] = []
+                      const planRow = workoutPlans.find((plan) => plan.id === planId)
+                      for (const assignment of planRow?.assignments ?? []) {
+                        const name =
+                          `${assignment.member?.first_name ?? ""} ${assignment.member?.last_name ?? ""}`.trim()
+                        const member = members.find((row) => row.name === name)
+                        if (!member) continue
+                        const warning = avoidedReason(
+                          exerciseName,
+                          member.age || null,
+                          member.healthFlags ?? [],
+                        )
+                        if (warning) {
+                          warnings.push(
+                            `${member.name}: ${warning.reason}${
+                              warning.swap ? ` Safer swap: ${warning.swap.to}.` : ""
+                            }`,
+                          )
+                        }
+                      }
+                      if (
+                        warnings.length > 0 &&
+                        !window.confirm(
+                          `Safety warning for this plan:\n\n${warnings.join("\n\n")}\n\nAdd the exercise anyway?`,
+                        )
+                      ) {
+                        return
+                      }
                       const intOrNull = (key: string) => {
                         const raw = String(data.get(key) || "").trim()
                         if (!raw) return null
@@ -3886,7 +4249,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       }
                       await api.addWorkoutExercise(planId, {
                         day_label: String(data.get("day") || "") || undefined,
-                        exercise_name: String(data.get("exercise") || ""),
+                        exercise_name: exerciseName,
                         sets: intOrNull("sets"),
                         reps: String(data.get("reps") || "") || undefined,
                         rest_seconds: intOrNull("rest"),
@@ -4073,6 +4436,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       />
                     </label>
                     <GuardianFields dob={dobDraft} />
+                    <GoalSafetyFields />
                     <label>
                       Membership plan
                       <Select name="plan">
@@ -4472,6 +4836,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       />
                     </label>
                     <GuardianFields dob={dobDraft} member={profile} />
+                    <GoalSafetyFields member={profile} />
                     <label>
                       Coach
                       <Select name="trainer" defaultValue={profile?.trainerId ?? ""}>
@@ -4496,8 +4861,16 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     </label>
                     <p>
                       Plan changes are handled through renewals. This edits
-                      contact details only.
+                      contact details, goal and safety notes.
                     </p>
+                  </>
+                ) : modal === "Goal & safety" ? (
+                  <>
+                    <div className="detail-line">
+                      <span>Member</span>
+                      <strong>{profile?.name}</strong>
+                    </div>
+                    <GoalSafetyFields member={profile} />
                   </>
                 ) : modal === "Archive member" ? (
                   <p>

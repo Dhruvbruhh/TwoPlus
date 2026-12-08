@@ -278,6 +278,9 @@ export async function updateMember(
       | "guardian_name"
       | "guardian_phone"
       | "guardian_consent_at"
+      | "goal"
+      | "health_flags"
+      | "clearance_date"
     >
   >,
 ): Promise<void> {
@@ -285,11 +288,53 @@ export async function updateMember(
   // without migration 0005 can still edit every other field.
   const { photo_url, ...rest } = patch;
   const body = photo_url ? { ...rest, photo_url } : rest;
-  const { error } = await getSupabase()
+  let { error } = await getSupabase()
     .from("members")
     .update(body)
     .eq("id", memberId);
+  // Goal/safety columns arrive in migration 0024. If it is not applied yet,
+  // save the rest of the edit and drop the new fields instead of failing.
+  if (error && missingColumn(error)) {
+    const fallback: Record<string, unknown> = { ...body };
+    delete fallback.goal;
+    delete fallback.health_flags;
+    delete fallback.clearance_date;
+    const retry = await getSupabase()
+      .from("members")
+      .update(fallback)
+      .eq("id", memberId);
+    error = retry.error;
+  }
   throwIf(error, "Could not update the member");
+}
+
+/**
+ * Saves goal, health flags and clearance through a narrow RPC so a trainer can
+ * edit them on their own members without a blanket members-update policy.
+ * Falls back to a normal update for owner/manager/receptionist workspaces that
+ * have not applied migration 0024 yet.
+ */
+export async function saveMemberGoal(
+  memberId: string,
+  input: {
+    goal: string | null;
+    healthFlags: string[];
+    clearanceDate: string | null;
+  },
+): Promise<void> {
+  const rpc = await getSupabase().rpc("set_member_safety", {
+    p_member_id: memberId,
+    p_goal: input.goal,
+    p_health_flags: input.healthFlags,
+    p_clearance_date: input.clearanceDate,
+  });
+  if (!rpc.error) return;
+  if (!missingFunction(rpc.error)) throwIf(rpc.error, "Could not save the goal");
+  await updateMember(memberId, {
+    goal: input.goal,
+    health_flags: input.healthFlags,
+    clearance_date: input.clearanceDate,
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 //
 // The seed is relative to today so the pitch always has check-ins "today",
 // memberships expiring this week and people who have not visited in a while.
+import { GOALS } from "./goal-presets";
 import type {
   AppNotification,
   AttendanceRecord,
@@ -252,6 +253,31 @@ function gym(): DemoStore {
   // real to point at. 12/15/18 belong to coach 1.
   const absentSince = new Map<number, number>([[12, 24], [15, 17], [18, 31], [16, 0]]);
 
+  // A spread of ages and health flags so the goal and safety cards have real
+  // data in demo mode. Indexes match the seed below.
+  const demoDob = (i: number) => {
+    if (i === 3) return "2010-05-12"; // teen
+    if (i === 7) return "1958-03-08"; // 65+
+    if (i === 11) return "1965-07-19"; // 50-64
+    if (i === 15) return "1948-11-02"; // 65+
+    if (i === 19) return "2009-09-21"; // teen
+    return `${1988 + (i % 15)}-0${(i % 9) + 1}-1${i % 9}`;
+  };
+  const demoFlags = (i: number) => {
+    const flags: string[] = [];
+    if (i % 7 === 1) flags.push("knee_pain");
+    if (i % 11 === 2) flags.push("lower_back_pain");
+    if (i % 13 === 3) flags.push("shoulder_injury");
+    if (i === 4) flags.push("high_bp");
+    if (i === 6) flags.push("diabetes");
+    if (i === 10) flags.push("heart_condition");
+    if (i === 14) flags.push("osteoporosis");
+    if (i === 18) flags.push("pregnancy");
+    if (i === 22) flags.push("recent_surgery");
+    if (i === 26) flags.push("asthma");
+    return flags;
+  };
+
   for (let i = 0; i < NAMES.length; i++) {
     const [first, ...rest] = NAMES[i].split(" ");
     const joined = addDays(today, -(10 + Math.floor(rand() * 400)));
@@ -263,7 +289,7 @@ function gym(): DemoStore {
       last_name: rest.join(" "),
       email: `${first.toLowerCase()}.${i + 1}@example.test`,
       phone: `+91 98${String(10_000_000 + i * 137_911).slice(0, 8)}`,
-      date_of_birth: `${1988 + (i % 15)}-0${(i % 9) + 1}-1${i % 9}`,
+      date_of_birth: demoDob(i),
       gender: i % 2 === 0 ? "male" : "female",
       address: null,
       emergency_contact_name: null,
@@ -272,6 +298,9 @@ function gym(): DemoStore {
       status: i === 39 ? "suspended" : "active",
       notes: null,
       joined_on: dayString(joined),
+      goal: GOALS[i % GOALS.length].id,
+      health_flags: demoFlags(i),
+      clearance_date: null,
     };
     members.push(member);
 
@@ -639,6 +668,13 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     const member = gym().members.find((m) => m.id === memberId);
     if (!member) throw new Error("That member no longer exists");
     Object.assign(member, patch);
+  },
+  async saveMemberGoal(memberId: string, input: { goal: string | null; healthFlags: string[]; clearanceDate: string | null }) {
+    const member = gym().members.find((m) => m.id === memberId);
+    if (!member) throw new Error("That member no longer exists");
+    member.goal = input.goal;
+    member.health_flags = input.healthFlags;
+    member.clearance_date = input.clearanceDate;
   },
 
   // Plans & memberships ------------------------------------------------------
