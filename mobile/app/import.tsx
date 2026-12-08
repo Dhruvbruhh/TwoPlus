@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,8 +8,9 @@ import * as FileSystem from "expo-file-system";
 import { useAuth } from "../src/lib/auth";
 import { parseWorkoutCsv, type ParsedCsv } from "../src/lib/import-csv";
 import { importWorkouts, type ImportResult } from "../src/lib/data";
+import { haptic } from "../src/lib/feedback";
 import { Backdrop, Button, Card, Chip, Row, Stat, T } from "../src/components/ui";
-import { color, space } from "../src/lib/theme";
+import { color, HIT, space } from "../src/lib/theme";
 
 async function readFile(asset: DocumentPicker.DocumentPickerAsset): Promise<string> {
   if (Platform.OS === "web") {
@@ -58,6 +59,7 @@ export default function ImportScreen() {
         format: parsed.format,
         sets: parsed.sets,
       });
+      haptic.success();
       setResult(r);
       setParsed(null);
     } catch (e) {
@@ -73,14 +75,22 @@ export default function ImportScreen() {
       <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
         <Row style={{ justifyContent: "space-between" }}>
           <T variant="h1">Import workouts</T>
-          <Ionicons name="close" size={24} color={color.textMuted} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" />
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Close import"
+            style={{ width: HIT, height: HIT, alignItems: "flex-end", justifyContent: "center" }}
+          >
+            <Ionicons name="close" size={24} color={color.textMuted} />
+          </Pressable>
         </Row>
         <T variant="small" tone="muted" style={{ marginTop: 2 }}>
           From a Strong, Hevy or FitNotes CSV export.
         </T>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
+      <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.huge, gap: space.md }}>
         {result ? (
           <Card>
             <T variant="h2">Imported</T>
@@ -133,6 +143,15 @@ export default function ImportScreen() {
             <T variant="small" tone="danger">
               {error}
             </T>
+            {!parsed ? (
+              <Button
+                label="Try again"
+                variant="secondary"
+                compact
+                onPress={() => void choose()}
+                style={{ marginTop: space.md }}
+              />
+            ) : null}
           </View>
         ) : null}
       </ScrollView>

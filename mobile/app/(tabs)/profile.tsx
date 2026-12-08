@@ -177,7 +177,7 @@ export default function ProfileScreen() {
         <Card>
           <Row gap={space.sm}>
             <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
-            <T variant="small" tone="warning" style={{ flex: 1 }}>
+            <T variant="small" tone="warning" style={{ flex: 1 }} accessibilityLiveRegion="polite">
               {state.error}
             </T>
           </Row>
@@ -790,6 +790,7 @@ function BodyPane({
               onChangeText={setWeight}
               keyboardType="decimal-pad"
               selectTextOnFocus
+              accessibilityLabel="Weight today in kilograms"
               style={{
                 ...glass.well,
                 minHeight: 48,
@@ -803,8 +804,16 @@ function BodyPane({
             <Button label={saving ? "Saving…" : "Check in"} compact loading={saving} onPress={() => void save()} />
           </View>
         </Row>
-        {msg ? <T variant="caption" tone="success" style={{ marginTop: space.sm }}>{msg}</T> : null}
-        {err ? <T variant="caption" tone="danger" style={{ marginTop: space.sm }}>{err}</T> : null}
+        {msg ? (
+          <T variant="caption" tone="success" style={{ marginTop: space.sm }} accessibilityLiveRegion="polite">
+            {msg}
+          </T>
+        ) : null}
+        {err ? (
+          <T variant="caption" tone="danger" style={{ marginTop: space.sm }} accessibilityLiveRegion="polite">
+            {err}
+          </T>
+        ) : null}
       </Card>
 
       {measurements.length > 1 ? (
@@ -873,6 +882,7 @@ function ProgressPhotos({ organizationId, memberId }: { organizationId: string; 
     setBusy(true);
     try {
       await uploadProgressPhoto({ organizationId, memberId, uri: res.assets[0].uri, mimeType: res.assets[0].mimeType });
+      haptic.success();
       await photos.reload();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not save that photo.");

@@ -6,6 +6,7 @@ import { useAuth } from "../../src/lib/auth";
 import { useAsync } from "../../src/lib/useAsync";
 import { getAttendance, getNotifications, getOrg, getUpcomingClasses, markNotificationRead } from "../../src/lib/data";
 import { clockTime, humanise, shortDate } from "../../src/lib/format";
+import { haptic } from "../../src/lib/feedback";
 import {
   Button,
   Card,
@@ -90,7 +91,7 @@ export default function CommunityScreen() {
                         }}
                       />
                     ) : null}
-                    <T variant="bodyStrong" style={{ flex: 1 }}>
+                    <T variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
                       {n.title}
                     </T>
                   </Row>
@@ -111,6 +112,7 @@ export default function CommunityScreen() {
                     onPress={async () => {
                       try {
                         await markNotificationRead(n.id);
+                        haptic.success();
                         await state.refresh();
                       } catch (e) {
                         Alert.alert("Could not update", e instanceof Error ? e.message : "Try again in a moment.");
@@ -167,7 +169,7 @@ export default function CommunityScreen() {
               {state.data.classes.slice(0, 4).map((c) => (
                 <Card key={c.id}>
                   <Row style={{ justifyContent: "space-between" }}>
-                    <T variant="small" style={{ flex: 1, paddingRight: space.sm }}>
+                    <T variant="small" numberOfLines={1} style={{ flex: 1, paddingRight: space.sm }}>
                       {c.name}
                     </T>
                     <T variant="caption" tone="faint">

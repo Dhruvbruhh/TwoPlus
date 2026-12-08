@@ -509,7 +509,7 @@ export default function HomeScreen() {
         <Card>
           <Row gap={space.sm}>
             <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
-            <T variant="small" tone="warning" style={{ flex: 1 }}>
+            <T variant="small" tone="warning" style={{ flex: 1 }} accessibilityLiveRegion="polite">
               {state.error}
             </T>
           </Row>
@@ -562,8 +562,8 @@ const s = StyleSheet.create({
   // The brightest pane on Home: today's workout is the focal point.
   today: {
     ...glass.pane,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderColor: "rgba(255,255,255,0.24)",
+    backgroundColor: color.surfaceOverlay,
+    borderColor: color.lineStrong,
     padding: space.lg,
     borderRadius: radius.lg,
     borderCurve: "continuous",

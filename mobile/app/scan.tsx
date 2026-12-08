@@ -13,7 +13,8 @@ import {
 } from "../src/lib/nutrition";
 import { aiConfigured, type AiItem } from "../src/lib/ai";
 import { Button, Card, Row, Screen, T } from "../src/components/ui";
-import { color, radius, space } from "../src/lib/theme";
+import { haptic } from "../src/lib/feedback";
+import { color, HIT, radius, space } from "../src/lib/theme";
 import { humanise } from "../src/lib/format";
 
 /**
@@ -120,8 +121,15 @@ export default function ScanScreen() {
       createdAt,
       ...(photo ? { photoUri: photo } : {}),
     };
-    await addMeal(entry);
-    router.back();
+    try {
+      await addMeal(entry);
+      haptic.success();
+      router.back();
+    } catch (e) {
+      // The draft stays on screen so nothing typed is lost.
+      setNote(e instanceof Error ? e.message : "Could not save that meal. Try again.");
+      haptic.warning();
+    }
   };
 
   const totals = totalsOf(draftItems);
@@ -141,6 +149,8 @@ export default function ScanScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: space.lg, paddingBottom: Math.max(insets.bottom, space.md) }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
         >
         {!photo ? (
@@ -286,7 +296,13 @@ function ManualEntry({
       {items.map((item, index) => (
         <Row key={`${item.name}-${index}`} style={{ justifyContent: "space-between" }}>
           <T variant="small" style={{ flex: 1 }}>{item.name} · {Math.round(item.calories)} kcal</T>
-          <Pressable onPress={() => onRemove(index)} accessibilityRole="button" accessibilityLabel={`Remove ${item.name}`}>
+          <Pressable
+            onPress={() => onRemove(index)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.name}`}
+            style={{ minWidth: HIT, minHeight: HIT, alignItems: "flex-end", justifyContent: "center" }}
+          >
             <Ionicons name="close-circle-outline" size={20} color={color.textMuted} />
           </Pressable>
         </Row>
@@ -346,7 +362,7 @@ const s = StyleSheet.create({
     marginBottom: space.sm,
   },
   slotChip: {
-    minHeight: 32,
+    minHeight: HIT,
     paddingHorizontal: space.md,
     justifyContent: "center",
     borderRadius: radius.pill,

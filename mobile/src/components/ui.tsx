@@ -61,8 +61,9 @@ const maxScale: Record<Variant, number> = {
   smallStrong: 1.8,
   caption: 1.6,
   mono: 1.6,
+  timer: 1.2,
 };
-const headings = new Set<Variant>(["display", "h1", "h2", "h3"]);
+const headings = new Set<Variant>(["display", "h1", "h2", "h3", "timer"]);
 
 export function T({
   variant = "body",
@@ -71,6 +72,7 @@ export function T({
   children,
   numberOfLines,
   align,
+  accessibilityLiveRegion,
 }: {
   variant?: Variant;
   tone?: "text" | "muted" | "faint" | "accent" | "success" | "danger" | "warning";
@@ -78,6 +80,8 @@ export function T({
   children?: React.ReactNode;
   numberOfLines?: number;
   align?: "left" | "center" | "right";
+  /** Announce changes to this text (errors, save confirmations) on Android and web. */
+  accessibilityLiveRegion?: "none" | "polite" | "assertive";
 }) {
   const base = type[variant];
   const toneColor =
@@ -99,6 +103,7 @@ export function T({
     <Text
       numberOfLines={numberOfLines}
       maxFontSizeMultiplier={maxScale[variant]}
+      accessibilityLiveRegion={accessibilityLiveRegion}
       accessibilityRole={headings.has(variant) ? "header" : undefined}
       style={[
         base,
@@ -272,7 +277,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inert, busy: !!loading }}
       android_ripple={{ color: color.lineStrong }}
-      style={[s.button, look, { minHeight: compact ? HIT - 4 : 52, opacity: inert ? 0.5 : 1 }, style]}
+      style={[s.button, look, { minHeight: compact ? HIT : 52, opacity: inert ? 0.5 : 1 }, style]}
     >
       {loading ? (
         <ActivityIndicator color={fg} />
@@ -360,7 +365,13 @@ export function SectionHeader({
     <View style={s.sectionHeader}>
       <T variant="h3">{title}</T>
       {action && onAction ? (
-        <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button">
+        <Pressable
+          onPress={onAction}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={action}
+          style={{ minHeight: HIT, justifyContent: "center" }}
+        >
           <T variant="smallStrong" tone="accent">
             {action}
           </T>

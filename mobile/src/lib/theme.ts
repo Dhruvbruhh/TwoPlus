@@ -65,6 +65,13 @@ export const color = {
   // Tab bar and login card tint. No live blur on Android, so it stays dark enough to read text scrolling under it.
   glass: "rgba(18,20,23,0.92)",
   glassBorder: "rgba(255,255,255,0.18)",
+  // The login card lets the photo read through it; the dock needs more cover.
+  glassCard: "rgba(18,20,23,0.5)",
+
+  // Warm hairline for an earned-record badge: a lit edge, never a fill.
+  warningLine: "rgba(224,177,105,0.4)",
+  // Google's mark keeps its own brand colour; it is never used as an accent.
+  brandGoogle: "#4285F4",
 } as const;
 
 export const space = {
@@ -105,6 +112,8 @@ export const type = {
   smallStrong: { fontSize: 13, lineHeight: 18, fontWeight: "600" as const },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: "500" as const, letterSpacing: 0 },
   mono: { fontSize: 13, lineHeight: 18, fontWeight: "600" as const, letterSpacing: 0 },
+  /** Arm's-length numerals for the live run clock: the one text read while moving. */
+  timer: { fontSize: 76, lineHeight: 84, fontWeight: "700" as const, letterSpacing: -2 },
 } as const;
 
 /**

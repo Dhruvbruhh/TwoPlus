@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View, StyleSheet } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,7 +32,8 @@ import {
   Skeleton,
   T,
 } from "../../src/components/ui";
-import { color, radius, space, type } from "../../src/lib/theme";
+import { color, HIT, radius, space, type } from "../../src/lib/theme";
+import { haptic } from "../../src/lib/feedback";
 import { tabBarSpace } from "./_layout";
 import { GooeySearch } from "../../src/components/GooeySearch";
 
@@ -114,6 +115,7 @@ export default function NutritionScreen() {
       createdAt: Date.now(),
     };
     await addMeal(entry);
+    haptic.success();
     setDraft(null);
     setAdding(false);
     await state.refresh();
@@ -221,6 +223,7 @@ export default function NutritionScreen() {
                   variant="secondary"
                   compact
                   onPress={async () => {
+                    haptic.tap();
                     await addWater(ml);
                     await state.refresh();
                   }}
@@ -242,7 +245,7 @@ export default function NutritionScreen() {
                       <View style={{ flex: 1, paddingRight: space.md }}>
                         <T variant="bodyStrong">{meal.name}</T>
                         <T variant="caption" tone="muted" style={{ marginTop: 2 }}>
-                          {meal.slot} · {Math.round(t.calories)} kcal
+                          {humanise(meal.slot)} · {Math.round(t.calories)} kcal
                           {hasAi(meal) ? " · AI estimate" : ""}
                         </T>
                       </View>
@@ -251,6 +254,7 @@ export default function NutritionScreen() {
                         hitSlop={12}
                         accessibilityRole="button"
                         accessibilityLabel={`Delete ${meal.name}`}
+                        style={{ minWidth: HIT, minHeight: HIT, alignItems: "flex-end", justifyContent: "center" }}
                       >
                         <Ionicons name="trash-outline" size={19} color={color.textFaint} />
                       </Pressable>
@@ -263,6 +267,7 @@ export default function NutritionScreen() {
                           compact
                           onPress={async () => {
                             await deleteMeal(meal.id);
+                            haptic.success();
                             setConfirmDelete(null);
                             await state.refresh();
                           }}
@@ -331,7 +336,7 @@ export default function NutritionScreen() {
         <Card>
           <Row gap={space.sm}>
             <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
-            <T variant="small" tone="warning" style={{ flex: 1 }}>
+            <T variant="small" tone="warning" style={{ flex: 1 }} accessibilityLiveRegion="polite">
               {state.error}
             </T>
           </Row>
@@ -491,8 +496,20 @@ function ManualAdd({
     // A Modal so the floating tab bar cannot cover Save; also gives Android back.
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
     <KeyboardAvoidingView style={st.sheetWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <View style={st.sheet}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close add meal"
+      />
+      <View style={[st.sheet, { maxHeight: "88%" }]}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: space.md }}
+        >
         <T variant="h3">Add meal</T>
         {pastFoods.length ? (
           <View style={{ marginTop: space.md }}>
@@ -547,6 +564,7 @@ function ManualAdd({
           <Button label="Cancel" variant="secondary" compact onPress={onClose} style={{ flex: 1 }} />
           <Button label="Save" onPress={onSave} style={{ flex: 1 }} />
         </Row>
+        </ScrollView>
       </View>
     </KeyboardAvoidingView>
     </Modal>
@@ -581,8 +599,8 @@ function Field({ label, value, onChangeText }: { label: string; value: string; o
 
 const st = StyleSheet.create({
   stepBtn: {
-    width: 30,
-    height: 30,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
     backgroundColor: color.surfaceRaised,
     alignItems: "center",
@@ -604,7 +622,7 @@ const st = StyleSheet.create({
     gap: 2,
   },
   slotChip: {
-    minHeight: 32,
+    minHeight: 44,
     paddingHorizontal: space.md,
     justifyContent: "center",
     borderRadius: radius.pill,

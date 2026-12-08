@@ -128,6 +128,17 @@ export default function TrainScreen() {
     [pending],
   );
 
+  // One filled action on this pane: the next class that can actually be booked.
+  const firstBookableId = useMemo(
+    () =>
+      (state.data?.classes ?? []).find((c) => {
+        const taken = state.data?.seats.get(c.id) ?? 0;
+        const full = c.capacity != null && taken >= c.capacity;
+        return !full && !bookedIds.has(c.id) && !requestedIds.has(c.id) && !cancelRequestedIds.has(c.id);
+      })?.id,
+    [state.data, bookedIds, requestedIds, cancelRequestedIds],
+  );
+
   /** Days in the plan, in the order the coach wrote them. */
   const days = useMemo(() => {
     const list = state.data?.plan?.exercises ?? [];
@@ -244,7 +255,7 @@ export default function TrainScreen() {
                 {exercises.map((ex) => (
                   <Card key={ex.id}>
                     <Row style={{ justifyContent: "space-between" }}>
-                      <T variant="bodyStrong" style={{ flex: 1, paddingRight: space.sm }}>
+                      <T variant="bodyStrong" numberOfLines={2} style={{ flex: 1, paddingRight: space.sm }}>
                         {ex.exercise_name}
                       </T>
                       <T variant="small" tone="muted">
@@ -428,7 +439,7 @@ export default function TrainScreen() {
                           ? "Class full"
                           : "Book a spot"
                   }
-                  variant={booked || requested ? "secondary" : "primary"}
+                  variant={c.id === firstBookableId ? "primary" : "secondary"}
                   compact
                   disabled={full}
                   loading={busyClass === c.id}
@@ -471,10 +482,10 @@ export default function TrainScreen() {
             {state.data.diet.plan.target_calories ? (
               <Row gap={space.lg} style={{ marginTop: space.lg }}>
                 {[
-                  { label: "Kcal", v: state.data.diet.plan.target_calories },
-                  { label: "Protein", v: state.data.diet.plan.target_protein_g },
-                  { label: "Carbs", v: state.data.diet.plan.target_carbs_g },
-                  { label: "Fat", v: state.data.diet.plan.target_fat_g },
+                  { label: "Kcal", v: state.data.diet.plan.target_calories, unit: "" },
+                  { label: "Protein", v: state.data.diet.plan.target_protein_g, unit: "g" },
+                  { label: "Carbs", v: state.data.diet.plan.target_carbs_g, unit: "g" },
+                  { label: "Fat", v: state.data.diet.plan.target_fat_g, unit: "g" },
                 ]
                   .filter((x) => x.v)
                   .map((x) => (
@@ -482,7 +493,7 @@ export default function TrainScreen() {
                       <T variant="caption" tone="faint">
                         {x.label}
                       </T>
-                      <T variant="bodyStrong">{x.v}g</T>
+                      <T variant="bodyStrong">{x.v}{x.unit}</T>
                     </View>
                   ))}
               </Row>
@@ -530,7 +541,7 @@ export default function TrainScreen() {
 
       {state.error ? (
         <Card>
-          <T variant="small" tone="warning">
+          <T variant="small" tone="warning" accessibilityLiveRegion="polite">
             {state.error}
           </T>
           <Button label="Try again" variant="secondary" compact onPress={state.reload} style={{ marginTop: space.md }} />

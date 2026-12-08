@@ -637,7 +637,7 @@ export default function WorkoutScreen() {
         <Animated.View
           pointerEvents="none"
           entering={reduced ? undefined : FadeInDown.duration(220)}
-          exiting={FadeOut.duration(200)}
+          exiting={reduced ? undefined : FadeOut.duration(200)}
           style={s_.flash}
           accessibilityLiveRegion="polite"
         >
@@ -683,7 +683,9 @@ function FinishSummary({
   const unit = imperial ? "lb" : "kg";
   return (
     <View style={s_.sheetWrap}>
-      <View style={s_.sheet}>
+      <View style={[s_.sheet, { maxHeight: "88%" }]} accessibilityViewIsModal onAccessibilityEscape={onDone}>
+        {/* Scrolls so a long record list or large text can never clip the Done button. */}
+        <ScrollView contentContainerStyle={{ paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
         <Ionicons name="checkmark-circle" size={34} color={color.success} style={{ alignSelf: "center" }} />
         <T variant="h2" align="center" style={{ marginTop: space.md }}>
           Session done
@@ -739,6 +741,7 @@ function FinishSummary({
         )}
 
         <Button label="Done" onPress={onDone} style={{ marginTop: space.xxl }} />
+        </ScrollView>
       </View>
     </View>
   );
@@ -803,7 +806,7 @@ const s_ = {
     borderRadius: radius.lg,
   },
   restChip: {
-    minHeight: 34,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
@@ -823,7 +826,7 @@ const s_ = {
     alignItems: "center",
     gap: space.md,
     borderWidth: 1,
-    borderColor: "rgba(224,177,105,0.4)",
+    borderColor: color.warningLine,
   },
   sheetWrap: {
     position: "absolute",

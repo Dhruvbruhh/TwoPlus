@@ -6,6 +6,7 @@ import { useAsync } from "../../src/lib/useAsync";
 import { addWater, getMeasurements, getRecentSessions, getWaterLog } from "../../src/lib/data";
 import { useAuth } from "../../src/lib/auth";
 import { dayKey } from "../../src/lib/format";
+import { haptic } from "../../src/lib/feedback";
 import {
   ACTIVITY_LEVELS,
   bmi,
@@ -121,7 +122,7 @@ export default function ToolsScreen() {
               accessibilityState={{ selected: sex === s }}
               style={{
                 flexGrow: 1,
-                minHeight: 36,
+                minHeight: 44,
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: space.lg,
@@ -149,7 +150,7 @@ export default function ToolsScreen() {
               accessibilityState={{ selected: activity === k }}
               style={{
                 flexGrow: 1,
-                minHeight: 34,
+                minHeight: 44,
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: space.md,
@@ -277,6 +278,7 @@ export default function ToolsScreen() {
               variant="secondary"
               compact
               onPress={async () => {
+                haptic.tap();
                 await addWater(ml);
                 await state.refresh();
               }}
@@ -288,6 +290,7 @@ export default function ToolsScreen() {
             variant="secondary"
             compact
             onPress={async () => {
+              haptic.tap();
               await addWater(-250);
               await state.refresh();
             }}
@@ -340,6 +343,7 @@ function Field({ label, value, onChangeText }: { label: string; value: string; o
         onChangeText={onChangeText}
         keyboardType="decimal-pad"
         selectTextOnFocus
+        accessibilityLabel={label}
         style={{
           minHeight: 48,
           borderRadius: radius.md,

@@ -8,7 +8,7 @@ import { useAuth } from "../src/lib/auth";
 import { saveRun } from "../src/lib/data";
 import { formatClock, formatPaceShort, runNote, totalKm, type Point } from "../src/lib/run";
 import { Backdrop, Button, Row, T } from "../src/components/ui";
-import { color, radius, space } from "../src/lib/theme";
+import { color, font, radius, space, type } from "../src/lib/theme";
 
 /**
  * GPS run tracker.
@@ -109,8 +109,13 @@ export default function RunScreen() {
       });
       setStatus("saved");
     } catch (e) {
+      // The route stays in memory, so the Finish button is also a retry.
       setStatus("tracking");
-      setError(e instanceof Error ? e.message : "Could not save the run.");
+      setError(
+        e instanceof Error
+          ? `${e.message} Your run is still here — tap Finish run to try saving again.`
+          : "Could not save the run. Tap Finish run to try again.",
+      );
     }
   }, [clearTimer, member, points, stopWatch]);
 
@@ -160,6 +165,8 @@ export default function RunScreen() {
           }
           hitSlop={12}
           accessibilityRole="button"
+          accessibilityLabel="Share this run"
+          style={{ minHeight: 44, justifyContent: "center" }}
         >
           <T variant="small" tone="muted" style={{ marginTop: space.md }}>
             Share this run
@@ -232,7 +239,13 @@ export default function RunScreen() {
         <Button label="Start run" icon="play" onPress={() => void start()} style={s.action} />
       )}
       {status === "idle" ? (
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Leave the run tracker"
+          style={{ minHeight: 44, justifyContent: "center" }}
+        >
           <T variant="small" tone="muted" style={{ marginTop: space.lg }}>
             Back
           </T>
@@ -254,8 +267,8 @@ const s = {
     gap: space.md,
   },
   clock: {
-    ...{ fontSize: 76, lineHeight: 84, fontWeight: "700" as const, letterSpacing: -2 },
-    fontFamily: "Inter_700Bold",
+    ...type.timer,
+    fontFamily: font.bold,
     color: color.text,
     fontVariant: ["tabular-nums" as const],
   },
@@ -266,10 +279,8 @@ const s = {
   },
   stat: { alignItems: "center" as const, gap: 2 },
   statValue: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: "700" as const,
-    fontFamily: "Inter_700Bold",
+    ...type.h1,
+    fontFamily: font.bold,
     color: color.text,
     fontVariant: ["tabular-nums" as const],
   },

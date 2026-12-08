@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -33,6 +33,7 @@ export default function LoginScreen() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reveal, setReveal] = useState(false);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   async function google() {
     setGoogleBusy(true);
@@ -122,7 +123,11 @@ export default function LoginScreen() {
                     placeholderTextColor={color.textFaint}
                     autoCapitalize="none"
                     autoComplete="email"
+                    textContentType="emailAddress"
                     keyboardType="email-address"
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                    blurOnSubmit={false}
                     selectionColor={color.accentBright}
                     editable={!busy}
                     style={s.input}
@@ -133,11 +138,15 @@ export default function LoginScreen() {
                   <T variant="smallStrong" tone="muted">Password</T>
                   <View style={s.passwordRow}>
                     <TextInput
+                      ref={passwordRef}
                       value={password}
                       onChangeText={setPassword}
                       placeholder="Your password"
                       placeholderTextColor={color.textFaint}
                       secureTextEntry={!reveal}
+                      autoComplete="current-password"
+                      textContentType="password"
+                      returnKeyType="go"
                       autoCapitalize="none"
                       selectionColor={color.accentBright}
                       editable={!busy}
@@ -175,7 +184,7 @@ export default function LoginScreen() {
                 ) : null}
 
                 {error ? (
-                  <View style={s.error}>
+                  <View style={s.error} accessibilityLiveRegion="polite">
                     <Ionicons name="alert-circle-outline" size={16} color={color.danger} />
                     <T variant="small" tone="danger" style={{ flex: 1 }}>
                       {error}
@@ -214,7 +223,7 @@ export default function LoginScreen() {
                     <ActivityIndicator color={color.text} />
                   ) : (
                     <>
-                      <Ionicons name="logo-google" size={19} color="#4285F4" />
+                      <Ionicons name="logo-google" size={19} color={color.brandGoogle} />
                       <T variant="bodyStrong" style={{ color: color.text }}>
                         Continue with Google
                       </T>
@@ -261,7 +270,7 @@ const s = StyleSheet.create({
   },
   card: {
     ...glass.bar,
-    backgroundColor: "rgba(18,20,23,0.5)",
+    backgroundColor: color.glassCard,
     overflow: "hidden",
     borderRadius: radius.xxl,
     borderCurve: "continuous",

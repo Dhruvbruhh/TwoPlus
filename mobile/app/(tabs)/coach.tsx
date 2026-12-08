@@ -88,6 +88,19 @@ export default function CoachScreen() {
         </T>
       </View>
 
+      {/* A saved copy is readable offline, but say so before the member acts on it. */}
+      {state.error && state.data ? (
+        <Card>
+          <Row gap={space.sm}>
+            <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
+            <T variant="small" tone="warning" style={{ flex: 1 }} accessibilityLiveRegion="polite">
+              {state.error}
+            </T>
+          </Row>
+          <Button label="Try again" variant="secondary" compact onPress={state.reload} style={{ marginTop: space.md }} />
+        </Card>
+      ) : null}
+
       {/* Insights: honest math from the member's own records, shown to
           everyone whether or not a trainer is assigned. */}
       {insights.length ? (
