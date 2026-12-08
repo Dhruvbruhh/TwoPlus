@@ -1,18 +1,36 @@
 // Overview: the screen answers one question first, "is the gym okay this month,
-// and what needs me today?". A KPI band, the attendance chart, the money card,
-// and the memberships that need action. Every figure comes from live rows.
+// and what needs me today?". A generated attention list, a KPI band, the
+// attendance chart, the money card. Every figure comes from live rows.
 //
 // Class names (.board-*, .board-hero-stats) are the vocabulary the 26 theme
 // blocks in index.css target, so the composition changed and the hooks stayed.
 import { Icon } from "../icons"
+import { buildAttention, type AttentionEnquiry, type AttentionItem } from "@/lib/attention"
 import { formatMoney, type DashboardStats, type ReportMonth } from "@/lib/types"
 
 export type BoardMember = {
+  memberId?: string
+  membershipId?: string
   name: string
+  phone: string
   plan: string
   status: string
   expires: string
+  expiresISO?: string
+  joinedISO?: string
   due: string
+  dueMinor?: number
+}
+
+export type AttentionAction = "renew" | "payment" | "whatsapp" | "contacted"
+
+export type BoardSetup = {
+  plans: number
+  coaches: number
+  members: number
+  onAddPlan: () => void
+  onAddCoach: () => void
+  onImport: () => void
 }
 
 function compact(n: number): string {
@@ -36,24 +54,49 @@ function plot(values: number[], w: number, h: number, pad: { l: number; r: numbe
   return { d, top, x, y, mid: top / 2 }
 }
 
+const KIND_LABEL: Record<AttentionItem["kind"], string> = {
+  membership: "Renewal",
+  dues: "Dues",
+  enquiry: "Enquiry",
+  absence: "Absent",
+}
+
 export function SummaryBoard({
   stats,
   reports,
   currency,
   members,
+  enquiries,
+  lastVisits,
   loading,
   onAddMember,
   onOpenMembers,
   onOpenPayments,
+  onOpenExpenses,
+  onOpenEnquiries,
+  onOpenReports,
+  onOpenAttendance,
+  onAttention,
+  onBulkReminders,
+  setup,
 }: {
   stats: DashboardStats | null
   reports: ReportMonth[]
   currency: string
   members: BoardMember[]
+  enquiries: AttentionEnquiry[]
+  lastVisits: Record<string, string | undefined>
   loading: boolean
   onAddMember: () => void
-  onOpenMembers: () => void
+  onOpenMembers: (tab?: string) => void
   onOpenPayments: () => void
+  onOpenExpenses: () => void
+  onOpenEnquiries: () => void
+  onOpenReports: () => void
+  onOpenAttendance: () => void
+  onAttention: (item: AttentionItem, action: AttentionAction) => void
+  onBulkReminders: () => void
+  setup?: BoardSetup
 }) {
   const visits = reports.map((r) => r.visits)
   const last = reports[reports.length - 1]
@@ -70,57 +113,259 @@ export function SummaryBoard({
   }
   const topPlan = [...planCounts.entries()].sort((a, b) => b[1] - a[1])[0] ?? null
 
-  const attention = members
-    .filter((m) => m.status === "Expiring soon" || m.status === "Expired")
-    .slice(0, 5)
+  const attention = buildAttention({ members, enquiries, lastVisitByMember: lastVisits })
 
   const money = (minor: number) => formatMoney(minor, currency)
   const chart = plot(visits, 300, 120, { l: 30, r: 6, t: 10, b: 18 })
   const maxVisits = Math.max(...visits, 0)
 
-  const cells: Array<[string, string, string]> = [
-    ["Members", stats ? compact(stats.totalMembers) : "", `${stats?.activeMembers ?? 0} active`],
-    ["Memberships", stats ? compact(stats.activeMemberships) : "", "active this month"],
-    [
-      "Collected",
-      stats ? money(stats.monthCollectionsMinor) : "",
-      stats && delta !== null ? `${delta > 0 ? "+" : ""}${delta}% vs ${prev?.label}` : "this month",
-    ],
-    [
-      "Dues",
-      stats ? money(stats.pendingPaymentsMinor) : "",
-      stats && stats.pendingPaymentsMinor > 0 ? "needs chasing" : "all settled",
-    ],
+  const cells: Array<{
+    label: string
+    value: string
+    note: string
+    onClick: () => void
+    aria: string
+  }> = [
+    {
+      label: "Members",
+      value: stats ? compact(stats.totalMembers) : "",
+      note: `${stats?.activeMembers ?? 0} active`,
+      onClick: () => onOpenMembers("All members"),
+      aria: "Open the member directory",
+    },
+    {
+      label: "Check-ins today",
+      value: stats ? String(stats.attendanceToday) : "",
+      note: "on the floor",
+      onClick: onOpenAttendance,
+      aria: "Open today's attendance",
+    },
+    {
+      label: "Expiring in 7 days",
+      value: stats ? String(stats.expiringSoon) : "",
+      note: stats?.expiringSoon ? "renewal conversations" : "nothing urgent",
+      onClick: () => onOpenMembers("Expiring soon"),
+      aria: "Open memberships expiring this week",
+    },
+    {
+      label: "Overdue dues",
+      value: stats ? money(stats.pendingPaymentsMinor) : "",
+      note: stats?.pendingPaymentsMinor ? "needs chasing" : "all settled",
+      onClick: onOpenPayments,
+      aria: "Open payments",
+    },
   ]
 
   // While the rows are still arriving, the slot holds a bar at the value's own
   // height rather than a dash, so nothing shifts when the number lands.
   const pending = !stats
 
-  // The side card carries only figures the band above does not already show.
-  const side: Array<[string, string]> = [
-    ["Expenses", stats ? money(stats.monthExpensesMinor) : "\u2014"],
-    [
-      "Net",
-      stats ? money(stats.monthCollectionsMinor - stats.monthExpensesMinor) : "\u2014",
-    ],
-    ["New enquiries", stats ? String(stats.newEnquiries) : "\u2014"],
-    ["Top plan", topPlan ? `${topPlan[0]}` : "\u2014"],
+  const quick = [
+    {
+      label: "Collected this month",
+      value: stats ? money(stats.monthCollectionsMinor) : "\u2014",
+      note:
+        stats && delta !== null
+          ? `${delta > 0 ? "+" : ""}${delta}% vs ${prev?.label}`
+          : "this month",
+      onClick: onOpenReports,
+      aria: "Open revenue reports",
+    },
+    {
+      label: "New enquiries",
+      value: stats ? String(stats.newEnquiries) : "\u2014",
+      note: "this month",
+      onClick: onOpenEnquiries,
+      aria: "Open enquiries",
+    },
+    {
+      label: "Expenses this month",
+      value: stats ? money(stats.monthExpensesMinor) : "\u2014",
+      note: "recorded",
+      onClick: onOpenExpenses,
+      aria: "Open expenses",
+    },
+    {
+      label: "Active memberships",
+      value: stats ? String(stats.activeMemberships) : "\u2014",
+      note: "running now",
+      onClick: () => onOpenMembers("Active"),
+      aria: "Open active memberships",
+    },
   ]
+
+  const showSetup = setup && !loading && setup.members === 0
 
   return (
     <div className="board">
+      {showSetup && (
+        <section className="setup-board" aria-label="Gym setup checklist">
+          <div className="setup-board-head">
+            <div>
+              <h3>Set up your gym</h3>
+              <p>Three short steps, then the dashboard fills itself.</p>
+            </div>
+            <span className="setup-progress">
+              {[setup.plans, setup.coaches, setup.members].filter((n) => n > 0).length}/3
+            </span>
+          </div>
+          <ol className="setup-list">
+            <li className={setup.plans > 0 ? "is-done" : ""}>
+              <span>1</span>
+              <div>
+                <strong>Add your membership plans</strong>
+                <small>Name, duration and price. Memberships are sold against these.</small>
+              </div>
+              <button className="board-filter" onClick={setup.onAddPlan}>
+                {setup.plans > 0 ? "Review plans" : "Add plans"}
+                <Icon name="arrow" size={13} />
+              </button>
+            </li>
+            <li className={setup.coaches > 0 ? "is-done" : ""}>
+              <span>2</span>
+              <div>
+                <strong>Add your coaches</strong>
+                <small>Assign each member a coach, and they get their own panel.</small>
+              </div>
+              <button className="board-filter" onClick={setup.onAddCoach}>
+                {setup.coaches > 0 ? "Review coaches" : "Add a coach"}
+                <Icon name="arrow" size={13} />
+              </button>
+            </li>
+            <li className={setup.members > 0 ? "is-done" : ""}>
+              <span>3</span>
+              <div>
+                <strong>Import your members</strong>
+                <small>A CSV with name and phone is enough. You can add them one by one too.</small>
+              </div>
+              <button className="board-filter" onClick={setup.onImport}>
+                Import CSV
+                <Icon name="arrow" size={13} />
+              </button>
+            </li>
+          </ol>
+        </section>
+      )}
+
+      <section className="attn" aria-label="Needs attention">
+        <div className="attn-head">
+          <div>
+            <h3>
+              Needs attention
+              {attention.length > 0 && <span className="attn-count">{attention.length}</span>}
+            </h3>
+            <p>Generated from memberships, dues, enquiries and attendance.</p>
+          </div>
+          {attention.some((item) => item.kind !== "enquiry") && (
+            <button className="board-filter" onClick={onBulkReminders}>
+              <Icon name="message" size={13} />
+              Send all reminders
+            </button>
+          )}
+        </div>
+        {loading ? (
+          <div className="attn-skeleton" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+        ) : attention.length === 0 ? (
+          <div className="board-empty">
+            <Icon name="check" size={20} />
+            <p>
+              Nothing needs a nudge today. Renewals, dues and follow-ups will appear here on their
+              own.
+            </p>
+          </div>
+        ) : (
+          <ul className="attn-list">
+            {attention.slice(0, 12).map((item) => (
+              <li key={item.id} className={`attn-row attn-${item.kind}`}>
+                <span className={`attn-kind attn-kind-${item.kind}`}>{KIND_LABEL[item.kind]}</span>
+                <div className="attn-main">
+                  <strong>{item.name}</strong>
+                  <small>
+                    {item.detail}
+                    {item.plan ? ` · ${item.plan}` : ""}
+                    {item.amountMinor ? ` · ${money(item.amountMinor)}` : ""}
+                  </small>
+                </div>
+                <div className="attn-actions">
+                  {item.kind === "membership" && (
+                    <button
+                      className="board-filter"
+                      onClick={() => onAttention(item, "renew")}
+                      aria-label={`Renew ${item.name}`}
+                    >
+                      Renew
+                    </button>
+                  )}
+                  {item.kind === "dues" && (
+                    <button
+                      className="board-filter"
+                      onClick={() => onAttention(item, "payment")}
+                      aria-label={`Record payment for ${item.name}`}
+                    >
+                      Record payment
+                    </button>
+                  )}
+                  {item.kind === "enquiry" && (
+                    <button
+                      className="board-filter"
+                      onClick={() => onAttention(item, "contacted")}
+                      aria-label={`Mark ${item.name} as contacted`}
+                    >
+                      Mark contacted
+                    </button>
+                  )}
+                  {item.kind !== "enquiry" && (
+                    <button
+                      className="board-filter"
+                      onClick={() => onAttention(item, "whatsapp")}
+                      aria-label={`Send WhatsApp to ${item.name}`}
+                    >
+                      WhatsApp
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {attention.length > 12 && (
+          <p className="attn-more">
+            Showing the 12 most urgent. The member directory has the rest.
+          </p>
+        )}
+      </section>
+
       {/* The answer strip. Labels above values, one container split by rules. */}
       <section className="board-hero" aria-label="Key figures">
         <div className="board-hero-stats">
-          {cells.map(([label, value, note]) => (
-            <div key={label}>
-              <span>{label}</span>
-              {pending ? <i className="board-skeleton" aria-hidden="true" /> : <strong>{value}</strong>}
-              <small>{note}</small>
+          {cells.map((cell) => (
+            <div key={cell.label}>
+              <button className="board-kpi" onClick={cell.onClick} aria-label={cell.aria}>
+                <span>{cell.label}</span>
+                {pending ? (
+                  <i className="board-skeleton" aria-hidden="true" />
+                ) : (
+                  <strong>{cell.value}</strong>
+                )}
+                <small>{cell.note}</small>
+              </button>
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="board-quick-strip" aria-label="More figures">
+        {quick.map((item) => (
+          <button key={item.label} className="board-quick" onClick={item.onClick} aria-label={item.aria}>
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+            <small>{item.note}</small>
+          </button>
+        ))}
       </section>
 
       <section className="board-card board-chart-card">
@@ -185,12 +430,24 @@ export function SummaryBoard({
         </div>
 
         <div className="board-figures">
-          {side.map(([label, value]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </div>
-          ))}
+          <button onClick={onOpenExpenses}>
+            <span>Expenses</span>
+            <strong>{stats ? money(stats.monthExpensesMinor) : "\u2014"}</strong>
+          </button>
+          <div>
+            <span>Net</span>
+            <strong>
+              {stats ? money(stats.monthCollectionsMinor - stats.monthExpensesMinor) : "\u2014"}
+            </strong>
+          </div>
+          <button onClick={onOpenEnquiries}>
+            <span>New enquiries</span>
+            <strong>{stats ? String(stats.newEnquiries) : "\u2014"}</strong>
+          </button>
+          <div>
+            <span>Top plan</span>
+            <strong>{topPlan ? `${topPlan[0]}` : "\u2014"}</strong>
+          </div>
         </div>
 
         {!loading && (!stats || stats.totalMembers === 0) && (
@@ -200,41 +457,6 @@ export function SummaryBoard({
               <Icon name="plus" size={13} />
               Add member
             </button>
-          </div>
-        )}
-      </section>
-
-      <section className="board-card board-table">
-        <div className="board-card-head">
-          <div>
-            <h3>Memberships needing attention</h3>
-            <p>Expiring within 7 days or already expired</p>
-          </div>
-          <button className="board-filter" onClick={onOpenMembers}>
-            Open directory
-            <Icon name="arrow" size={13} />
-          </button>
-        </div>
-
-        {attention.length ? (
-          <div className="board-rows">
-            {attention.map((m) => (
-              <div className="board-row" key={`${m.name}-${m.expires}`}>
-                <span className="board-avatar">{m.name.slice(0, 1).toUpperCase()}</span>
-                <div className="board-row-main">
-                  <strong>{m.name}</strong>
-                  <small>{m.plan}</small>
-                </div>
-                <span className={`board-pill ${m.status === "Expired" ? "is-bad" : ""}`}>{m.status}</span>
-                <span className="board-row-cell">{m.expires}</span>
-                <span className="board-row-cell board-row-due">{m.due}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="board-empty">
-            <Icon name="check" size={20} />
-            <p>Nothing expiring in the next 7 days.</p>
           </div>
         )}
       </section>

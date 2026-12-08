@@ -27,6 +27,8 @@ export type Organization = {
   status?: OrganizationStatus;
   /** Absent until migration 0003 is applied. */
   theme_mode?: string;
+  /** Absent until migration 0023 is applied. */
+  logo_url?: string | null;
 };
 
 export type Branch = {
@@ -182,6 +184,8 @@ export type Enquiry = {
   follow_up_date: string | null;
   notes: string | null;
   converted_member_id: string | null;
+  /** Returned by select *; optional because older rows may not carry it. */
+  created_at?: string | null;
 };
 
 export type StaffMember = {
@@ -365,6 +369,8 @@ export type ReportMonth = {
   expensesMinor: number;
   visits: number;
   newMembers: number;
+  /** Membership renewals recorded in the month, from membership_renewals. */
+  renewals: number;
 };
 
 // ---------------------------------------------------------------------------

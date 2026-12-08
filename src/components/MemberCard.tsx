@@ -24,6 +24,9 @@ type Props = {
   onOpen: (member: MemberCardData) => void;
   onEdit: (member: MemberCardData) => void;
   onArchive: (member: MemberCardData) => void;
+  /** A coach sees the member record, not money or record management. */
+  showDues?: boolean;
+  canManage?: boolean;
 };
 
 const initials = (name: string) =>
@@ -42,6 +45,8 @@ export function MemberCard({
   onOpen,
   onEdit,
   onArchive,
+  showDues = true,
+  canManage = true,
 }: Props) {
   const [photoBroken, setPhotoBroken] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -97,10 +102,12 @@ export function MemberCard({
           <Icon name="mobile" size={13} />
           {member.phone}
         </span>
-        <span className={hasDues ? "is-due" : ""}>
-          <Icon name="wallet" size={13} />
-          {hasDues ? `${member.due} due` : "No dues"}
-        </span>
+        {showDues && (
+          <span className={hasDues ? "is-due" : ""}>
+            <Icon name="wallet" size={13} />
+            {hasDues ? `${member.due} due` : "No dues"}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -138,30 +145,34 @@ export function MemberCard({
         >
           View profile
         </button>
-        <button
-          type="button"
-          className="member-card-icon"
-          aria-label={`More actions for ${member.name}`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={(event) => {
-            stop(event);
-            setMenuOpen((open) => !open);
-          }}
-        >
-          ···
-        </button>
-        <input
-          type="checkbox"
-          className="member-card-check"
-          aria-label={`Select ${member.name}`}
-          checked={selected}
-          onChange={() => onSelect(member.name)}
-          onClick={stop}
-        />
+        {canManage && (
+          <>
+            <button
+              type="button"
+              className="member-card-icon"
+              aria-label={`More actions for ${member.name}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={(event) => {
+                stop(event);
+                setMenuOpen((open) => !open);
+              }}
+            >
+              ···
+            </button>
+            <input
+              type="checkbox"
+              className="member-card-check"
+              aria-label={`Select ${member.name}`}
+              checked={selected}
+              onChange={() => onSelect(member.name)}
+              onClick={stop}
+            />
+          </>
+        )}
       </div>
 
-      {menuOpen && (
+      {canManage && menuOpen && (
         <>
           <div className="member-card-backdrop" onClick={() => setMenuOpen(false)} />
           <div className="member-card-menu" role="menu">

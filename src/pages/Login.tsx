@@ -362,6 +362,20 @@ export default function Login() {
           {GOOGLE_SVG}
           Continue with Google
         </button>
+        <div className="auth-divider" role="separator" aria-label="or try a demo">
+          <span>or try a demo gym</span>
+        </div>
+        <div className="auth-demo-row">
+          <a className="auth-demo" href="/demo?role=owner">
+            Try owner demo
+          </a>
+          <a className="auth-demo" href="/demo?role=coach">
+            Try coach demo
+          </a>
+        </div>
+        <p className="auth-demo-note">
+          A full sample gym in your browser. No account, no data saved.
+        </p>
       </form>
     </AuthLayout>
   );

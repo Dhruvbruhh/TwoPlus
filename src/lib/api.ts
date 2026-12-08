@@ -218,6 +218,49 @@ export async function saveOrganizationTheme(
   }
 }
 
+// Gym profile: name, phone, address and logo live on the organization row.
+// The logo column arrives in migration 0023; until it is applied, the rest of
+// the profile still saves.
+export async function updateOrganization(
+  orgId: string,
+  patch: {
+    name?: string;
+    phone?: string | null;
+    address?: string | null;
+    logo_url?: string | null;
+  },
+): Promise<void> {
+  const { logo_url, ...rest } = patch;
+  const write = async (body: Record<string, unknown>) => {
+    const { data, error } = await getSupabase()
+      .from("organizations")
+      .update(body)
+      .eq("id", orgId)
+      .select("id");
+    throwIf(error, "Could not save the gym details");
+    if (!data || data.length === 0) {
+      throw err("Only the workspace owner can change the gym details.");
+    }
+  };
+  if (!logo_url) {
+    await write(rest);
+    return;
+  }
+  const { data, error } = await getSupabase()
+    .from("organizations")
+    .update({ ...rest, logo_url })
+    .eq("id", orgId)
+    .select("id");
+  if (error && missingColumn(error)) {
+    await write(rest);
+    return;
+  }
+  throwIf(error, "Could not save the gym details");
+  if (!data || data.length === 0) {
+    throw err("Only the workspace owner can change the gym details.");
+  }
+}
+
 export async function updateMember(
   memberId: string,
   patch: Partial<
@@ -231,6 +274,7 @@ export async function updateMember(
       | "notes"
       | "date_of_birth"
       | "photo_url"
+      | "trainer_id"
       | "guardian_name"
       | "guardian_phone"
       | "guardian_consent_at"
@@ -1067,7 +1111,7 @@ export async function loadMonthlyReports(
   first.setMonth(first.getMonth() - (months - 1));
   const since = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}-01`;
 
-  const [payments, expenses, attendance, members] = await Promise.all([
+  const [payments, expenses, attendance, members, renewals] = await Promise.all([
     selectAll<{ amount_minor: number; status: string; paid_on: string }>(
       (from, to) =>
         supabase
@@ -1112,6 +1156,17 @@ export async function loadMonthlyReports(
           .range(from, to),
       "Could not load membership reports",
     ),
+    selectAll<{ created_at: string }>(
+      (from, to) =>
+        supabase
+          .from("membership_renewals")
+          .select("id, created_at")
+          .eq("organization_id", orgId)
+          .gte("created_at", since)
+          .order("id")
+          .range(from, to),
+      "Could not load renewal reports",
+    ),
   ]);
 
   const buckets: ReportMonth[] = Array.from({ length: months }, (_, i) => {
@@ -1125,6 +1180,7 @@ export async function loadMonthlyReports(
       expensesMinor: 0,
       visits: 0,
       newMembers: 0,
+      renewals: 0,
     };
   });
   const byMonth = new Map(buckets.map((b) => [b.month, b]));
@@ -1147,6 +1203,10 @@ export async function loadMonthlyReports(
   for (const m of members) {
     const bucket = byMonth.get(monthOf(m.joined_on));
     if (bucket) bucket.newMembers += 1;
+  }
+  for (const r of renewals) {
+    const bucket = byMonth.get(monthOf(r.created_at));
+    if (bucket) bucket.renewals += 1;
   }
   return buckets;
 }

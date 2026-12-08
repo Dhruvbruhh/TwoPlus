@@ -95,6 +95,15 @@ export default function AppRoutes() {
         <Route path="/delete-account" element={<DeleteAccount />} />
         <Route path="/home" element={<RequireAuth><HomeRedirect /></RequireAuth>} />
         <Route path="/member" element={<RequireAuth><Member /></RequireAuth>} />
+        {/* Demo runs the same workspace against an in-memory gym. */}
+        <Route
+          path="/demo"
+          element={
+            <RequireAuth>
+              <Dashboard />
+            </RequireAuth>
+          }
+        />
         {/* Two-level workspace nav: /app/:category/:module drives both rails. */}
         <Route
           path="/app"
