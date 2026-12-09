@@ -2819,6 +2819,16 @@ html[data-mode="light"] .badge.red {
 }
 
 @media (max-width: 480px) {
+  /* Export + Add member were 50/50 and cramped on a phone; stack them. */
+  .heading-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .heading-actions .btn {
+    width: 100%;
+  }
+
   .board-hero-stats strong {
     font-size: 20px;
   }
