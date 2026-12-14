@@ -169,3 +169,74 @@ test("owner B cannot register a member inside org A", async () => {
 test("a member of org A cannot read org B members", async () => {
   assert.equal((await rows(U.member1, "select id from members where organization_id = $1", [G.B.id])).length, 0);
 });
+
+test("staff cannot read another gym's member by pointing an enquiry at them", async () => {
+  const victim = (await rpc(U.ownerB, "create_member", {
+    p_organization_id: G.B.id, p_first_name: "Victim", p_phone: "9000000771",
+  }))[0];
+  const enquiry = (await rows(U.recepA,
+    "insert into enquiries (organization_id, name, phone) values ($1,'Bait','9000000772') returning *",
+    [G.A.id]))[0];
+  await assert.rejects(
+    rows(U.recepA, "update enquiries set status = 'converted', converted_member_id = $1 where id = $2",
+      [victim.id, enquiry.id]),
+    { code: "23503" },
+  );
+  const converted = (await rpc(U.recepA, "convert_enquiry", { p_enquiry_id: enquiry.id }))[0];
+  assert.equal(converted.organization_id, G.A.id);
+
+  // The gym's own link still clears when the member row goes.
+  await admin(db, "delete from members where id = $1", [converted.id]);
+  const after = (await admin(db, "select converted_member_id from enquiries where id = $1", [enquiry.id])).rows[0];
+  assert.equal(after.converted_member_id, null);
+});
+
+test("staff cannot record or move a payment onto another gym's invoice", async () => {
+  const member = (await rpc(U.ownerB, "create_member", {
+    p_organization_id: G.B.id, p_first_name: "Payer", p_phone: "9000000773",
+  }))[0];
+  const invoice = (await rpc(U.ownerB, "create_invoice", {
+    p_organization_id: G.B.id, p_member_id: member.id, p_total_minor: 400000, p_request_id: randomUUID(),
+  }))[0];
+  const insert = `insert into payments (organization_id, member_id, invoice_id, amount_minor, method, status)
+                  values ($1,$2,$3,400000,'cash','paid') returning *`;
+  await assert.rejects(rows(U.recepA, insert, [G.A.id, G.m1.id, invoice.id]), { code: "23503" });
+
+  const own = (await rows(U.recepA, insert, [G.A.id, G.m1.id, null]))[0];
+  await assert.rejects(
+    rows(U.financeA, "update payments set invoice_id = $1 where id = $2", [invoice.id, own.id]),
+    { code: "23503" },
+  );
+
+  // A gym's own payment survives its invoice being removed.
+  const paid = (await rows(U.ownerB, insert, [G.B.id, member.id, invoice.id]))[0];
+  await admin(db, "delete from invoices where id = $1", [invoice.id]);
+  const after = (await admin(db, "select organization_id, invoice_id from payments where id = $1", [paid.id])).rows[0];
+  assert.deepEqual(after, { organization_id: G.B.id, invoice_id: null });
+});
+
+test("payments -> invoices stays a single relationship, so API embeds are not ambiguous", async () => {
+  const { n } = (await admin(db,
+    `select count(*)::int n from pg_constraint
+      where contype = 'f' and conrelid = 'payments'::regclass and confrelid = 'invoices'::regclass`)).rows[0];
+  assert.equal(n, 1);
+});
+
+test("deleting a gym still removes its linked enquiries, invoices and payments", async () => {
+  const owner = await user(db, "ownerc@isolation.test");
+  const gym = (await rpc(owner, "create_organization", { p_name: "Gym C" }))[0];
+  const orgId = gym.id ?? gym.create_organization;
+  const enquiry = (await rows(owner,
+    "insert into enquiries (organization_id, name, phone) values ($1,'Lead','9000000781') returning *", [orgId]))[0];
+  const member = (await rpc(owner, "convert_enquiry", { p_enquiry_id: enquiry.id }))[0];
+  const invoice = (await rpc(owner, "create_invoice", {
+    p_organization_id: orgId, p_member_id: member.id, p_total_minor: 100, p_request_id: randomUUID(),
+  }))[0];
+  await rpc(owner, "record_payment", {
+    p_organization_id: orgId, p_member_id: member.id, p_amount_minor: 100, p_invoice_id: invoice.id,
+  });
+  await admin(db, "delete from organizations where id = $1", [orgId]);
+  for (const table of ["enquiries", "members", "invoices", "payments"]) {
+    assert.equal(await countIn(table, orgId), 0, table);
+  }
+});
