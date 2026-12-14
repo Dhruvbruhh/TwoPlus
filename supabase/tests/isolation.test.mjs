@@ -240,3 +240,52 @@ test("deleting a gym still removes its linked enquiries, invoices and payments",
     assert.equal(await countIn(table, orgId), 0, table);
   }
 });
+
+test("staff cannot take seats in another gym's class or book another gym's member", async () => {
+  const addClass = (who, orgId) => rows(who,
+    "insert into classes (organization_id, name, starts_at, capacity) values ($1,'Spin', now() + interval '2 days', 1) returning *",
+    [orgId]);
+  const classA = (await addClass(U.ownerA, G.A.id))[0];
+  const classB = (await addClass(U.ownerB, G.B.id))[0];
+  const memberB = (await rpc(U.ownerB, "create_member", {
+    p_organization_id: G.B.id, p_first_name: "Rider", p_phone: "9000000791",
+  }))[0];
+  const book = "insert into class_bookings (organization_id, class_id, member_id) values ($1,$2,$3) returning *";
+
+  await assert.rejects(rows(U.recepA, book, [G.A.id, classB.id, G.m1.id]), { code: "23503" });
+  await assert.rejects(rows(U.recepA, book, [G.A.id, classA.id, memberB.id]), { code: "23503" });
+
+  const own = (await rows(U.recepA, book, [G.A.id, classA.id, G.m1.id]))[0];
+  await assert.rejects(
+    rows(U.recepA, "update class_bookings set class_id = $1 where id = $2", [classB.id, own.id]),
+    { code: "23503" },
+  );
+
+  // Removing a class still removes its bookings.
+  await admin(db, "delete from classes where id = $1", [classA.id]);
+  const left = await admin(db, "select 1 from class_bookings where id = $1", [own.id]);
+  assert.equal(left.rows.length, 0);
+});
+
+test("nobody can write activity log entries directly; real actions still log", async () => {
+  for (const who of [U.ownerB, U.member1, U.recepA, null]) {
+    await assert.rejects(
+      rpc(who, "log_activity", { p_org: G.A.id, p_member: null, p_action: "forged" }),
+      { code: "42501" },
+    );
+  }
+  const member = (await rpc(U.recepA, "create_member", {
+    p_organization_id: G.A.id, p_first_name: "Logged", p_phone: "9000000792",
+  }))[0];
+  const log = (await admin(db, "select actor_id from activity_log where member_id = $1", [member.id])).rows;
+  assert.deepEqual(log, [{ actor_id: U.recepA.id }]);
+});
+
+test("class_bookings keeps one relationship each to classes and members", async () => {
+  const found = (await admin(db,
+    `select confrelid::regclass::text ref, count(*)::int n from pg_constraint
+      where contype = 'f' and conrelid = 'class_bookings'::regclass
+        and confrelid in ('classes'::regclass, 'members'::regclass)
+      group by 1 order by 1`)).rows;
+  assert.deepEqual(found, [{ ref: "classes", n: 1 }, { ref: "members", n: 1 }]);
+});
