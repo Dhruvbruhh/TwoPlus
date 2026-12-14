@@ -37,6 +37,16 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit tests
+        run: npm run test:unit
+
+      # Builds every migration in an in-process Postgres; needs no secrets.
+      - name: Database and tenant isolation tests
+        run: npm run test:db
+
+      - name: Every table has row level security
+        run: node scripts/rls-audit.mjs
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
