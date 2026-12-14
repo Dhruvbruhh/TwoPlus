@@ -214,4 +214,10 @@ html[data-mode="light"] .manual-card {
   .manual-grid {
     grid-template-columns: 1fr;
   }
+
+  /* The links are already one per row here; give each row a thumb-sized
+     hit area. */
+  .manual-links button {
+    min-height: 44px;
+  }
 }

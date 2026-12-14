@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { Icon } from "@/icons"
 import { Badge, Button } from "@/components/kit"
-import { GOALS } from "@/lib/goal-presets"
+import { DIET_PREFS, GOALS } from "@/lib/goal-presets"
 import { daysUntil, formatDate, type ClassBookingRow, type GymClass } from "@/lib/types"
 
 const DAY = 86_400_000
@@ -18,6 +18,7 @@ export type CoachMember = {
   expiresISO?: string
   trainerId?: string
   goal?: string
+  dietPreference?: string
 }
 
 type Props = {
@@ -330,6 +331,19 @@ export function CoachHome({
           </div>
         ) : (
           <div className="coach-goal-groups">
+            <section className="coach-goal-group">
+              <h4>By diet</h4>
+              <ul className="board-goal-list" aria-label="Members by diet">
+                {DIET_PREFS.map((pref) => (
+                  <li key={pref.id}>
+                    <span>{pref.short}</span>
+                    <strong>
+                      {mine.filter((member) => member.dietPreference === pref.id).length}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
             {goalGroups.map((group) => (
               <section key={group.id || "none"} className="coach-goal-group">
                 <h4>
