@@ -24,7 +24,7 @@ export type MemberCardData = {
 type Props = {
   member: MemberCardData;
   selected: boolean;
-  onSelect: (name: string) => void;
+  onSelect: () => void;
   onOpen: (member: MemberCardData) => void;
   onEdit: (member: MemberCardData) => void;
   onArchive: (member: MemberCardData) => void;
@@ -177,7 +177,7 @@ export function MemberCard({
               className="member-card-check"
               aria-label={`Select ${member.name}`}
               checked={selected}
-              onChange={() => onSelect(member.name)}
+              onChange={onSelect}
               onClick={stop}
             />
           </>

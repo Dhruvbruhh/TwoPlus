@@ -28,11 +28,13 @@ import type {
   Payment,
   PaymentMethod,
   ReportMonth,
+  StaffInvite,
   StaffMember,
   WorkoutExercise,
   WorkoutPlan,
   WorkoutPlanListRow,
 } from "./types";
+import { dayKey } from "./types";
 
 function err(message: string): Error {
   return new Error(message);
@@ -68,14 +70,16 @@ async function selectAll<T>(
     error: { message: string } | null;
   }>,
   fallback: string,
+  limit = Infinity,
 ): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1);
+    const size = Math.min(PAGE_SIZE, limit - from);
+    const { data, error } = await fetchPage(from, from + size - 1);
     throwIf(error, fallback);
     const page = (data ?? []) as T[];
     rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
+    if (page.length < PAGE_SIZE || rows.length >= limit) return rows;
   }
 }
 
@@ -106,33 +110,27 @@ export async function createOrganization(input: {
 // ---------------------------------------------------------------------------
 
 export type ListMembersOptions = {
-  query?: string;
   status?: "active" | "suspended" | "archived";
-  limit?: number;
-  offset?: number;
 };
 
 export async function listMembers(
   orgId: string,
   options: ListMembersOptions = {},
 ): Promise<Member[]> {
-  let q = getSupabase()
-    .from("members")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("created_at", { ascending: false })
-    .range(options.offset ?? 0, (options.offset ?? 0) + (options.limit ?? 99));
-  if (options.status) q = q.eq("status", options.status);
-  const needle = options.query?.trim();
-  if (needle) {
-    const safe = needle.replace(/[%_,()]/g, " ");
-    q = q.or(
-      `first_name.ilike.%${safe}%,last_name.ilike.%${safe}%,phone.ilike.%${safe}%,member_code.ilike.%${safe}%`,
-    );
-  }
-  const [{ data, error }, health] = await Promise.all([q, listMemberHealth(orgId)]);
-  throwIf(error, "Could not load members");
-  return ((data ?? []) as Member[]).map((m) => ({ ...m, ...health.get(m.id) }));
+  const [members, health] = await Promise.all([
+    selectAll<Member>((from, to) => {
+      let q = getSupabase()
+        .from("members")
+        .select("*")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (options.status) q = q.eq("status", options.status);
+      return q.range(from, to);
+    }, "Could not load members"),
+    listMemberHealth(orgId),
+  ]);
+  return members.map((m) => ({ ...m, ...health.get(m.id) }));
 }
 
 // Health flags live apart from the member row so only owners, managers and
@@ -208,7 +206,7 @@ export async function createMember(
       gender: input.gender ?? null,
       emergency_contact_name: input.emergency_contact_name || null,
       emergency_contact_phone: input.emergency_contact_phone || null,
-      joined_on: input.joined_on || new Date().toISOString().slice(0, 10),
+      joined_on: input.joined_on || dayKey(),
       // Omitted unless set, so workspaces without migration 0005 keep working.
       ...(input.photo_url?.trim() ? { photo_url: input.photo_url.trim() } : {}),
     })
@@ -440,20 +438,21 @@ export async function listMemberships(
   orgId: string,
   options: { expiringWithinDays?: number } = {},
 ): Promise<MemberMembership[]> {
-  let q = getSupabase()
-    .from("member_memberships")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("end_date", { ascending: true });
-  if (options.expiringWithinDays != null) {
-    const until = new Date();
-    until.setDate(until.getDate() + options.expiringWithinDays);
-    q = q.gte("end_date", new Date().toISOString().slice(0, 10))
-      .lte("end_date", until.toISOString().slice(0, 10));
-  }
-  const { data, error } = await q;
-  throwIf(error, "Could not load memberships");
-  return (data ?? []) as MemberMembership[];
+  return selectAll<MemberMembership>((from, to) => {
+    let q = getSupabase()
+      .from("member_memberships")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("end_date", { ascending: true })
+      .order("id");
+    if (options.expiringWithinDays != null) {
+      const until = new Date();
+      until.setDate(until.getDate() + options.expiringWithinDays);
+      q = q.gte("end_date", dayKey())
+        .lte("end_date", dayKey(until));
+    }
+    return q.range(from, to);
+  }, "Could not load memberships");
 }
 
 export async function assignMembership(
@@ -591,17 +590,18 @@ export async function listPayments(
     limit?: number;
   } = {},
 ): Promise<Payment[]> {
-  let q = getSupabase()
-    .from("payments")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("paid_on", { ascending: false })
-    .limit(options.limit ?? 200);
-  if (options.status) q = q.eq("status", options.status);
-  if (options.memberId) q = q.eq("member_id", options.memberId);
-  const { data, error } = await q;
-  throwIf(error, "Could not load payments");
-  return (data ?? []) as Payment[];
+  const page = (from: number, to: number) => {
+    let q = getSupabase()
+      .from("payments")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("paid_on", { ascending: false })
+      .order("id");
+    if (options.status) q = q.eq("status", options.status);
+    if (options.memberId) q = q.eq("member_id", options.memberId);
+    return q.range(from, to);
+  };
+  return selectAll<Payment>(page, "Could not load payments", options.limit);
 }
 
 // Records a manually-verified payment. Online gateway capture is intentionally
@@ -650,7 +650,7 @@ export async function recordPayment(
       amount_minor: input.amount_minor,
       method: input.method,
       status: input.status,
-      paid_on: input.paid_on || new Date().toISOString().slice(0, 10),
+      paid_on: input.paid_on || dayKey(),
       description: input.description || null,
       recorded_by: userData.user?.id ?? null,
     })
@@ -673,7 +673,7 @@ export async function settlePayment(
     .update({
       status: "paid",
       method: input.method,
-      paid_on: input.paid_on || new Date().toISOString().slice(0, 10),
+      paid_on: input.paid_on || dayKey(),
     })
     .eq("id", paymentId)
     .select("id");
@@ -689,16 +689,17 @@ export async function listAttendance(
   orgId: string,
   options: { since?: string; limit?: number } = {},
 ): Promise<AttendanceRecord[]> {
-  let q = getSupabase()
-    .from("attendance")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("check_in", { ascending: false })
-    .limit(options.limit ?? 200);
-  if (options.since) q = q.gte("check_in", options.since);
-  const { data, error } = await q;
-  throwIf(error, "Could not load attendance");
-  return (data ?? []) as AttendanceRecord[];
+  const page = (from: number, to: number) => {
+    let q = getSupabase()
+      .from("attendance")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("check_in", { ascending: false })
+      .order("id");
+    if (options.since) q = q.gte("check_in", options.since);
+    return q.range(from, to);
+  };
+  return selectAll<AttendanceRecord>(page, "Could not load attendance", options.limit);
 }
 
 export async function checkInMember(
@@ -762,16 +763,16 @@ export async function listEnquiries(
   orgId: string,
   options: { status?: Enquiry["status"] } = {},
 ): Promise<Enquiry[]> {
-  let q = getSupabase()
-    .from("enquiries")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (options.status) q = q.eq("status", options.status);
-  const { data, error } = await q;
-  throwIf(error, "Could not load enquiries");
-  return (data ?? []) as Enquiry[];
+  return selectAll<Enquiry>((from, to) => {
+    let q = getSupabase()
+      .from("enquiries")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (options.status) q = q.eq("status", options.status);
+    return q.range(from, to);
+  }, "Could not load enquiries");
 }
 
 export async function createEnquiry(
@@ -880,7 +881,7 @@ export async function createStaffMember(
       phone: input.phone.trim(),
       email: input.email?.trim() || null,
       job_role: input.job_role.trim() || "Trainer",
-      joined_on: input.joined_on || new Date().toISOString().slice(0, 10),
+      joined_on: input.joined_on || dayKey(),
     })
     .select("*")
     .single();
@@ -919,16 +920,16 @@ export async function listClasses(
   orgId: string,
   options: { upcomingOnly?: boolean } = {},
 ): Promise<GymClass[]> {
-  let q = getSupabase()
-    .from("classes")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("starts_at", { ascending: true })
-    .limit(200);
-  if (options.upcomingOnly) q = q.gte("starts_at", new Date().toISOString());
-  const { data, error } = await q;
-  throwIf(error, "Could not load classes");
-  return (data ?? []) as GymClass[];
+  return selectAll<GymClass>((from, to) => {
+    let q = getSupabase()
+      .from("classes")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("starts_at", { ascending: true })
+      .order("id");
+    if (options.upcomingOnly) q = q.gte("starts_at", new Date().toISOString());
+    return q.range(from, to);
+  }, "Could not load classes");
 }
 
 export async function createClass(
@@ -961,19 +962,20 @@ export async function createClass(
 
 // Bookings for every class in one query, so the counts and the attendee names
 // come from the same read and cannot disagree.
-// shortcut: reads at most 1000 booking rows per org, so a very busy gym can
-// undercount; move to a count(*) per class if that ever shows up.
 export async function listClassBookings(
   orgId: string,
 ): Promise<ClassBookingRow[]> {
-  const { data, error } = await getSupabase()
-    .from("class_bookings")
-    .select("id, class_id, member_id, status, member:members(first_name, last_name)")
-    .eq("organization_id", orgId)
-    .order("created_at", { ascending: true })
-    .limit(1000);
-  throwIf(error, "Could not load class bookings");
-  return (data ?? []) as unknown as ClassBookingRow[];
+  return selectAll<ClassBookingRow>(
+    (from, to) =>
+      getSupabase()
+        .from("class_bookings")
+        .select("id, class_id, member_id, status, member:members(first_name, last_name)")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: true })
+        .order("id")
+        .range(from, to),
+    "Could not load class bookings",
+  );
 }
 
 // Cancelled rows are flipped rather than deleted, so a member who drops out and
@@ -1053,16 +1055,16 @@ export async function listExpenses(
   orgId: string,
   options: { since?: string } = {},
 ): Promise<Expense[]> {
-  let q = getSupabase()
-    .from("expenses")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("expense_date", { ascending: false })
-    .limit(200);
-  if (options.since) q = q.gte("expense_date", options.since);
-  const { data, error } = await q;
-  throwIf(error, "Could not load expenses");
-  return (data ?? []) as Expense[];
+  return selectAll<Expense>((from, to) => {
+    let q = getSupabase()
+      .from("expenses")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("expense_date", { ascending: false })
+      .order("id");
+    if (options.since) q = q.gte("expense_date", options.since);
+    return q.range(from, to);
+  }, "Could not load expenses");
 }
 
 export async function createExpense(
@@ -1085,7 +1087,7 @@ export async function createExpense(
       category: input.category.trim(),
       description: input.description || null,
       amount_minor: input.amount_minor,
-      expense_date: input.expense_date || new Date().toISOString().slice(0, 10),
+      expense_date: input.expense_date || dayKey(),
       recorded_by: userData.user?.id ?? null,
     })
     .select("*")
@@ -1125,6 +1127,55 @@ export async function updateOrgMemberRole(
   if (!data?.length) {
     throw err("Only the workspace owner can change access roles.");
   }
+}
+
+// Removing access also unlinks the staff record, so the person can be invited
+// again (migration 0035). RLS allows it for the owner only.
+export async function removeOrgMember(orgId: string, userId: string): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("organization_members")
+    .delete()
+    .eq("organization_id", orgId)
+    .eq("user_id", userId)
+    .select("user_id");
+  throwIf(error, "Could not remove that person's access");
+  if (!data?.length) throw err("Only the workspace owner can remove access.");
+}
+
+// ---------------------------------------------------------------------------
+// Staff invites (migration 0035)
+// ---------------------------------------------------------------------------
+
+export async function listStaffInvites(orgId: string): Promise<StaffInvite[]> {
+  const { data, error } = await getSupabase()
+    .from("staff_invites")
+    .select("id, staff_id, email, role, expires_at")
+    .eq("organization_id", orgId)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+  throwIf(error, "Could not load staff invites");
+  return (data ?? []) as StaffInvite[];
+}
+
+export async function createStaffInvite(
+  orgId: string,
+  input: { staff_id: string; email: string; role: StaffInvite["role"] },
+): Promise<void> {
+  const { error } = await getSupabase().rpc("create_staff_invite", {
+    p_organization_id: orgId,
+    p_staff_id: input.staff_id,
+    p_email: input.email,
+    p_role: input.role,
+  });
+  throwIf(error, "Could not create the invite");
+}
+
+export async function revokeStaffInvite(inviteId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("revoke_staff_invite", {
+    p_invite_id: inviteId,
+  });
+  throwIf(error, "Could not cancel the invite");
 }
 
 // ---------------------------------------------------------------------------
@@ -1186,7 +1237,8 @@ export async function loadMonthlyReports(
   const first = new Date();
   first.setDate(1);
   first.setMonth(first.getMonth() - (months - 1));
-  const since = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}-01`;
+  const since = dayKey(first);
+  const sinceInstant = new Date(`${since}T00:00:00`).toISOString();
 
   const [payments, expenses, attendance, members, renewals] = await Promise.all([
     selectAll<{ amount_minor: number; status: string; paid_on: string }>(
@@ -1217,7 +1269,7 @@ export async function loadMonthlyReports(
           .from("attendance")
           .select("id, check_in")
           .eq("organization_id", orgId)
-          .gte("check_in", since)
+          .gte("check_in", sinceInstant)
           .order("id")
           .range(from, to),
       "Could not load attendance reports",
@@ -1239,7 +1291,7 @@ export async function loadMonthlyReports(
           .from("membership_renewals")
           .select("id, created_at")
           .eq("organization_id", orgId)
-          .gte("created_at", since)
+          .gte("created_at", sinceInstant)
           .order("id")
           .range(from, to),
       "Could not load renewal reports",
@@ -1274,7 +1326,7 @@ export async function loadMonthlyReports(
     if (bucket) bucket.expensesMinor += e.amount_minor;
   }
   for (const a of attendance) {
-    const bucket = byMonth.get(monthOf(a.check_in));
+    const bucket = byMonth.get(monthOf(dayKey(new Date(a.check_in))));
     if (bucket) bucket.visits += 1;
   }
   for (const m of members) {
@@ -1282,7 +1334,7 @@ export async function loadMonthlyReports(
     if (bucket) bucket.newMembers += 1;
   }
   for (const r of renewals) {
-    const bucket = byMonth.get(monthOf(r.created_at));
+    const bucket = byMonth.get(monthOf(dayKey(new Date(r.created_at))));
     if (bucket) bucket.renewals += 1;
   }
   return buckets;
@@ -1296,11 +1348,11 @@ export async function loadDashboardStats(org: OrgContext): Promise<DashboardStat
   const orgId = org.organization.id;
   const supabase = getSupabase();
   const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const monthStart = `${today.toISOString().slice(0, 7)}-01`;
-  const inSevenDays = new Date(today.getTime() + 7 * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  const todayStr = dayKey(today);
+  const monthStart = `${todayStr.slice(0, 7)}-01`;
+  const inSevenDays = dayKey(new Date(today.getTime() + 7 * 86_400_000));
+  // Timestamps need the instant the local day began, not a bare UTC date.
+  const startOf = (day: string) => new Date(`${day}T00:00:00`).toISOString();
 
   const [
     members,
@@ -1346,7 +1398,7 @@ export async function loadDashboardStats(org: OrgContext): Promise<DashboardStat
       .from("attendance")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId)
-      .gte("check_in", `${todayStr}T00:00:00`),
+      .gte("check_in", startOf(todayStr)),
     selectAll<{ amount_minor: number }>(
       (from, to) =>
         supabase
@@ -1385,7 +1437,7 @@ export async function loadDashboardStats(org: OrgContext): Promise<DashboardStat
       .from("enquiries")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId)
-      .gte("created_at", monthStart),
+      .gte("created_at", startOf(monthStart)),
     supabase
       .from("classes")
       .select("id", { count: "exact", head: true })
@@ -1425,7 +1477,7 @@ export async function listWorkoutPlans(
   let q = getSupabase()
     .from("workout_plans")
     .select(
-      "id, organization_id, name, goal, description, is_archived, created_at, exercises:workout_exercises(count), assignments:member_workout_assignments(status, member:members(first_name, last_name))",
+      "id, organization_id, name, goal, description, is_archived, created_at, exercises:workout_exercises(count), assignments:member_workout_assignments(member_id, status, member:members(first_name, last_name))",
     )
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false });
@@ -1550,7 +1602,7 @@ export async function assignWorkoutPlan(
   // member app would show two "current" plans at once.
   const { error: endError } = await supabase
     .from("member_workout_assignments")
-    .update({ status: "ended", ended_on: new Date().toISOString().slice(0, 10) })
+    .update({ status: "ended", ended_on: dayKey() })
     .eq("organization_id", orgId)
     .eq("member_id", input.member_id)
     .eq("status", "active");
@@ -1561,7 +1613,7 @@ export async function assignWorkoutPlan(
     plan_id: input.plan_id,
     trainer_id: input.trainer_id ?? null,
     assigned_by: userData.user?.id ?? null,
-    effective_from: input.effective_from || new Date().toISOString().slice(0, 10),
+    effective_from: input.effective_from || dayKey(),
     notes: input.notes?.trim() || null,
   });
   throwIf(error, "Could not assign the workout plan");
@@ -1578,7 +1630,7 @@ export async function listDietPlans(
   let q = getSupabase()
     .from("diet_plans")
     .select(
-      "id, organization_id, name, description, target_calories, target_protein_g, target_carbs_g, target_fat_g, is_archived, meals:diet_meals(count), assignments:member_diet_assignments(status, member:members(first_name, last_name))",
+      "id, organization_id, name, description, target_calories, target_protein_g, target_carbs_g, target_fat_g, is_archived, meals:diet_meals(count), assignments:member_diet_assignments(member_id, status, member:members(first_name, last_name))",
     )
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false });
@@ -1699,7 +1751,7 @@ export async function assignDietPlan(
   const { data: userData } = await supabase.auth.getUser();
   const { error: endError } = await supabase
     .from("member_diet_assignments")
-    .update({ status: "ended", ended_on: new Date().toISOString().slice(0, 10) })
+    .update({ status: "ended", ended_on: dayKey() })
     .eq("organization_id", orgId)
     .eq("member_id", input.member_id)
     .eq("status", "active");
@@ -1710,7 +1762,7 @@ export async function assignDietPlan(
     plan_id: input.plan_id,
     trainer_id: input.trainer_id ?? null,
     assigned_by: userData.user?.id ?? null,
-    effective_from: input.effective_from || new Date().toISOString().slice(0, 10),
+    effective_from: input.effective_from || dayKey(),
     notes: input.notes?.trim() || null,
   });
   throwIf(error, "Could not assign the diet plan");
@@ -1760,7 +1812,7 @@ export async function recordMeasurement(
     {
       organization_id: orgId,
       member_id: input.member_id,
-      measured_on: input.measured_on || new Date().toISOString().slice(0, 10),
+      measured_on: input.measured_on || dayKey(),
       weight_kg: input.weight_kg ?? null,
       height_cm: input.height_cm ?? null,
       body_fat_pct: input.body_fat_pct ?? null,
@@ -1786,16 +1838,19 @@ export async function recordMeasurement(
 // ---------------------------------------------------------------------------
 
 export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
-  const { data, error } = await getSupabase()
-    .from("invoices")
-    .select(
-      "id, organization_id, member_id, membership_id, invoice_number, issued_on, due_on, total_minor, status, notes, member:members(first_name, last_name), payments(amount_minor, status)",
-    )
-    .eq("organization_id", orgId)
-    .order("issued_on", { ascending: false })
-    .limit(200);
-  throwIf(error, "Could not load invoices");
-  return (data ?? []) as unknown as InvoiceListRow[];
+  return selectAll<InvoiceListRow>(
+    (from, to) =>
+      getSupabase()
+        .from("invoices")
+        .select(
+          "id, organization_id, member_id, membership_id, invoice_number, issued_on, due_on, total_minor, status, notes, member:members(first_name, last_name), payments(amount_minor, status)",
+        )
+        .eq("organization_id", orgId)
+        .order("issued_on", { ascending: false })
+        .order("id")
+        .range(from, to),
+    "Could not load invoices",
+  );
 }
 
 // The invoice number must be unique per gym. It comes from a per-gym, per-year

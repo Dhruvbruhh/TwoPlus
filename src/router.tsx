@@ -19,6 +19,7 @@ const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const SuperAdmin = lazy(() => import("@/pages/SuperAdmin"));
 const Marketing = lazy(() => import("@/pages/Marketing"));
 const Member = lazy(() => import("@/pages/Member"));
+const Join = lazy(() => import("@/pages/Join"));
 
 // Shown while auth or the organization row resolves. Reads the design tokens so
 // it is painted by whichever language the workspace uses, never a fixed olive.
@@ -75,6 +76,8 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        {/* Public: someone invited to a gym's team may not have an account yet. */}
+        <Route path="/join" element={<Join />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/super-admin" element={<SuperAdmin />} />

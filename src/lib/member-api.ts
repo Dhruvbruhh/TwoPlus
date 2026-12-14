@@ -335,6 +335,25 @@ export function homePathFor(state: {
   return state.gymName ? "/onboarding" : "/member";
 }
 
+// Staff invites addressed to this login's confirmed email (migration 0035).
+export type MyStaffInvite = {
+  id: string;
+  gym_name: string;
+  role: string;
+  expires_at: string;
+};
+
+export async function myStaffInvites(): Promise<MyStaffInvite[]> {
+  const { data, error } = await getSupabase().rpc("my_staff_invites");
+  if (error) throw new Error("Could not load your invites. Try again.");
+  return (data ?? []) as MyStaffInvite[];
+}
+
+export async function acceptStaffInvite(id: string): Promise<void> {
+  const { error } = await getSupabase().rpc("accept_staff_invite", { p_invite_id: id });
+  if (error) throw new Error(error.message || "Could not accept the invite.");
+}
+
 export async function myHomePath(): Promise<string> {
   const { data: user } = await getSupabase().auth.getUser();
   if (!user.user) return "/login";
@@ -345,6 +364,12 @@ export async function myHomePath(): Promise<string> {
     .select("organization_id")
     .eq("user_id", user.user.id)
     .limit(1);
+
+  if (!error && !staffRows?.length) {
+    // A failed lookup must not lock anyone out of their normal home.
+    const invites = await myStaffInvites().catch(() => []);
+    if (invites.length) return "/join";
+  }
 
   const member = error ? null : await getMyMember().catch(() => null);
   return homePathFor({

@@ -320,6 +320,7 @@ export type FitnessMeasurement = {
 export type WorkoutPlanListRow = WorkoutPlan & {
   exercises: { count: number }[];
   assignments: {
+    member_id: string;
     status: "active" | "ended";
     member: { first_name: string; last_name: string } | null;
   }[];
@@ -328,6 +329,7 @@ export type WorkoutPlanListRow = WorkoutPlan & {
 export type DietPlanListRow = DietPlan & {
   meals: { count: number }[];
   assignments: {
+    member_id: string;
     status: "active" | "ended";
     member: { first_name: string; last_name: string } | null;
   }[];
@@ -365,6 +367,14 @@ export type OrgMemberRow = {
   role: OrgRole;
   full_name: string;
   email: string | null;
+};
+
+export type StaffInvite = {
+  id: string;
+  staff_id: string;
+  email: string;
+  role: Exclude<OrgRole, "owner">;
+  expires_at: string;
 };
 
 // One row per calendar month, built from records that actually exist. No
@@ -406,6 +416,12 @@ export function formatDate(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+// The device's calendar day. toISOString() gives the UTC day, which in India is
+// still yesterday until 05:30.
+export function dayKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export function daysUntil(isoDate: string): number {

@@ -47,6 +47,7 @@ import {
 import { api } from "@/lib/data"
 import {
   ageFromDob,
+  dayKey,
   daysUntil,
   formatDate,
   formatMoney,
@@ -68,6 +69,7 @@ import {
   type Payment,
   type PaymentMethod,
   type ReportMonth,
+  type StaffInvite,
   type StaffMember,
   type WorkoutPlanListRow,
 } from "@/lib/types"
@@ -373,6 +375,12 @@ const modules: Record<string, Module> = {
   },
 }
 
+// Newest rows loaded for lists that grow every day.
+const LATEST = 1000
+
+// Two members can share a name, so a picker shows the phone as well.
+const memberOption = (m: Member) => (m.phone ? `${m.name} · ${m.phone}` : m.name)
+
 export default function App() {
   const mainRef = useRef<HTMLElement>(null)
   const { session, signOut } = useAuth()
@@ -434,6 +442,8 @@ export default function App() {
   const [staffList, setStaffList] = useState<StaffMember[]>([])
   const [enquiryList, setEnquiryList] = useState<Enquiry[]>([])
   const [roster, setRoster] = useState<OrgMemberRow[]>([])
+  const [inviteStaffId, setInviteStaffId] = useState("")
+  const [invites, setInvites] = useState<StaffInvite[]>([])
   const [reminders, setReminders] = useState<AppNotification[]>([])
   const [workoutPlans, setWorkoutPlans] = useState<WorkoutPlanListRow[]>([])
   const [dietPlans, setDietPlans] = useState<DietPlanListRow[]>([])
@@ -595,7 +605,7 @@ export default function App() {
   }
 
   const openPayment = (item: AttentionItem) => {
-    setPaymentMember(item.name)
+    setPaymentMember(item.memberId ?? "")
     setModal("Record payment")
   }
 
@@ -604,7 +614,7 @@ export default function App() {
     try {
       await api.updateEnquiry(item.enquiryId, {
         status: "contacted",
-        follow_up_date: new Date().toISOString().slice(0, 10),
+        follow_up_date: dayKey(),
       })
       notify(`${item.name} marked as contacted`)
       setModuleTick((t) => t + 1)
@@ -673,9 +683,9 @@ export default function App() {
         dbReminders,
         dbReports,
       ] = await Promise.all([
-        // shortcut: loads up to 500 members and paginates client-side;
-        // switch to server-side offset paging when a gym exceeds that
-        api.listMembers(orgId, { limit: 500 }),
+        // shortcut: loads every member and paginates client-side; switch to
+        // server-side search when a gym passes about 5,000
+        api.listMembers(orgId),
         api.listMemberships(orgId),
         api.listPlans(orgId),
         api.listPlans(orgId, { includeInactive: true }),
@@ -817,7 +827,7 @@ export default function App() {
     let cancelled = false
     const since = new Date(Date.now() - 60 * 86_400_000).toISOString()
     Promise.all([
-      api.listAttendance(orgId, { since, limit: 2000 }),
+      api.listAttendance(orgId, { since }),
       api.listClasses(orgId),
       api.listClassBookings(orgId),
     ])
@@ -1150,7 +1160,7 @@ export default function App() {
     const loadModule = async () => {
       try {
         if (active === "Attendance") {
-          const rows = await api.listAttendance(orgId, { limit: 100 })
+          const rows = await api.listAttendance(orgId, { limit: LATEST })
           const nameOf = new Map(members.map((m) => [m.memberId, m.name]))
           setOpenCheckins(
             rows
@@ -1281,7 +1291,7 @@ export default function App() {
             ]),
           }))
         } else if (active === "Payments") {
-          const rows = await api.listPayments(orgId, { limit: 100 })
+          const rows = await api.listPayments(orgId, { limit: LATEST })
           // Open invoices, so a receipt can be applied to one.
           setInvoices(await api.listInvoices(orgId))
           const nameOf = new Map(members.map((m) => [m.memberId, m.name]))
@@ -1297,6 +1307,9 @@ export default function App() {
           }))
         } else if (active === "Trainers & staff") {
           const rows = await api.listStaff(orgId)
+          setStaffList(rows)
+          // Other roles get no rows back, so do not ask for them.
+          if (canWrite) setInvites(await api.listStaffInvites(orgId))
           setRecords((prev) => ({
             ...prev,
             "Trainers & staff": rows.map((r) => [
@@ -1607,6 +1620,8 @@ export default function App() {
     Reminders: ["owner", "manager", "trainer", "receptionist", "finance"],
     "Access & roles": ["owner"],
   }
+  const invitable = staffList.filter((s) => !s.user_id && s.employment_status === "active")
+  const removable = roster.filter((r) => r.role !== "owner" && r.user_id !== session?.user.id)
   const canWrite = !!org && (writeRoles[active]?.includes(org.role) ?? false)
 // Voiding an invoice is a money action reserved to owner/manager/finance by
 // RLS (0006). Receptionist may raise invoices but the void button must not
@@ -2173,16 +2188,16 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         type="checkbox"
                         checked={
                           paged.length > 0 &&
-                          paged.every((m) => selected.includes(m.name))
+                          paged.every((m) => selected.includes(m.memberId ?? ""))
                         }
                         onChange={(e) =>
                           setSelected(
                             e.target.checked
                               ? Array.from(
-                                  new Set([...selected, ...paged.map((m) => m.name)]),
+                                  new Set([...selected, ...paged.map((m) => m.memberId ?? "")]),
                                 )
                               : selected.filter(
-                                  (n) => !paged.some((m) => m.name === n),
+                                  (id) => !paged.some((m) => m.memberId === id),
                                 ),
                           )
                         }
@@ -2244,12 +2259,12 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         member={m}
                         showDues={!isCoach}
                         canManage={!isCoach}
-                        selected={selected.includes(m.name)}
-                        onSelect={(name) =>
+                        selected={selected.includes(m.memberId ?? "")}
+                        onSelect={() =>
                           setSelected((prev) =>
-                            prev.includes(name)
-                              ? prev.filter((n) => n !== name)
-                              : [...prev, name],
+                            prev.includes(m.memberId ?? "")
+                              ? prev.filter((id) => id !== m.memberId)
+                              : [...prev, m.memberId ?? ""],
                           )
                         }
                         onOpen={() => setProfile(m)}
@@ -2435,6 +2450,62 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
 
           {active === "Community" && <section className="panel workspace-empty"><Icon name="members" size={32} /><Title>No community conversations yet</Title><p>No groups, members, or messages have been added. Live chat, calls, and encrypted delivery require a connected service.</p><Button secondary onClick={() => setModal("Create group")}>Draft a group</Button></section>}
 
+          {active === "Trainers & staff" && canWrite && invites.length > 0 && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <Title>Waiting to join</Title>
+                  <p className="muted">
+                    Nothing is emailed. Send each person their message; they sign
+                    up with the email shown.
+                  </p>
+                </div>
+              </div>
+              {invites.map((invite) => {
+                const person = staffList.find((s) => s.id === invite.staff_id)
+                const expired = new Date(invite.expires_at) <= new Date()
+                return (
+                  <div className="summary-line" key={invite.id}>
+                    <strong>{person?.name ?? "Employee"}</strong>
+                    <span>
+                      {invite.email} · {invite.role} ·{" "}
+                      {expired ? "expired" : `until ${formatDate(invite.expires_at)}`}
+                    </span>
+                    {!expired && person && (
+                      <a
+                        className="btn secondary"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={waLink(
+                          person.phone,
+                          `Hi ${person.name.split(" ")[0]}, ${org?.organization.name ?? "our gym"} has invited you to its TwoPlus workspace. Open ${window.location.origin}/join and create your account with ${invite.email}.`,
+                        )}
+                      >
+                        Send on WhatsApp
+                      </a>
+                    )}
+                    {(isOwner || invite.role !== "manager") && (
+                      <Button
+                        secondary
+                        onClick={async () => {
+                          try {
+                            await api.revokeStaffInvite(invite.id)
+                            notify("Invite cancelled")
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : "Could not cancel the invite")
+                          }
+                          setModuleTick((t) => t + 1)
+                        }}
+                      >
+                        Cancel invite
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          )}
+
           {module && active !== "Reports" && (
             <>
               {["Payments", "Reminders", "Access & roles"].includes(active) && (
@@ -2519,6 +2590,35 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         onClick={() => setModal("Edit employee")}
                       >
                         Edit employee
+                      </Button>
+                    )}
+                    {active === "Trainers & staff" && (
+                      <Button
+                        secondary
+                        disabled={!invitable.length || !canWrite}
+                        title={
+                          !canWrite
+                            ? "Your role cannot invite staff"
+                            : invitable.length
+                              ? undefined
+                              : "Every active employee already has a login. Add an employee first."
+                        }
+                        onClick={() => {
+                          setInviteStaffId("")
+                          setModal("Invite to app")
+                        }}
+                      >
+                        Invite to app
+                      </Button>
+                    )}
+                    {active === "Access & roles" && isOwner && (
+                      <Button
+                        secondary
+                        disabled={!removable.length}
+                        title={removable.length ? undefined : "Nobody else has access yet"}
+                        onClick={() => setModal("Remove access")}
+                      >
+                        Remove access
                       </Button>
                     )}
                     {active === "Payments" && (
@@ -2647,8 +2747,10 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     />
                   </div>
                   <span className="muted">
-                    {[...module.rows, ...(records[active] || [])].length}{" "}
-                    records
+                    {["Payments", "Attendance"].includes(active) &&
+                    (records[active] || []).length === LATEST
+                      ? `Latest ${LATEST} records`
+                      : `${[...module.rows, ...(records[active] || [])].length} records`}
                   </span>
                 </div>
                 <div className="table-scroll">
@@ -3689,7 +3791,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       // Match on phone or member code before each write. A retry
                       // after a lost response therefore skips the row the server
                       // already created, and a partial file can be re-imported.
-                      const fresh = await api.listMembers(orgId, { limit: 1000 })
+                      const fresh = await api.listMembers(orgId)
                       const phones = new Set(fresh.map((m) => phoneKey(m.phone)))
                       const codes = new Set(
                         fresh.map((m) => m.member_code.toLowerCase()),
@@ -3757,7 +3859,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       if (guardian) await api.updateMember(created.id, guardian)
                       if (chosen) {
                         const start = String(data.get("joined") || "") ||
-                          new Date().toISOString().slice(0, 10)
+                          dayKey()
                         const end = String(data.get("expires") || "") || start
                         await api.assignMembership(orgId, {
                           member_id: created.id,
@@ -3824,7 +3926,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Freeze memberships") {
                       const ids = members
-                        .filter((m) => selected.includes(m.name) && m.membershipId)
+                        .filter((m) => selected.includes(m.memberId ?? "") && m.membershipId)
                         .map((m) => m.membershipId as string)
                       await Promise.all(
                         ids.map((id) =>
@@ -3839,8 +3941,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       notify(`${ids.length} membership(s) updated`)
                       reload()
                     } else if (modal === "Record payment") {
-                      const name = String(data.get("member") || "")
-                      const target = members.find((m) => m.name === name)
+                      const target = memberById(String(data.get("member") || ""))
                       if (!target?.memberId) throw new Error("Select a member")
                       const rupees = Number(String(data.get("amount") || "0"))
                       if (!(rupees > 0)) throw new Error("Enter a valid amount")
@@ -3888,8 +3989,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       notify("Invoice voided")
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Check in member") {
-                      const name = String(data.get("member") || "")
-                      const target = members.find((m) => m.name === name)
+                      const target = memberById(String(data.get("member") || ""))
                       if (!target?.memberId) throw new Error("Select a member")
                       await api.checkInMember(orgId, target.memberId, org.branch?.id)
                       setModal("")
@@ -4071,7 +4171,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       )
                       const joined =
                         String(data.get("joined") || "") ||
-                        new Date().toISOString().slice(0, 10)
+                        dayKey()
                       // One transaction on databases with 0018; a retry returns
                       // the same member.
                       const converted = await api.convertEnquiry({
@@ -4100,7 +4200,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       if (chosen) {
                         const start =
                           String(data.get("joined") || "") ||
-                          new Date().toISOString().slice(0, 10)
+                          dayKey()
                         const end = String(data.get("expires") || "") || start
                         await api.assignMembership(orgId, {
                           member_id: created.id,
@@ -4198,6 +4298,26 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       setModal("")
                       notify("Employee updated")
                       go("Trainers & staff")
+                    } else if (modal === "Invite to app") {
+                      const staffId = String(data.get("staff") || "")
+                      if (!staffId) throw new Error("Select an employee")
+                      await api.createStaffInvite(orgId, {
+                        staff_id: staffId,
+                        email: String(data.get("email") || "").trim().toLowerCase(),
+                        role: String(data.get("role") || "trainer") as StaffInvite["role"],
+                      })
+                      setModal("")
+                      notify("Invite ready. Send it to them from Waiting to join.")
+                      setModuleTick((t) => t + 1)
+                    } else if (modal === "Remove access") {
+                      const target = removable.find(
+                        (r) => r.user_id === String(data.get("member") || ""),
+                      )
+                      if (!target) throw new Error("Select a team member")
+                      await api.removeOrgMember(orgId, target.user_id)
+                      setModal("")
+                      notify(`${target.full_name || "That person"} can no longer open this workspace`)
+                      reload()
                     } else if (modal === "Change role") {
                       const target = roster.find(
                         (r) => r.user_id === String(data.get("member") || ""),
@@ -4295,9 +4415,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       const warnings: string[] = []
                       const planRow = workoutPlans.find((plan) => plan.id === planId)
                       for (const assignment of planRow?.assignments ?? []) {
-                        const name =
-                          `${assignment.member?.first_name ?? ""} ${assignment.member?.last_name ?? ""}`.trim()
-                        const member = members.find((row) => row.name === name)
+                        const member = memberById(assignment.member_id)
                         if (!member) continue
                         const warning = avoidedReason(
                           exerciseName,
@@ -4527,7 +4645,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         ))}
                       </Select>
                     </label>
-                    <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={new Date().toISOString().slice(0,10)} /></label><label>Expiry date<Input type="date" name="expires" required /></label></div>
+                    <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={dayKey()} /></label><label>Expiry date<Input type="date" name="expires" required /></label></div>
                     <label>
                       Profile photo URL (optional)
                       <Input
@@ -4567,7 +4685,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       <Select name="member" required defaultValue={paymentMember}>
                         <option value="">Select a member…</option>
                         {members.map((m) => (
-                          <option key={m.memberId} value={m.name}>{m.name}</option>
+                          <option key={m.memberId} value={m.memberId}>{memberOption(m)}</option>
                         ))}
                       </Select>
                     </label>
@@ -4628,7 +4746,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     <Select name="member" required>
                       <option value="">Select a member…</option>
                       {members.map((m) => (
-                        <option key={m.memberId} value={m.name}>{m.name}</option>
+                        <option key={m.memberId} value={m.memberId}>{memberOption(m)}</option>
                       ))}
                     </Select>
                   </label>
@@ -4749,7 +4867,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     </div>
                     <label>
                       Date
-                      <Input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+                      <Input name="date" type="date" required defaultValue={dayKey()} />
                     </label>
                     <label>
                       Description
@@ -4777,7 +4895,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         <option value="">Select a member…</option>
                         {members.map((m) => (
                           <option key={m.memberId} value={m.memberId}>
-                            {m.name}
+                            {memberOption(m)}
                           </option>
                         ))}
                       </Select>
@@ -5004,7 +5122,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                           type="date"
                           name="joined"
                           required
-                          defaultValue={new Date().toISOString().slice(0, 10)}
+                          defaultValue={dayKey()}
                         />
                       </label>
                       <label>
@@ -5201,6 +5319,69 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       only the classes assigned to them.
                     </div>
                   </>
+                ) : modal === "Invite to app" ? (
+                  <>
+                    <label>
+                      Employee
+                      <Select
+                        name="staff"
+                        required
+                        value={inviteStaffId}
+                        onChange={(e) => setInviteStaffId(e.target.value)}
+                      >
+                        <option value="">Select an employee…</option>
+                        {invitable.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} · {s.job_role}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <label>
+                      Their email
+                      <Input
+                        key={inviteStaffId}
+                        name="email"
+                        type="email"
+                        required
+                        defaultValue={invitable.find((s) => s.id === inviteStaffId)?.email ?? ""}
+                        placeholder="coach@example.com"
+                      />
+                    </label>
+                    <label>
+                      What they can do
+                      <Select name="role" defaultValue="trainer" required>
+                        <option value="trainer">Trainer: own members, plans, classes</option>
+                        <option value="receptionist">Receptionist: members, check-in, payments</option>
+                        <option value="finance">Finance: payments, invoices, expenses</option>
+                        {isOwner && <option value="manager">Manager: everything except ownership</option>}
+                      </Select>
+                    </label>
+                    <div className="integration-note">
+                      <Icon name="settings" size={15} />
+                      Only someone who signs in with this exact email can join.
+                      The invite lasts 7 days and replaces any earlier one.
+                    </div>
+                  </>
+                ) : modal === "Remove access" ? (
+                  <>
+                    <label>
+                      Team member
+                      <Select name="member" required>
+                        <option value="">Select a team member…</option>
+                        {removable.map((r) => (
+                          <option key={r.user_id} value={r.user_id}>
+                            {r.full_name || r.email} · {r.role}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <div className="integration-note">
+                      <Icon name="settings" size={15} />
+                      They lose access to this workspace straight away. Their
+                      employee record and past work stay.
+                    </div>
+                  </>
                 ) : modal === "Change role" ? (
                   <>
                     <label>
@@ -5349,7 +5530,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                           .filter((m) => m.memberId)
                           .map((m) => (
                             <option key={m.memberId} value={m.memberId}>
-                              {m.name} · {m.plan}
+                              {memberOption(m)} · {m.plan}
                             </option>
                           ))}
                       </Select>
@@ -5388,7 +5569,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                           .filter((m) => m.memberId)
                           .map((m) => (
                             <option key={m.memberId} value={m.memberId}>
-                              {m.name} · {m.plan}
+                              {memberOption(m)} · {m.plan}
                             </option>
                           ))}
                       </Select>
@@ -5422,7 +5603,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                           .filter((m) => m.memberId)
                           .map((m) => (
                             <option key={m.memberId} value={m.memberId}>
-                              {m.name}
+                              {memberOption(m)}
                             </option>
                           ))}
                       </Select>
@@ -5596,7 +5777,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         <option value="">Select a member…</option>
                         {members.map((m) => (
                           <option key={m.memberId} value={m.memberId}>
-                            {m.name}
+                            {memberOption(m)}
                           </option>
                         ))}
                       </Select>
@@ -5783,8 +5964,10 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                                           ? "Save plan"
                                           : modal === "Edit employee"
                                             ? "Save employee"
-                                            : modal === "Change role"
-                                              ? "Change role"
+                                            : ["Change role", "Remove access"].includes(modal)
+                                              ? modal
+                                            : modal === "Invite to app"
+                                              ? "Create invite"
                                               : modal === "Create reminder"
                                                 ? "Create reminder"
                                                 : modal === "Create workout" ||

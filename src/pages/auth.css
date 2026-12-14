@@ -307,6 +307,12 @@
   transition: transform 0.18s ease, background-color 0.18s ease;
 }
 
+a.auth-submit {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
 .auth-submit:hover:not(:disabled) {
   background: color-mix(in srgb, var(--lime) 86%, var(--text));
   transform: translateY(-1px);

@@ -30,6 +30,7 @@ import type {
   OrgRole,
   Payment,
   ReportMonth,
+  StaffInvite,
   StaffMember,
   WorkoutExercise,
   WorkoutPlan,
@@ -136,6 +137,7 @@ type DemoStore = {
   bookings: ClassBookingRow[];
   expenses: Expense[];
   roster: OrgMemberRow[];
+  invites: StaffInvite[];
   notifications: AppNotification[];
   workoutPlans: WorkoutPlan[];
   exercises: WorkoutExercise[];
@@ -580,6 +582,7 @@ function gym(): DemoStore {
     bookings,
     expenses,
     roster,
+    invites: [],
     notifications,
     workoutPlans,
     exercises,
@@ -601,10 +604,6 @@ function gym(): DemoStore {
 const todayStr = () => dayString(new Date());
 const nowIso = () => new Date().toISOString();
 
-function memberName(m: Member): string {
-  return `${m.first_name} ${m.last_name}`.trim();
-}
-
 function planRows<T extends WorkoutPlan | DietPlan>(
   plans: T[],
   assignments: { member_id: string; plan_id: string; status: "active" | "ended" }[],
@@ -619,6 +618,7 @@ function planRows<T extends WorkoutPlan | DietPlan>(
       .map((a) => {
         const member = gym().members.find((m) => m.id === a.member_id);
         return {
+          member_id: a.member_id,
           status: a.status,
           member: member ? { first_name: member.first_name, last_name: member.last_name } : null,
         };
@@ -632,17 +632,10 @@ function sum(rows: { amount_minor: number }[]): number {
 
 export const demoApi: Record<string, (...args: any[]) => any> = {
   // Members -----------------------------------------------------------------
-  async listMembers(_orgId: string, options: { query?: string; status?: Member["status"]; limit?: number; offset?: number } = {}) {
+  async listMembers(_orgId: string, options: { status?: Member["status"] } = {}) {
     let rows = [...gym().members].sort((a, b) => b.joined_on.localeCompare(a.joined_on));
     if (options.status) rows = rows.filter((m) => m.status === options.status);
-    const needle = options.query?.trim().toLowerCase();
-    if (needle) {
-      rows = rows.filter((m) =>
-        `${memberName(m)} ${m.phone} ${m.email ?? ""} ${m.member_code}`.toLowerCase().includes(needle),
-      );
-    }
-    const offset = options.offset ?? 0;
-    return rows.slice(offset, offset + (options.limit ?? 99));
+    return rows;
   },
   async createMember(_orgId: string, input: Partial<Member> & { first_name: string; phone: string }) {
     const member: Member = {
@@ -1016,6 +1009,22 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
   async updateOrgMemberRole(_orgId: string, userId: string, role: OrgRole) {
     const row = gym().roster.find((r) => r.user_id === userId);
     if (row) row.role = role;
+  },
+  async removeOrgMember(_orgId: string, userId: string) {
+    gym().roster = gym().roster.filter((r) => r.user_id !== userId);
+    for (const s of gym().staff) if (s.user_id === userId) s.user_id = null;
+  },
+  async listStaffInvites() {
+    return [...gym().invites];
+  },
+  async createStaffInvite(_orgId: string, input: Pick<StaffInvite, "staff_id" | "email" | "role">) {
+    gym().invites = [
+      { ...input, id: id("invite"), expires_at: addDays(new Date(), 7).toISOString() },
+      ...gym().invites.filter((i) => i.staff_id !== input.staff_id && i.email !== input.email),
+    ];
+  },
+  async revokeStaffInvite(inviteId: string) {
+    gym().invites = gym().invites.filter((i) => i.id !== inviteId);
   },
   async listNotifications() {
     return [...gym().notifications].sort((a, b) => b.created_at.localeCompare(a.created_at));
