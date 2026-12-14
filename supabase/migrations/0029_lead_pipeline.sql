@@ -251,12 +251,14 @@ begin
     raise exception 'You do not have permission to read the lead funnel' using errcode = '42501';
   end if;
 
+  -- Days are the gym's local calendar days, not UTC days.
   return query
     select e.source::text, e.status::text, count(*)::bigint
       from public.enquiries e
+      join public.organizations o on o.id = e.organization_id
      where e.organization_id = p_organization_id
-       and (p_from is null or e.created_at >= p_from::timestamptz)
-       and (p_to is null or e.created_at < (p_to + 1)::timestamptz)
+       and (p_from is null or (e.created_at at time zone coalesce(o.timezone, 'Asia/Kolkata'))::date >= p_from)
+       and (p_to is null or (e.created_at at time zone coalesce(o.timezone, 'Asia/Kolkata'))::date <= p_to)
      group by e.source::text, e.status::text
      order by e.source::text, e.status::text;
 end;

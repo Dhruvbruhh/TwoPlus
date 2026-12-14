@@ -24,8 +24,6 @@ NO-GO for paid public launch.
 
 ## Data and logic
 
-- Lead funnel date range uses UTC days. Gym timezone is not applied, so a late
-  evening enquiry can fall on the next UTC day.
 - Branch level isolation is not implemented. Isolation is per gym only. A
   manager can read every branch of their gym.
 - Membership upgrade, downgrade and proration are not built.

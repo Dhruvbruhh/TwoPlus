@@ -90,6 +90,12 @@ test("leads: follow-ups, trials, lost reasons, funnel and role boundaries", asyn
     "referral/contacted": 1,
   });
 
+  // 20:00 UTC on 1 Jan is 01:30 on 2 Jan in India: it counts on the gym's 2 Jan.
+  await admin(db, "insert into enquiries (organization_id, name, phone, source, created_at) values ($1,'Late','9000000999','google','2026-01-01T20:00:00Z')", [G.A.id]);
+  const day = (from, to) => rpc(U.recepA, "lead_funnel", { p_organization_id: G.A.id, p_from: from, p_to: to });
+  assert.equal((await day("2026-01-01", "2026-01-01")).length, 0);
+  assert.deepEqual((await day("2026-01-02", "2026-01-02")).map((r) => r.source), ["google"]);
+
   // A trainer and the other gym see no funnel rows.
   assert.equal((await rpc(U.ownerB, "lead_funnel", { p_organization_id: G.B.id, p_from: "2000-01-01", p_to: "2100-01-01" })).length, 0);
 });
