@@ -3,6 +3,7 @@
 // Every query relies on the RLS policies added by migrations 0007 and 0009:
 // a member can only ever read their own rows (or the plans assigned to them),
 // so no extra client-side filtering is needed. All functions are read-only.
+import { removeStoredFiles } from "./stored-files";
 import { getSupabase } from "./supabase";
 import type {
   AttendanceRecord,
@@ -642,6 +643,13 @@ export async function uploadProgressPhoto(input: {
   takenOn: string;
   note?: string;
 }): Promise<void> {
+  // The bucket enforces the same limits (migration 0033); this says so before
+  // a long upload.
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(input.file.type)) {
+    throw err("Choose a JPG, PNG, WebP or HEIC photo");
+  }
+  if (input.file.size > 10 * 1024 * 1024) throw err("Choose a photo under 10 MB");
+
   const ext = (input.file.name.split(".").pop() ?? "jpg")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
@@ -715,6 +723,13 @@ export async function exportMyData(): Promise<void> {
     getMyMeasurements(orgId, memberId, EXPORT_LIMIT),
     getMyProgressPhotos(orgId, memberId, EXPORT_LIMIT),
   ]);
+  const { data: health, error: healthError } = await getSupabase()
+    .from("member_health")
+    .select("health_flags, clearance_date")
+    .eq("member_id", memberId)
+    .maybeSingle();
+  // The table arrives in migration 0033.
+  if (healthError?.code !== "PGRST205") throwIf(healthError, "Could not load your health details");
 
   const payload = {
     exported_at: new Date().toISOString(),
@@ -732,6 +747,10 @@ export async function exportMyData(): Promise<void> {
       emergency_contact_phone: member.emergency_contact_phone,
       member_since: member.joined_on,
       status: member.status,
+      goal: member.goal,
+      diet_preference: member.diet_preference,
+      health_flags: health?.health_flags ?? member.health_flags ?? [],
+      clearance_date: health?.clearance_date ?? member.clearance_date ?? null,
     },
     memberships,
     payments,
@@ -757,18 +776,20 @@ export async function exportMyData(): Promise<void> {
 
 // Ends the relationship: identity and health data are erased, the sign-in is
 // deleted, and money records stay attached to an anonymised row. The work
-// happens in one database function (0016) so it cannot half-apply.
+// happens in one database function (0033) so it cannot half-apply. Stored
+// photos go first: only the Storage API can remove the files themselves.
 export async function deleteMyAccount(): Promise<{
   member_erased: boolean;
   photos_removed: number;
 }> {
+  const photos_removed = await removeStoredFiles(getSupabase());
   const { data, error } = await getSupabase().rpc("delete_my_account");
   if (error) {
     // The function refuses gym owners with a readable sentence; surface it
     // rather than the generic fallback.
     throw err(error.message || "Could not delete your account");
   }
-  return data as { member_erased: boolean; photos_removed: number };
+  return { ...(data as { member_erased: boolean }), photos_removed };
 }
 
 export { personalRecords } from "./workout-stats";

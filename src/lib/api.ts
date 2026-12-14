@@ -1,5 +1,6 @@
 ﻿// Typed data-access layer. Every query is organization-scoped explicitly;
 // RLS enforces the same scoping server-side as the security boundary.
+import { removeStoredFiles } from "./stored-files";
 import { getSupabase } from "./supabase";
 import type {
   AppNotification,
@@ -129,9 +130,27 @@ export async function listMembers(
       `first_name.ilike.%${safe}%,last_name.ilike.%${safe}%,phone.ilike.%${safe}%,member_code.ilike.%${safe}%`,
     );
   }
-  const { data, error } = await q;
+  const [{ data, error }, health] = await Promise.all([q, listMemberHealth(orgId)]);
   throwIf(error, "Could not load members");
-  return (data ?? []) as Member[];
+  return ((data ?? []) as Member[]).map((m) => ({ ...m, ...health.get(m.id) }));
+}
+
+// Health flags live apart from the member row so only owners, managers and
+// trainers read them (migration 0033). Other roles get no rows, not an error.
+async function listMemberHealth(orgId: string) {
+  type Row = Pick<Member, "health_flags" | "clearance_date"> & { member_id: string };
+  const rows = await selectAll<Row>(async (from, to) => {
+    const page = await getSupabase()
+      .from("member_health")
+      .select("member_id, health_flags, clearance_date")
+      .eq("organization_id", orgId)
+      .order("member_id")
+      .range(from, to);
+    // Before 0033 the flags are still on the member row itself.
+    const missing = page.error?.code === "PGRST205" || page.error?.code === "42P01";
+    return missing ? { data: [], error: null } : page;
+  }, "Could not load health details");
+  return new Map(rows.map(({ member_id, ...rest }) => [member_id, rest]));
 }
 
 export async function createMember(
@@ -1833,6 +1852,7 @@ export async function voidInvoice(invoiceId: string): Promise<void> {
 // the delete policy and the delete_organization RPC. Until it is applied the RPC
 // is absent, so the message names the real cause instead of a generic failure.
 export async function removeWorkspace(orgId: string): Promise<void> {
+  await removeStoredFiles(getSupabase(), orgId);
   const { error } = await getSupabase().rpc("delete_organization", {
     target: orgId,
   });

@@ -890,6 +890,14 @@ export async function exportMyData(): Promise<string> {
       ),
     ]);
 
+  const health = await supabase
+    .from("member_health")
+    .select("health_flags, clearance_date")
+    .eq("member_id", memberId)
+    .maybeSingle();
+  // The table arrives in migration 0033.
+  if (health.error && health.error.code !== "PGRST205") throw new Error(health.error.message);
+
   // Sets ride along per session, the way the web export embeds them.
   const withSets = await Promise.all(sessions.map((s) => getSets(s.id).then((sets) => ({ ...s, sets }))));
   const meals = await getMeals();
@@ -915,6 +923,10 @@ export async function exportMyData(): Promise<string> {
         member_code: member.member_code,
         member_since: member.joined_on,
         status: member.status,
+        goal: member.goal,
+        diet_preference: member.diet_preference,
+        health_flags: health.data?.health_flags ?? member.health_flags ?? [],
+        clearance_date: health.data?.clearance_date ?? member.clearance_date ?? null,
       },
       memberships,
       payments,
@@ -937,14 +949,34 @@ export async function exportMyData(): Promise<string> {
 }
 
 /**
- * Delete the account through the 0016 RPC. Erases the member's identity,
+ * Remove every stored file of this member. SQL cannot delete the files
+ * themselves, so this runs before the erasure, which refuses while any remain.
+ */
+async function removeStoredFiles(): Promise<number> {
+  const { data, error } = await supabase.rpc("erasable_files");
+  if (error?.code === "PGRST202") return 0; // before migration 0033
+  if (error) throw new Error(error.message || "Could not list your stored photos");
+  const files = (data ?? []) as { bucket_id: string; name: string }[];
+  for (const bucket of new Set(files.map((f) => f.bucket_id))) {
+    const names = files.filter((f) => f.bucket_id === bucket).map((f) => f.name);
+    for (let i = 0; i < names.length; i += 100) {
+      const rm = await supabase.storage.from(bucket).remove(names.slice(i, i + 100));
+      if (rm.error) throw new Error(rm.error.message || "Could not remove your stored photos");
+    }
+  }
+  return files.length;
+}
+
+/**
+ * Delete the account through the 0033 RPC. Erases the member's identity,
  * training history and sign-in; payments stay with the gym as financial
  * records. Refuses gym owners with a readable error.
  */
 export async function deleteMyAccount(): Promise<{ member_erased: boolean; photos_removed: number }> {
+  const photos_removed = await removeStoredFiles();
   const { data, error } = await supabase.rpc("delete_my_account");
   if (error) throw new Error(error.message || "Could not delete your account");
-  return data as { member_erased: boolean; photos_removed: number };
+  return { ...(data as { member_erased: boolean }), photos_removed };
 }
 
 /** Device copies of a member's private data, as opposed to their unsent queue. */

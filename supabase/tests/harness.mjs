@@ -56,6 +56,17 @@ create table storage.objects (
 );
 alter table storage.objects enable row level security;
 grant all on storage.objects, storage.buckets to authenticated, service_role;
+-- Hosted Storage refuses SQL deletes (supabase/storage migration 0055); the
+-- Storage API sets this flag itself.
+create function storage.protect_delete() returns trigger language plpgsql as $$
+begin
+  if coalesce(current_setting('storage.allow_delete_query', true), 'false') != 'true' then
+    raise exception 'Direct deletion from storage tables is not allowed. Use the Storage API instead.' using errcode = '42501';
+  end if;
+  return null;
+end $$;
+create trigger protect_objects_delete before delete on storage.objects
+  for each statement execute function storage.protect_delete();
 create function storage.foldername(name text) returns text[] language sql immutable as
   $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 grant execute on all functions in schema storage to anon, authenticated, service_role;

@@ -190,7 +190,13 @@ function mealItems(flat: string[]) {
 }
 
 /** Goal, health flags and clearance, shared by the add, edit and safety forms. */
-function GoalSafetyFields({ member }: { member?: Member | null }) {
+function GoalSafetyFields({
+  member,
+  readsHealth,
+}: {
+  member?: Member | null
+  readsHealth: boolean
+}) {
   return (
     <fieldset className="goal-fields">
       <legend>Goal and health</legend>
@@ -223,6 +229,12 @@ function GoalSafetyFields({ member }: { member?: Member | null }) {
       </div>
       <div className="health-flags">
         <span>Health flags</span>
+        {!readsHealth && (
+          <p className="muted">
+            Saved health details are visible to the owner, managers and trainers
+            only. Anything you add here is kept alongside them.
+          </p>
+        )}
         <div className="flag-grid">
           {HEALTH_FLAGS.map((flag) => (
             <label className="check" key={flag.id}>
@@ -957,6 +969,8 @@ export default function App() {
   // "org update owner" RLS policy, so staff edits still fail server-side.
   const isOwner = org?.role === "owner"
   const isCoach = org?.role === "trainer"
+  // Mirrors the member_health read policy (migration 0033).
+  const readsHealth = !org || ["owner", "manager", "trainer"].includes(org.role)
   // The plan list rows carry assignee names rather than ids, so the open profile
   // is matched by name. Two members with the same full name would show the same
   // plan here; the assignment itself is still per member.
@@ -3057,7 +3071,13 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   </ul>
                 </div>
               )}
-              {profileSafety && (
+              {profileSafety && !readsHealth && (
+                <p className="muted">
+                  Health and safety details are visible to the owner, managers and
+                  trainers only.
+                </p>
+              )}
+              {profileSafety && readsHealth && (
                 <>
                   <Title>Safety</Title>
                   <div className="detail-line">
@@ -4497,7 +4517,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       />
                     </label>
                     <GuardianFields dob={dobDraft} />
-                    <GoalSafetyFields />
+                    <GoalSafetyFields readsHealth={readsHealth} />
                     <label>
                       Membership plan
                       <Select name="plan">
@@ -4897,7 +4917,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       />
                     </label>
                     <GuardianFields dob={dobDraft} member={profile} />
-                    <GoalSafetyFields member={profile} />
+                    <GoalSafetyFields member={profile} readsHealth={readsHealth} />
                     <label>
                       Coach
                       <Select name="trainer" defaultValue={profile?.trainerId ?? ""}>
@@ -4931,7 +4951,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       <span>Member</span>
                       <strong>{profile?.name}</strong>
                     </div>
-                    <GoalSafetyFields member={profile} />
+                    <GoalSafetyFields member={profile} readsHealth={readsHealth} />
                   </>
                 ) : modal === "Archive member" ? (
                   <p>
