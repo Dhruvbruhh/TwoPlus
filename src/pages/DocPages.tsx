@@ -98,7 +98,7 @@ const TERMS: Doc = {
     {
       heading: "The agreement",
       body: [
-        "TwoPlus gives a gym a workspace to run members, memberships, payments, attendance and payroll. Access is priced and agreed directly, based on how the gym runs. Nothing is charged until both sides agree a price in writing.",
+        "TwoPlus gives a gym a workspace to run members, memberships, payments, attendance and expenses. Access is priced and agreed directly, based on how the gym runs. Nothing is charged until both sides agree a price in writing.",
       ],
     },
     {

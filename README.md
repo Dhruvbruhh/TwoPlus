@@ -243,10 +243,8 @@ and the document says so where it matters.
   UPI charge.
 - **Messaging:** no SMS or email provider. Invitations, campaigns, notifications
   and reminders say they are not configured instead of pretending to send.
-- **Modules without storage:** Payroll, Marketplace and Community render but
-  have no table behind them. Their create actions say so rather than discarding
-  input. Follow-ups and Access and roles do work, but as views over enquiries
-  and staff rather than as their own records.
+- **Not built:** community chat, a supplier marketplace and a payroll screen.
+  Payroll has tables and functions (`0030`) but no page.
 - **Monitoring:** no error-tracking service is connected. The platform health
   panel reports database reachability and states that monitoring is absent.
 - **Legal:** privacy policy and terms are drafts pending review. Data export and

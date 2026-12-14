@@ -64,22 +64,20 @@ const SECTIONS: Section[] = [
     heading: "Attendance and the floor",
     body: [
       "Check a member in from Attendance. An open session is closed with a check-out, and the duration is calculated from the two timestamps.",
-      "Equipment and Inventory are planning tables: they hold what you would otherwise keep in a spreadsheet.",
     ],
   },
   {
     heading: "People and access",
     body: [
-      "Trainers & staff holds employee records. Access & roles decides what each person can do inside the workspace.",
+      "Trainers & staff holds employee records. Use Invite to app there to give someone their own login. Access & roles decides what each person can do inside the workspace.",
       "Roles are owner, manager, trainer, receptionist and finance. A role change applies on the person's next request, so they never keep access they have just lost.",
     ],
   },
   {
     heading: "What this workspace does not do",
     body: [
-      "TwoPlus does not send SMS, email or push notifications. Reminders are in-app only, and they are visible to people who open the workspace.",
+      "TwoPlus does not send SMS, email or push notifications on its own. Send reminder opens WhatsApp with the message ready, and you press send. Items under Reminders are in-app only.",
       "It does not process card payments and never stores card numbers.",
-      "The Community and Marketplace areas need a connected service before they carry real conversations or orders.",
     ],
   },
 ];

@@ -61,7 +61,6 @@ export const NAV_CATEGORIES: NavCategory[] = [
     label: "Communication",
     icon: "message",
     items: [
-      item("community", "Community", "message"),
       item("reminders", "Reminders", "bell"),
     ],
   },
@@ -74,7 +73,6 @@ export const NAV_CATEGORIES: NavCategory[] = [
       item("memberships", "Memberships", "ticket"),
       item("invoices", "Invoices", "receipt"),
       item("expenses", "Expenses", "receipt"),
-      item("payroll", "Payroll", "wallet"),
     ],
   },
   {
@@ -85,7 +83,6 @@ export const NAV_CATEGORIES: NavCategory[] = [
       item("enquiries", "Enquiries", "userPlus"),
       item("follow-ups", "Follow-ups", "clipboard"),
       item("reports", "Reports", "chart"),
-      item("marketplace", "Marketplace", "shop"),
     ],
   },
   {

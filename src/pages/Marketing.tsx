@@ -18,7 +18,7 @@ const QUESTIONS = [
   },
   {
     q: "Can staff see the money?",
-    a: "Only if you let them. Roles are enforced by the database, not the screen: a receptionist can check a member in without being able to read payroll, and an owner can change a role at any time.",
+    a: "Only if you let them. Roles are enforced by the database, not the screen: a trainer can run sessions without being able to see a single payment, and an owner can change a role at any time.",
   },
   {
     q: "Does it work on a phone at the front desk?",
@@ -331,7 +331,7 @@ export default function Marketing() {
                 one workspace.
               </h1>
               <p className="mk-standfirst">
-                Members, memberships, payments, attendance and payroll in one
+                Members, memberships, payments, attendance and expenses in one
                 system. No double entry, and a number you can trust at the end
                 of the month.
               </p>
@@ -404,15 +404,6 @@ export default function Marketing() {
                 Collections, dues and expenses share one ledger. The month's
                 figure is arithmetic over your records, not an estimate typed
                 into a spreadsheet.
-              </p>
-            </Reveal>
-
-            <Reveal className="mk-feature-block">
-              <p className="mk-feature-line">Pay the team without a second file.</p>
-              <p className="mk-feature-text">
-                Working hours, roles and salary sit beside the attendance they
-                came from, so payroll closes from the same data the floor
-                produced.
               </p>
             </Reveal>
 

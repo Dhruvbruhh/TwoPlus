@@ -95,12 +95,9 @@ const descriptions: Record<string, string> = {
   Members: "A little more personal. Manage every member, all in one place.",
   Overview: "Your gym at a glance. Here’s what’s happening today.",
   Reports: "Every month side by side, straight from your records.",
-  Community: "Keep your members connected, in and out of the gym.",
   Memberships: "Flexible plans that grow with your members.",
   Payments: "Every payment, receipt, and outstanding balance in one place.",
   "Trainers & staff": "The people who keep your gym moving.",
-  Payroll: "Stay on top of salaries, commissions, and incentives.",
-  Marketplace: "Equip your next chapter. Sourced for gym owners.",
   Settings: "Make this workspace feel like your gym, not a template.",
 }
 type Member = {
@@ -324,13 +321,6 @@ const modules: Record<string, Module> = {
     rows: [],
     stats: [],
   },
-  Payroll: {
-    sub: "Review your team’s earnings before payday",
-    action: "Create payroll entry",
-    columns: ["Employee", "Base salary", "Commission", "Net pay", "Status"],
-    rows: [],
-    stats: [],
-  },
   Expenses: {
     sub: "Know where every rupee goes",
     action: "Add expense",
@@ -535,7 +525,6 @@ export default function App() {
   const [waSent, setWaSent] = useState(0)
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [assignTarget, setAssignTarget] = useState("")
-  const [cart, setCart] = useState<string[]>([])
   const notify = (text: string) => {
     setNotice(text)
     window.setTimeout(() => setNotice(""), 4000)
@@ -581,13 +570,29 @@ export default function App() {
   }
 
   const startBulkReminders = (items: AttentionItem[]) => {
-    const rows = items
-      .filter((item) => item.kind !== "enquiry")
-      .map((item) => ({
-        name: item.name,
-        phone: item.phone,
-        message: messageFor(item),
-      }))
+    queueWhatsApp(
+      items
+        .filter((item) => item.kind !== "enquiry")
+        .map((item) => ({
+          name: item.name,
+          phone: item.phone,
+          message: messageFor(item),
+        })),
+    )
+  }
+
+  // Money owed first, then a renewal if it is near. Anyone else gets a plain
+  // greeting to finish in WhatsApp: "ready to renew" is wrong 196 days early.
+  const memberMessage = (m: Member) => {
+    const gymName = org?.organization.name ?? "the gym"
+    if (m.dueMinor) return reminderMessage("dues", m.name, gymName, { amount: m.due })
+    const days = m.expiresISO ? daysUntil(m.expiresISO) : undefined
+    if (days !== undefined && days <= 30)
+      return reminderMessage("renewal", m.name, gymName, { plan: m.plan, days })
+    return `Hi ${m.name.split(" ")[0]}, this is ${gymName}. `
+  }
+
+  const queueWhatsApp = (rows: { name: string; phone: string; message: string }[]) => {
     if (!rows.length) {
       notify("Nothing to remind right now")
       return
@@ -1915,8 +1920,6 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 </Button>
               )}
               {![
-                "Community",
-                "Marketplace",
                 "Member app",
                 "Settings",
                 "Workspace manual",
@@ -1927,37 +1930,27 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 </Button>
               )}
               {!isCoach &&
-                !["Settings", "Reports", "Workspace manual"].includes(active) &&
+                !["Settings", "Reports", "Workspace manual", "Member app"].includes(active) &&
                 (active !== "Access & roles" || isOwner) && (
                 <Button
                 disabled={!canWrite}
                 title={canWrite ? undefined : "Your role cannot add records here"}
                 onClick={() =>
-                  active === "Community"
-                    ? setModal("Create group")
-                    : active === "Marketplace"
-                      ? setModal("Review order")
-                      : setModal(
-                          active === "Members"
-                            ? "Add member"
-                            : active === "Overview"
-                              ? "Add member"
-                              : active === "Memberships"
-                                ? "Create plan"
-                                : module?.action || "Add record",
-                        )
+                  setModal(
+                    active === "Members" || active === "Overview"
+                      ? "Add member"
+                      : active === "Memberships"
+                        ? "Create plan"
+                        : module?.action || "Add record",
+                  )
                 }
               >
                 <Icon name="plus" size={16} />
                 {active === "Members" || active === "Overview"
                   ? "Add member"
-                  : active === "Community"
-                    ? "Create group"
-                    : active === "Marketplace"
-                      ? `Cart (${cart.length})`
-                      : active === "Memberships"
-                        ? "Create plan"
-                        : module?.action || "Add record"}
+                  : active === "Memberships"
+                    ? "Create plan"
+                    : module?.action || "Add record"}
                 </Button>
               )}
             </div>
@@ -2170,7 +2163,16 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 {selected.length > 0 && (
                   <div className="selection-bar">
                     {selected.length} selected
-                    <Button secondary onClick={() => setModal("Send reminder")}>
+                    <Button
+                      secondary
+                      onClick={() =>
+                        queueWhatsApp(
+                          members
+                            .filter((m) => selected.includes(m.memberId ?? ""))
+                            .map((m) => ({ name: m.name, phone: m.phone, message: memberMessage(m) })),
+                        )
+                      }
+                    >
                       Send reminder
                     </Button>
                     <Button
@@ -2448,8 +2450,6 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
 
           {active === "Memberships" && <section className="panel">{allPlans.length ? allPlans.map((p) => <div className="summary-line" key={p.id}><strong>{p.name}</strong><span>{p.duration_days} days · {formatMoney(p.price_minor, org?.organization.currency)}{p.is_active ? "" : " · Archived"}</span><Button secondary disabled={!canWrite} title={canWrite ? undefined : "Your role cannot edit plans"} onClick={() => { setEditPlan(p); setModal("Edit plan") }}>Edit</Button></div>) : <div className="workspace-empty"><Icon name="calendar" size={32} /><Title>No membership plans yet</Title><p>Create your first plan to get started.</p><Button onClick={() => setModal("Create plan")}>Create plan</Button></div>}</section>}
 
-          {active === "Community" && <section className="panel workspace-empty"><Icon name="members" size={32} /><Title>No community conversations yet</Title><p>No groups, members, or messages have been added. Live chat, calls, and encrypted delivery require a connected service.</p><Button secondary onClick={() => setModal("Create group")}>Draft a group</Button></section>}
-
           {active === "Trainers & staff" && canWrite && invites.length > 0 && (
             <section className="panel">
               <div className="panel-heading">
@@ -2522,9 +2522,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 <div className="module-table-heading">
                   <div>
                     <Title>
-                      {active === "Payroll"
-                        ? "Employee payroll"
-                        : `${active} directory`}
+                      {`${active} directory`}
                     </Title>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -2821,18 +2819,16 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
             </>
           )}
 
-          {active === "Marketplace" && <section className="panel workspace-empty"><Icon name="shop" size={32} /><Title>No products available</Title><p>A supplier catalog is not connected. Products, pricing, ratings, and ordering will appear once a real catalog is available.</p></section>}
-
           {active === "Member app" && (
             <>
-              <section className="panel workspace-empty"><Icon name="members" size={32} /><Title>No member app connected</Title><p>Connect member accounts to show their memberships, workouts, classes, and payments here.</p></section>
               <section className="panel">
                 <div className="panel-heading">
                   <div>
-                    <Title>Share this workspace</Title>
+                    <Title>Share the member app</Title>
                     <p className="muted">
-                      Members open the same sign-in page. Send the link or let
-                      them scan the code.
+                      Members see their own membership, payments, workouts, diet
+                      and classes. Send the link or let them scan the code. They
+                      sign up with the email saved on their member record.
                     </p>
                   </div>
                 </div>
@@ -3392,7 +3388,14 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 <Button secondary onClick={() => setModal("Edit member")}>
                   Edit details
                 </Button>
-                <Button secondary onClick={() => setModal("Send reminder")}>
+                <Button
+                  secondary
+                  onClick={() =>
+                    queueWhatsApp([
+                      { name: profile.name, phone: profile.phone, message: memberMessage(profile) },
+                    ])
+                  }
+                >
                   Send reminder
                 </Button>
                 <Button
@@ -3526,7 +3529,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     ? "Record details"
                     : modal === "Import members"
                       ? "Nothing is saved until you press Import. Existing phone numbers and member codes are skipped."
-                      : modal === "Member filters" || modal === "Review order"
+                      : modal === "Member filters"
                         ? "Changes stay in this session. Reloading clears them."
                         : "Saved securely to your gym workspace."}
                 </p>
@@ -3584,85 +3587,6 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   </Select>
                 </label>
                 <Button onClick={() => setModal("")}>Apply filters</Button>
-              </div>
-            ) : modal === "Review order" ? (
-              <div className="modal-body">
-                {cart.length ? (
-                  cart.map((p, i) => (
-                    <div className="summary-line" key={i}>
-                      {p}
-                      <button
-                        className="text-button"
-                        onClick={() => setCart(cart.filter((_, j) => i !== j))}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))
-                ) : (
-                  <p>Your cart is empty. Add equipment to start a quote.</p>
-                )}
-                <div className="integration-note">
-                  This is a sample cart. Supplier quotes, shipping, and checkout
-                  are not connected. No order will be placed.
-                </div>
-                <Button secondary onClick={() => setModal("")}>
-                  Continue browsing
-                </Button>
-              </div>
-            ) : modal === "Send reminder" ? (
-              <form
-                className="modal-body"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  setModal("")
-                  notify("Delivery provider not connected — nothing was sent or saved")
-                }}
-              >
-                <label>
-                  Recipient
-                  <Input
-                    value={
-                      profile?.name ||
-                      `${selected.length || 1} selected member(s)`
-                    }
-                    readOnly
-                  />
-                </label>
-                <label>
-                  Channel
-                  <Select>
-                    <option>Member app + SMS</option>
-                    <option>Member app</option>
-                    <option>SMS</option>
-                  </Select>
-                </label>
-                <label>
-                  Message
-                  <textarea
-                    required
-                    defaultValue="Hi! A friendly reminder that your CoreFit membership is due for renewal. We’d love to keep you moving with us."
-                  />
-                </label>
-                <div className="integration-note">
-                  Delivery provider not connected. Save a draft to preview this
-                  workflow.
-                </div>
-                <Button type="submit">Save reminder draft</Button>
-              </form>
-            ) : modal === "Online class" ? (
-              <div className="modal-body">
-                <p>
-                  Online classes need a video provider to create and host the
-                  meeting. None is connected, so nothing can be scheduled here
-                  yet. Use <strong>Schedule class</strong> to create an in-person
-                  session.
-                </p>
-                <div className="modal-footer">
-                  <Button type="button" onClick={() => setModal("")}>
-                    Close
-                  </Button>
-                </div>
               </div>
             ) : modal.startsWith("Details:") ? (
               <div className="modal-body">
@@ -4343,11 +4267,6 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       setModal("")
                       notify("Reminder saved to your notifications")
                       reload()
-                    } else if (modal === "Create group") {
-                      setModal("")
-                      notify(
-                        "Community groups need a messaging service — nothing was created",
-                      )
                     } else if (modal === "Create workout") {
                       await api.createWorkoutPlan(orgId, {
                         name: String(data.get("name") || ""),
@@ -5894,15 +5813,11 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 ) : (
                   <>
                     <label>
-                      {modal === "Create group" ? "Group name" : "Name"}
+                      Name
                       <Input
                         name="name"
                         required
-                        placeholder={
-                          modal === "Create group"
-                            ? "e.g. Weekend runners"
-                            : "Enter a name"
-                        }
+                        placeholder="Enter a name"
                       />
                     </label>
                     <label>

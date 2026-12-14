@@ -15,7 +15,6 @@ const TRAINER_ALLOWED = new Set<ModuleLabel>([
   "Classes & PT",
   "Workouts",
   "Diet & nutrition",
-  "Community",
   "Reminders",
   "Workspace manual",
 ]);

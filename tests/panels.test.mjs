@@ -15,13 +15,11 @@ test("role gating: a trainer is refused every money and admin module", () => {
     "Expenses",
     "Reports",
     "Memberships",
-    "Payroll",
     "Trainers & staff",
     "Branches",
     "Access & roles",
     "Settings",
     "Enquiries",
-    "Marketplace",
   ];
   for (const label of finance) {
     assert.equal(canAccess("trainer", label), false, label);
@@ -37,7 +35,6 @@ test("role gating: a trainer keeps the training modules, and owners keep all", (
     "Classes & PT",
     "Workouts",
     "Diet & nutrition",
-    "Community",
     "Reminders",
   ]) {
     assert.equal(canAccess("trainer", label), true, label);

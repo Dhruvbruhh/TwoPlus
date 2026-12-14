@@ -1,7 +1,7 @@
 {
   "name": "gymos",
   "productName": "TwoPlus",
-  "description": "Gym management for independent gyms: members, memberships, payments, attendance and payroll in one workspace.",
+  "description": "Gym management for independent gyms: members, memberships, payments, attendance and expenses in one workspace.",
   "author": "TwoPlus",
   "private": true,
   "version": "1.0.0",
