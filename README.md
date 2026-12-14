@@ -264,6 +264,21 @@ and the document says so where it matters.
 - `CHANGELOG.md` — what changed per release
 - `CONTRIBUTING.md` — how to work in this repo
 
+## Documentation
+
+The production docs set:
+
+- `docs/ARCHITECTURE.md` - surfaces, backend and data flows
+- `docs/DATABASE.md` - migrations 0001 to 0030, tenant model, roles
+- `docs/SECURITY.md` - RLS, service-role use, payment boundary, salary privacy
+- `docs/INTEGRATIONS.md` - what is built, what is not, credential names
+- `docs/TESTING.md` - test commands and what each file proves
+- `docs/DEPLOYMENT.md` - short deploy order
+- `docs/KNOWN_LIMITATIONS.md` - gaps on this commit
+- `docs/RELEASE_CHECKLIST.md` - pre-launch checklist
+- `docs/FINAL-LAUNCH-REPORT.md` - this pass, tests and verdict
+- `docs/BREACH-RUNBOOK.md`, `docs/RESTORE-REHEARSAL.md` - incident and restore
+
 ## License
 
 No license has been chosen yet. This is the owner's decision: until one is
