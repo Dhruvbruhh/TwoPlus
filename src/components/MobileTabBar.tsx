@@ -22,7 +22,7 @@ const OWNER_TABS: Tab[] = [
   {
     label: "Money",
     icon: "wallet",
-    match: ["Payments", "Memberships", "Invoices", "Expenses"],
+    match: ["Payments", "Memberships", "Invoices", "Expenses", "Payroll"],
     target: "Payments",
   },
   {

@@ -79,6 +79,16 @@ test("payroll: private salary, idempotent generation, own-entry read and status 
   const entry = entries.find((e) => e.staff_id === G.s1.id);
   assert.equal(entries.length, 2);
 
+  // The screen's writes: finance can change a salary and edit a draft, a manager cannot.
+  const salary = `insert into staff_compensation (organization_id, staff_id, base_salary_minor) values ($1,$2,$3)
+    on conflict (staff_id) do update set base_salary_minor = excluded.base_salary_minor returning base_salary_minor`;
+  assert.equal((await rows(U.financeA, salary, [G.A.id, G.s1.id, 2600000]))[0].base_salary_minor, 2600000);
+  await denied(rows(U.managerA, salary, [G.A.id, G.s1.id, 1]));
+  const edit = "update payroll_entries set deductions_minor = 5000 where id = $1 and status = 'draft' returning base_minor";
+  assert.equal((await rows(U.managerA, edit, [entry.id])).length, 0);
+  // The draft keeps the salary it was created with.
+  assert.equal((await rows(U.financeA, edit, [entry.id]))[0].base_minor, 2500000);
+
   await denied(rpc(U.managerA, "approve_payroll_entry", { p_entry_id: entry.id }));
   const approved = (await rpc(U.ownerA, "approve_payroll_entry", { p_entry_id: entry.id }))[0];
   assert.equal(approved.status, "approved");

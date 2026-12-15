@@ -21,6 +21,8 @@ const TRAINER_ALLOWED = new Set<ModuleLabel>([
 
 export function canAccess(role: OrgRole | undefined, label: ModuleLabel): boolean {
   if (!role) return true;
+  // 0030: salaries are readable by owner and finance only.
+  if (label === "Payroll") return role === "owner" || role === "finance";
   if (role === "trainer") return TRAINER_ALLOWED.has(label);
   return true;
 }

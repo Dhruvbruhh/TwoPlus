@@ -44,6 +44,12 @@ test("role gating: a trainer keeps the training modules, and owners keep all", (
   assert.equal(canOpenModule("trainer", undefined), true);
 });
 
+test("role gating: only owner and finance can open payroll", () => {
+  for (const role of ["owner", "finance"]) assert.equal(canAccess(role, "Payroll"), true, role);
+  for (const role of ["manager", "receptionist", "trainer"])
+    assert.equal(canAccess(role, "Payroll"), false, role);
+});
+
 test("needs attention: generated from the records, not typed", () => {
   const members = [
     {

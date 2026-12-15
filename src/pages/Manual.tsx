@@ -21,6 +21,7 @@ const DB_MODULES = new Set([
   "Invoices",
   "Trainers & staff",
   "Expenses",
+  "Payroll",
   "Branches",
   "Workouts",
   "Diet & nutrition",

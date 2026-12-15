@@ -27,7 +27,9 @@ import type {
   OrgRole,
   Payment,
   PaymentMethod,
+  PayrollEntry,
   ReportMonth,
+  StaffCompensation,
   StaffInvite,
   StaffMember,
   WorkoutExercise,
@@ -930,6 +932,94 @@ export async function createStaffMember(
     .single();
   throwIf(error, "Could not add the staff member");
   return data as StaffMember;
+}
+
+// ---------------------------------------------------------------------------
+// Payroll (0030): RLS returns rows to owner and finance only
+// ---------------------------------------------------------------------------
+
+// PGRST205 / 42P01: the table is not there, PGRST202 / 42883: the function.
+function throwIfPayroll(error: { code?: string; message: string } | null, fallback: string) {
+  if (missingFunction(error) || error?.code === "PGRST205" || error?.code === "42P01") {
+    throw err("Payroll needs migration 0030, which has not been applied to this database yet.");
+  }
+  throwIf(error, fallback);
+}
+
+export async function listStaffCompensation(orgId: string): Promise<StaffCompensation[]> {
+  const { data, error } = await getSupabase()
+    .from("staff_compensation")
+    .select("staff_id, base_salary_minor")
+    .eq("organization_id", orgId);
+  throwIfPayroll(error, "Could not load salaries");
+  return (data ?? []) as StaffCompensation[];
+}
+
+export async function saveStaffSalary(
+  orgId: string,
+  staffId: string,
+  baseSalaryMinor: number,
+): Promise<void> {
+  const { error } = await getSupabase()
+    .from("staff_compensation")
+    .upsert(
+      {
+        organization_id: orgId,
+        staff_id: staffId,
+        base_salary_minor: baseSalaryMinor,
+        effective_from: dayKey(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "staff_id" },
+    );
+  throwIfPayroll(error, "Could not save the salary");
+}
+
+export async function listPayroll(orgId: string, month: string): Promise<PayrollEntry[]> {
+  const { data, error } = await getSupabase()
+    .from("payroll_entries")
+    .select("id, staff_id, period_month, base_minor, commission_minor, deductions_minor, status, paid_on")
+    .eq("organization_id", orgId)
+    .eq("period_month", month);
+  throwIfPayroll(error, "Could not load payroll");
+  return (data ?? []) as PayrollEntry[];
+}
+
+export async function generatePayroll(orgId: string, month: string): Promise<number> {
+  const { data, error } = await getSupabase().rpc("generate_payroll", {
+    p_organization_id: orgId,
+    p_month: month,
+  });
+  throwIfPayroll(error, "Could not create payroll");
+  return Number(data ?? 0);
+}
+
+export async function updatePayrollDraft(
+  entryId: string,
+  patch: Pick<PayrollEntry, "base_minor" | "commission_minor" | "deductions_minor">,
+): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("payroll_entries")
+    .update(patch)
+    .eq("id", entryId)
+    .eq("status", "draft")
+    .select("id");
+  throwIfPayroll(error, "Could not save the draft");
+  // No row matched: somebody approved it while this form was open.
+  if (!data?.length) throw err("This entry is no longer a draft. Reload and check it.");
+}
+
+export async function approvePayroll(entryId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("approve_payroll_entry", { p_entry_id: entryId });
+  throwIfPayroll(error, "Could not approve the entry");
+}
+
+export async function markPayrollPaid(entryId: string, paidOn: string): Promise<void> {
+  const { error } = await getSupabase().rpc("mark_payroll_paid", {
+    p_entry_id: entryId,
+    p_paid_on: paidOn,
+  });
+  throwIfPayroll(error, "Could not mark the entry paid");
 }
 
 // ---------------------------------------------------------------------------

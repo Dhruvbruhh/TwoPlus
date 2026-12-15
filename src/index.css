@@ -2465,6 +2465,26 @@ html[data-mode="light"] .badge.red {
   color: var(--text);
 }
 
+/* Payroll: the form above the month table, and its row buttons. */
+.payroll-form {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.payroll-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.payroll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Goal and health fields, inside the member forms. */
 .goal-fields {
   display: flex;

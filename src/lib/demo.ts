@@ -29,9 +29,11 @@ import type {
   OrgMemberRow,
   OrgRole,
   Payment,
+  PayrollEntry,
   ReportMonth,
   StaffInvite,
   StaffMember,
+  StaffCompensation,
   WorkoutExercise,
   WorkoutPlan,
   WorkoutPlanListRow,
@@ -133,6 +135,8 @@ type DemoStore = {
   attendance: AttendanceRecord[];
   enquiries: Enquiry[];
   staff: StaffMember[];
+  salaries: StaffCompensation[];
+  payroll: PayrollEntry[];
   classes: GymClass[];
   bookings: ClassBookingRow[];
   expenses: Expense[];
@@ -578,6 +582,8 @@ function gym(): DemoStore {
     attendance,
     enquiries,
     staff,
+    salaries: staff.map((s, i) => ({ staff_id: s.id, base_salary_minor: 2_000_000 + i * 250_000 })),
+    payroll: [],
     classes,
     bookings,
     expenses,
@@ -998,6 +1004,41 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
       is_archived: false,
     };
     return row;
+  },
+  async listStaffCompensation() {
+    return [...gym().salaries];
+  },
+  async saveStaffSalary(_orgId: string, staffId: string, baseSalaryMinor: number) {
+    const salary = gym().salaries.find((s) => s.staff_id === staffId);
+    if (salary) salary.base_salary_minor = baseSalaryMinor;
+    else gym().salaries.push({ staff_id: staffId, base_salary_minor: baseSalaryMinor });
+  },
+  async listPayroll(_orgId: string, month: string) {
+    return gym().payroll.filter((e) => e.period_month === month).map((e) => ({ ...e }));
+  },
+  async generatePayroll(_orgId: string, month: string) {
+    const due = gym().staff.filter(
+      (s) =>
+        s.employment_status === "active" &&
+        !gym().payroll.some((e) => e.staff_id === s.id && e.period_month === month),
+    );
+    const drafts = due.flatMap((s): PayrollEntry[] => {
+      const salary = gym().salaries.find((c) => c.staff_id === s.id);
+      return salary
+        ? [{ id: `pay-${s.id}-${month}`, staff_id: s.id, period_month: month, base_minor: salary.base_salary_minor, commission_minor: 0, deductions_minor: 0, status: "draft", paid_on: null }]
+        : [];
+    });
+    gym().payroll.push(...drafts);
+    return drafts.length;
+  },
+  async updatePayrollDraft(entryId: string, patch: Partial<PayrollEntry>) {
+    Object.assign(gym().payroll.find((e) => e.id === entryId) ?? {}, patch);
+  },
+  async approvePayroll(entryId: string) {
+    Object.assign(gym().payroll.find((e) => e.id === entryId) ?? {}, { status: "approved" });
+  },
+  async markPayrollPaid(entryId: string, paidOn: string) {
+    Object.assign(gym().payroll.find((e) => e.id === entryId) ?? {}, { status: "paid", paid_on: paidOn });
   },
   async listExpenses(_orgId: string, options: { since?: string } = {}) {
     return gym().expenses

@@ -6,6 +6,7 @@ import { SummaryBoard } from "@/components/SummaryBoard"
 import { CoachHome } from "@/components/CoachHome"
 import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
 import { HoldButton } from "@/components/HoldButton"
+import { Payroll } from "@/components/Payroll"
 import { useNavigate, useParams } from "react-router-dom"
 import { FloatingDock } from "@/components/ui/floating-dock"
 import { MobileTabBar } from "@/components/MobileTabBar"
@@ -98,6 +99,7 @@ const descriptions: Record<string, string> = {
   Memberships: "Flexible plans that grow with your members.",
   Payments: "Every payment, receipt, and outstanding balance in one place.",
   "Trainers & staff": "The people who keep your gym moving.",
+  Payroll: "Monthly salaries, from draft to paid.",
   Settings: "Make this workspace feel like your gym, not a template.",
 }
 type Member = {
@@ -1100,7 +1102,7 @@ export default function App() {
   useEffect(() => {
     if (!org || !activeItem) return
     if (canOpenModule(org.role, activeItem)) return
-    notify("That area is for the gym owner. You are signed in as a coach.")
+    notify("Your role cannot open that area.")
     navigate(pathFor(DEFAULT_ITEM), { replace: true })
   }, [org, activeItem, navigate])
   // The nav a role may see. A coach keeps training and members only.
@@ -1922,6 +1924,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
               )}
               {![
                 "Member app",
+                "Payroll",
                 "Settings",
                 "Workspace manual",
               ].includes(active) && (
@@ -1931,7 +1934,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 </Button>
               )}
               {!isCoach &&
-                !["Settings", "Reports", "Workspace manual", "Member app"].includes(active) &&
+                !["Settings", "Reports", "Workspace manual", "Member app", "Payroll"].includes(active) &&
                 (active !== "Access & roles" || isOwner) && (
                 <Button
                 disabled={!canWrite}
@@ -1958,6 +1961,14 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
           </div>
 
           {active === "Workspace manual" && <Manual />}
+
+          {active === "Payroll" && org && canAccess(org.role, active) && (
+            <Payroll
+              orgId={org.organization.id}
+              currency={org.organization.currency}
+              notify={notify}
+            />
+          )}
 
           {active === "Overview" &&
             (isCoach ? (

@@ -29,7 +29,8 @@ and opens them one at a time with a counter. No WhatsApp API or paid messaging
 service is used.
 
 The owner also gets Members, Plans and memberships, Payments and invoices,
-Enquiries and follow-ups, Expenses, Trainers and staff, and Reports. Reports
+Enquiries and follow-ups, Expenses, Payroll, Trainers and staff, and Reports.
+Payroll is open to the owner and finance only. Reports
 shows monthly collections, pending dues, expenses, visits, renewals and new
 members, plus attendance by day for the last 60 days. Both tables export to CSV.
 Settings holds the gym name, logo URL, phone and address, all editable later. A brand new gym sees a three-step checklist on the home screen:

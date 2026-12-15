@@ -62,8 +62,8 @@ Why:
   completed. A paid launch needs one.
 - The database layer is strong: 53 of 53 tests pass, including tenant isolation
   across every org-scoped table and salary privacy by role.
-- GST, waitlist and payroll are database and RPC only. Staff cannot use them
-  without screens. Freeze, trials and lost reasons have screens.
+- GST and waitlist are database and RPC only. Staff cannot use them without
+  screens. Payroll, freeze, trials and lost reasons have screens.
 - The live database has not received 0026 to 0030, so the current production data
   does not have these features at all.
 - Manual and offline payments work today and do not depend on any of the

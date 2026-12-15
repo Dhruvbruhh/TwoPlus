@@ -230,6 +230,22 @@ export type StaffMember = {
   joined_on: string;
 };
 
+export type StaffCompensation = {
+  staff_id: string;
+  base_salary_minor: number;
+};
+
+export type PayrollEntry = {
+  id: string;
+  staff_id: string;
+  period_month: string;
+  base_minor: number;
+  commission_minor: number;
+  deductions_minor: number;
+  status: "draft" | "approved" | "paid";
+  paid_on: string | null;
+};
+
 export type GymClass = {
   id: string;
   organization_id: string;

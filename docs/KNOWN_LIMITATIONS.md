@@ -19,13 +19,15 @@ NO-GO for paid public launch.
 
 ## Features without a UI
 
-- GST invoicing, class waitlist, payroll, the follow-up history table and the
-  lead funnel exist as tables and RPCs. Their screens are not built.
+- GST invoicing, class waitlist, the follow-up history table and the lead funnel
+  exist as tables and RPCs. Their screens are not built.
 - Freeze and unfreeze need migration 0028; trial and lost reason need 0029.
   Until those are applied the buttons show an error and change nothing.
 - Memberships frozen before 0028 have no freeze date, so unfreezing them adds no
   days. Correct the end date by hand.
-- Payroll data is entered only through SQL or a future screen.
+- Payroll needs migration 0030. Commission is typed in by hand, not calculated.
+  Payroll is not added to Expenses or Reports. An approved entry cannot be
+  reopened from the screen. Staff cannot see their own payslip in the app yet.
 
 ## Data and logic
 

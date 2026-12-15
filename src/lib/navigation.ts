@@ -73,6 +73,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
       item("memberships", "Memberships", "ticket"),
       item("invoices", "Invoices", "receipt"),
       item("expenses", "Expenses", "receipt"),
+      item("payroll", "Payroll", "wallet"),
     ],
   },
   {
