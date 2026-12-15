@@ -282,6 +282,15 @@ export type ClassBookingRow = {
   member: { first_name: string; last_name: string } | null;
 };
 
+/** One planned call to a lead (0029). Done ones keep what happened. */
+export type FollowUp = {
+  id: string;
+  enquiry_id: string;
+  due_at: string;
+  done_at: string | null;
+  outcome: string | null;
+};
+
 /** One place in a class queue, oldest first. */
 export type WaitlistRow = { id: string; class_id: string; member_id: string };
 

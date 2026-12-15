@@ -7,6 +7,8 @@ import { CoachHome } from "@/components/CoachHome"
 import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
 import { HoldButton } from "@/components/HoldButton"
 import { ClassWaitlist } from "@/components/ClassWaitlist"
+import { LeadFunnel, LeadHistory } from "@/components/Leads"
+import { dueAt } from "@/lib/funnel"
 import { GstSettings, InvoiceBill, PlanGstFields } from "@/components/Gst"
 import { Payroll } from "@/components/Payroll"
 import { planGst } from "@/lib/gst"
@@ -450,6 +452,9 @@ export default function App() {
   const [classBookings, setClassBookings] = useState<ClassBookingRow[]>([])
   const [waitlist, setWaitlist] = useState<WaitlistRow[]>([])
   const [openClassId, setOpenClassId] = useState("")
+  // Which lead each table row is, so a click opens that lead even when names repeat.
+  const [rowIds, setRowIds] = useState<Record<string, string[]>>({})
+  const [openEnquiryId, setOpenEnquiryId] = useState("")
   // Contents of the plan whose Details modal is open. Keyed by plan name so a
   // slow fetch for one plan can never render under another plan's heading.
   const [planDetail, setPlanDetail] = useState<{ name: string; lines: string[] } | null>(null)
@@ -1289,6 +1294,7 @@ export default function App() {
               .map((r) => ({ id: r.id, name: r.name, phone: r.phone })),
           )
           const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")
+          setRowIds((prev) => ({ ...prev, Enquiries: rows.map((r) => r.id) }))
           setRecords((prev) => ({
             ...prev,
             Enquiries: rows.map((r) => [
@@ -1300,18 +1306,35 @@ export default function App() {
             ]),
           }))
         } else if (active === "Follow-ups") {
-          const rows = enquiryList.filter(
-            (r) => r.status === "follow_up" || r.status === "contacted",
-          )
+          const open = (await api.listOpenFollowUps(orgId)) ?? []
+          const booked = new Set(open.map((f) => f.enquiry_id))
+          const items = [
+            ...open.flatMap((f) => {
+              const lead = enquiryList.find((e) => e.id === f.enquiry_id)
+              return lead && lead.status !== "converted" && lead.status !== "lost"
+                ? [{ lead, due: dayKey(new Date(f.due_at)) }]
+                : []
+            }),
+            // Leads saved before 0029 only carry a date on the enquiry itself.
+            ...enquiryList
+              .filter(
+                (r) =>
+                  (r.status === "follow_up" || r.status === "contacted") &&
+                  !booked.has(r.id),
+              )
+              .map((lead) => ({ lead, due: lead.follow_up_date ?? "" })),
+          ].sort((a, b) => (a.due || "9").localeCompare(b.due || "9"))
+          const today = dayKey()
           const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")
+          setRowIds((prev) => ({ ...prev, "Follow-ups": items.map((i) => i.lead.id) }))
           setRecords((prev) => ({
             ...prev,
-            "Follow-ups": rows.map((r) => [
-              r.name,
-              r.phone,
-              r.interest || "—",
-              r.follow_up_date ? formatDate(r.follow_up_date) : "—",
-              cap(r.status),
+            "Follow-ups": items.map(({ lead, due }) => [
+              lead.name,
+              lead.phone,
+              lead.interest || "—",
+              due ? `${formatDate(due)}${due < today ? " (overdue)" : ""}` : "—",
+              cap(lead.status),
             ]),
           }))
         } else if (active === "Reminders") {
@@ -1678,9 +1701,10 @@ const openBill = invoices.find((i) => i.invoice_number === billNumber)
 // An invoice row opens its bill; every other row opens the plain details.
 const openRow = (row: string[]) => {
   if (active === "Invoices") return setBillNumber(row[0])
-  // Classes repeat by name, so remember which session was clicked.
-  if (active === "Classes & PT")
-    setOpenClassId(classes[(records[active] || []).indexOf(row)]?.id ?? "")
+  // Classes and leads repeat by name, so remember which row was clicked.
+  const index = (records[active] || []).indexOf(row)
+  if (active === "Classes & PT") setOpenClassId(classes[index]?.id ?? "")
+  setOpenEnquiryId(rowIds[active]?.[index] ?? "")
   setModal(`Details: ${row[0]}`)
 }
   const chooseImportFile = async (file: File) => {
@@ -2020,6 +2044,10 @@ const openRow = (row: string[]) => {
               onClose={() => setBillNumber("")}
               notify={notify}
             />
+          )}
+
+          {active === "Enquiries" && org && canAccess(org.role, active) && (
+            <LeadFunnel enquiries={enquiryList} />
           )}
 
           {active === "Payroll" && org && canAccess(org.role, active) && (
@@ -3773,6 +3801,17 @@ const openRow = (row: string[]) => {
                     />
                   </>
                 )}
+                {(active === "Enquiries" || active === "Follow-ups") && openEnquiryId && (
+                  <LeadHistory
+                    enquiryId={openEnquiryId}
+                    canEdit={canWrite}
+                    notify={notify}
+                    onChanged={() => {
+                      setModuleTick((t) => t + 1)
+                      reload()
+                    }}
+                  />
+                )}
                 <p className="muted">Saved to your workspace.</p>
                 <Button secondary onClick={() => setModal("")}>
                   Done
@@ -4262,13 +4301,11 @@ const openRow = (row: string[]) => {
                       if (!target) throw new Error("Select an enquiry to follow up")
                       const date = String(data.get("date") || "")
                       if (!date) throw new Error("Pick a follow-up date")
-                      await api.updateEnquiry(enquiryId, {
-                        status: "follow_up",
-                        follow_up_date: date,
-                        notes: String(data.get("notes") || "") || target.notes,
-                      })
+                      await api.scheduleFollowUp(enquiryId, dueAt(date))
+                      const notes = String(data.get("notes") || "")
+                      if (notes) await api.updateEnquiry(enquiryId, { notes })
                       setModal("")
-                      notify("Follow-up saved to the enquiry")
+                      notify("Follow-up booked")
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Edit plan") {

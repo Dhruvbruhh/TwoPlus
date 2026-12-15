@@ -18,6 +18,7 @@ import type {
   Invoice,
   InvoiceListRow,
   WaitlistRow,
+  FollowUp,
   Member,
   MemberInternalNote,
   MemberMembership,
@@ -894,6 +895,59 @@ export async function markEnquiryLost(enquiryId: string, reason: string): Promis
     throw err("Saving a lost reason needs migration 0029, which has not been applied to this database yet.");
   }
   throwIf(error, "Could not mark the enquiry lost");
+}
+
+const FOLLOW_UP_COLUMNS = "id, enquiry_id, due_at, done_at, outcome";
+const noFollowUpTable = (error: { code?: string } | null) =>
+  error?.code === "PGRST205" || error?.code === "42P01";
+
+// One lead's follow-ups, oldest first. Null until migration 0029 is applied.
+export async function listFollowUps(enquiryId: string): Promise<FollowUp[] | null> {
+  const { data, error } = await getSupabase()
+    .from("enquiry_follow_ups")
+    .select(FOLLOW_UP_COLUMNS)
+    .eq("enquiry_id", enquiryId)
+    .order("due_at")
+    .order("created_at");
+  if (noFollowUpTable(error)) return null;
+  throwIf(error, "Could not load the follow-ups");
+  return (data ?? []) as FollowUp[];
+}
+
+// Every follow-up still to do in the gym. Null until migration 0029 is applied.
+export async function listOpenFollowUps(orgId: string): Promise<FollowUp[] | null> {
+  const { data, error } = await getSupabase()
+    .from("enquiry_follow_ups")
+    .select(FOLLOW_UP_COLUMNS)
+    .eq("organization_id", orgId)
+    .is("done_at", null)
+    .order("due_at")
+    .limit(1000);
+  if (noFollowUpTable(error)) return null;
+  throwIf(error, "Could not load the follow-ups");
+  return (data ?? []) as FollowUp[];
+}
+
+export async function scheduleFollowUp(enquiryId: string, dueAt: string): Promise<void> {
+  const { error } = await getSupabase().rpc("schedule_follow_up", {
+    p_enquiry_id: enquiryId,
+    p_due_at: dueAt,
+  });
+  // Before 0029 there is no history table, so keep the date on the lead as before.
+  if (missingFunction(error))
+    return updateEnquiry(enquiryId, { status: "follow_up", follow_up_date: dueAt.slice(0, 10) });
+  throwIf(error, "Could not book the follow-up");
+}
+
+export async function completeFollowUp(followUpId: string, outcome: string): Promise<void> {
+  const { error } = await getSupabase().rpc("complete_follow_up", {
+    p_follow_up_id: followUpId,
+    p_outcome: outcome,
+  });
+  if (missingFunction(error)) {
+    throw err("Closing a follow-up needs migration 0029, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not mark the follow-up done");
 }
 
 // Creates (or re-links) the member, assigns the optional plan and marks the

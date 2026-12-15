@@ -22,6 +22,7 @@ import type {
   Invoice,
   InvoiceListRow,
   WaitlistRow,
+  FollowUp,
   Member,
   MemberInternalNote,
   MemberMembership,
@@ -142,6 +143,7 @@ type DemoStore = {
   classes: GymClass[];
   bookings: ClassBookingRow[];
   waitlist: WaitlistRow[];
+  followUps: FollowUp[];
   expenses: Expense[];
   roster: OrgMemberRow[];
   invites: StaffInvite[];
@@ -590,6 +592,11 @@ function gym(): DemoStore {
     classes,
     bookings,
     waitlist: [{ id: "wait-1", class_id: "class-5", member_id: "member-2" }],
+    followUps: [
+      { id: "fu-1", enquiry_id: "enq-4", due_at: addDays(today, -1).toISOString(), done_at: addDays(today, -1).toISOString(), outcome: "Called. Wants a trial first." },
+      { id: "fu-2", enquiry_id: "enq-4", due_at: today.toISOString(), done_at: null, outcome: null },
+      { id: "fu-3", enquiry_id: "enq-3", due_at: addDays(today, -2).toISOString(), done_at: null, outcome: null },
+    ],
     expenses,
     roster,
     invites: [],
@@ -898,6 +905,26 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     const enquiry = gym().enquiries.find((e) => e.id === enquiryId);
     if (!enquiry) throw new Error("That enquiry no longer exists");
     Object.assign(enquiry, { status: "lost", lost_reason: reason });
+  },
+  async listFollowUps(enquiryId: string) {
+    return gym().followUps
+      .filter((f) => f.enquiry_id === enquiryId)
+      .sort((a, b) => a.due_at.localeCompare(b.due_at));
+  },
+  async listOpenFollowUps(_orgId: string) {
+    return gym().followUps.filter((f) => !f.done_at).sort((a, b) => a.due_at.localeCompare(b.due_at));
+  },
+  async scheduleFollowUp(enquiryId: string, dueAt: string) {
+    const enquiry = gym().enquiries.find((e) => e.id === enquiryId);
+    if (!enquiry) throw new Error("That enquiry no longer exists");
+    gym().followUps.push({ id: id("fu"), enquiry_id: enquiryId, due_at: dueAt, done_at: null, outcome: null });
+    if (enquiry.status === "new" || enquiry.status === "contacted") enquiry.status = "follow_up";
+    enquiry.follow_up_date = dueAt.slice(0, 10);
+  },
+  async completeFollowUp(followUpId: string, outcome: string) {
+    const row = gym().followUps.find((f) => f.id === followUpId);
+    if (!row) throw new Error("That follow-up does not exist");
+    Object.assign(row, { done_at: nowIso(), outcome: outcome.trim() || null });
   },
   async convertEnquiry(input: { enquiry_id: string; first_name?: string; last_name?: string; plan_id?: string | null; start_date?: string | null; end_date?: string | null }) {
     const enquiry = gym().enquiries.find((e) => e.id === input.enquiry_id);
