@@ -91,3 +91,26 @@ test("GST 7: a malformed GSTIN is rejected by the table constraint", async () =>
   await denied(admin(db, "update organizations set gstin = 'BADGSTIN' where id = $1", [G.A.id]));
   assert.equal((await rows(U.ownerA, "select gstin from organizations where id = $1", [G.A.id]))[0].gstin, "27AAPFU0939F1ZV");
 });
+
+test("GST 8: only the owner can set the gym's GSTIN", async () => {
+  const set = (who, gstin) =>
+    rows(who, "update organizations set gstin = $2, state_code = $3, legal_name = 'Gym B Pvt Ltd' where id = $1 returning id", [G.B.id, gstin, gstin.slice(0, 2)]);
+  const manager = await user(db, "managerb@example.test");
+  await admin(db, "insert into organization_members (organization_id, user_id, role) values ($1,$2,'manager')", [G.B.id, manager.id]);
+  assert.equal((await set(manager, "27AAPFU0939F1ZV")).length, 0);
+  assert.equal((await set(U.ownerA, "27AAPFU0939F1ZV")).length, 0);
+  assert.equal((await set(U.ownerB, "27AAPFU0939F1ZV")).length, 1);
+});
+
+test("GST 9: the screen's call (5%, the gym's own state) gives CGST and SGST; a receptionist cannot make it", async () => {
+  const desk = await user(db, "deska@example.test");
+  await admin(db, "insert into organization_members (organization_id, user_id, role) values ($1,$2,'receptionist')", [G.A.id, desk.id]);
+  const inv = await invoice(desk, G.A.id, G.mA.id, 105000);
+  const args = { p_place_of_supply: "27", p_customer_gstin: null, p_sac_code: "999723" };
+  await assert.rejects(gst(desk, inv, 500, args), (e) => e.code === "42501");
+  const r = (await gst(U.ownerA, inv, 500, args))[0];
+  assert.deepEqual(
+    [r.taxable_minor, r.cgst_minor, r.sgst_minor, r.igst_minor, r.place_of_supply, r.sac_code],
+    [100000, 2500, 2500, 0, "27", "999723"],
+  );
+});

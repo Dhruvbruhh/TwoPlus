@@ -6,10 +6,10 @@ named in it.
 ## Database
 
 - [ ] Backup taken and copied off the machine. Path and SHA-256 recorded.
-- [ ] Migrations 0026 to 0030 applied to the target Supabase project.
+- [ ] Migrations 0026 to 0036 applied to the target Supabase project.
 - [ ] `select ... from pg_class` shows RLS on every new table, and the
   policy-less table query returns zero rows (see `MIGRATION-CHECKLIST.md`).
-- [ ] `npm run test:db` passes on the committed migrations: 53 of 53.
+- [ ] `npm run test:db` passes on the committed migrations: 89 of 89.
 
 ## Secrets and config
 

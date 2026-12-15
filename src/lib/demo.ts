@@ -4,6 +4,7 @@
 //
 // The seed is relative to today so the pitch always has check-ins "today",
 // memberships expiring this week and people who have not visited in a while.
+import { splitGst } from "./gst";
 import { GOALS } from "./goal-presets";
 import type {
   AppNotification,
@@ -682,7 +683,7 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
   async listPlans(_orgId: string, options: { includeInactive?: boolean } = {}) {
     return gym().plans.filter((p) => options.includeInactive || p.is_active).sort((a, b) => a.name.localeCompare(b.name));
   },
-  async createPlan(_orgId: string, input: { name: string; duration_days: number; price_minor: number; description?: string }) {
+  async createPlan(_orgId: string, input: { name: string; duration_days: number; price_minor: number; description?: string; tax_rate_bp?: number; sac_code?: string | null }) {
     const plan: MembershipPlan = {
       id: id("plan"),
       organization_id: ORG_ID,
@@ -692,6 +693,8 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
       price_minor: input.price_minor,
       joining_fee_minor: 0,
       is_active: true,
+      tax_rate_bp: input.tax_rate_bp ?? 0,
+      sac_code: input.sac_code ?? null,
     };
     gym().plans.push(plan);
     return plan;
@@ -813,6 +816,11 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     gym().invoices.unshift(invoice);
     gym().invoicePayments[invoice.id] = [];
     return invoice;
+  },
+  async applyInvoiceGst(invoiceId: string, input: { tax_rate_bp: number; place_of_supply: string | null; customer_gstin: string | null; sac_code: string | null }) {
+    const invoice = gym().invoices.find((i) => i.id === invoiceId);
+    if (!invoice) throw new Error("That invoice does not exist");
+    Object.assign(invoice, input, splitGst(invoice.total_minor, input.tax_rate_bp));
   },
   async voidInvoice(invoiceId: string) {
     const invoice = gym().invoices.find((i) => i.id === invoiceId);
@@ -1242,6 +1250,9 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
   },
   async updateOrganization(_orgId: string, patch: { name?: string; phone?: string | null; address?: string | null; logo_url?: string | null }) {
     Object.assign(gym().organization, patch);
+  },
+  async saveGstDetails(_orgId: string, input: { gstin: string | null; legal_name: string | null }) {
+    Object.assign(gym().organization, input, { state_code: input.gstin?.slice(0, 2) ?? null });
   },
   async removeWorkspace() {
     throw new Error("Removing the workspace is disabled in demo mode. Nothing here is real.");

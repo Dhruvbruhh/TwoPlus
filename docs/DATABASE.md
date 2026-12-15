@@ -38,6 +38,12 @@ hand. Apply, backup and rollback steps are in `OPERATIONS.md` and
 | 0028_freeze_and_waitlist | Membership freeze/resume with expiry extension, class waitlist with promotion |
 | 0029_lead_pipeline | Enquiry assignment, trials, lost reasons, campaigns, follow-ups, funnel RPC |
 | 0030_payroll | Private staff compensation and payroll entries with owner/finance policies |
+| 0031_tenant_reference_fix | Enquiries and payments can only point at their own gym's rows |
+| 0032_class_booking_and_log_guard | Class bookings stay inside one gym; activity log cannot be forged |
+| 0033_member_privacy | Health flags move to member_health with narrower access |
+| 0034_gym_today | "Today" is the gym's calendar day |
+| 0035_staff_invites | Staff sign-in by emailed invite with a role |
+| 0036_phone_key | One phone number matches however it was typed |
 
 ## Tenant model
 

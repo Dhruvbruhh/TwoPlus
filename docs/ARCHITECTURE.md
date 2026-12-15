@@ -26,7 +26,7 @@ server of our own.
   and their own role check. Examples: `create_member`, `record_payment`,
   `create_invoice`, `convert_enquiry`, `freeze_membership`, `schedule_follow_up`,
   `generate_payroll`.
-- Schema is in `supabase/migrations/`, 0001 to 0030. See `DATABASE.md`.
+- Schema is in `supabase/migrations/`, 0001 to 0036. See `DATABASE.md`.
 
 ## Cloudflare Worker `gymos`
 
@@ -69,8 +69,8 @@ Config: `wrangler.jsonc`. Entry: `worker/index.js`.
    takes the per-gym, per-year counter row with `FOR UPDATE`, increments it, and
    inserts the invoice.
 3. A replay with the same request id returns the first invoice.
-4. GST is applied by a second call, `apply_invoice_gst` (0027). The split is
-   stored on the invoice; `total_minor` does not change.
+4. GST is applied by a second call, `apply_invoice_gst` (0027), from the bill
+   that opens on the Invoices page (`src/components/Gst.tsx`). The split is stored on the invoice; `total_minor` does not change.
 
 ### Online payment
 

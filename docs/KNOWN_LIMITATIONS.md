@@ -19,8 +19,8 @@ NO-GO for paid public launch.
 
 ## Features without a UI
 
-- GST invoicing, class waitlist, the follow-up history table and the lead funnel
-  exist as tables and RPCs. Their screens are not built.
+- Class waitlist, the follow-up history table and the lead funnel exist as tables
+  and RPCs. Their screens are not built.
 - Freeze and unfreeze need migration 0028; trial and lost reason need 0029.
   Until those are applied the buttons show an error and change nothing.
 - Memberships frozen before 0028 have no freeze date, so unfreezing them adds no
@@ -28,6 +28,21 @@ NO-GO for paid public launch.
 - Payroll needs migration 0030. Commission is typed in by hand, not calculated.
   Payroll is not added to Expenses or Reports. An approved entry cannot be
   reopened from the screen. Staff cannot see their own payslip in the app yet.
+
+## GST
+
+- Needs migration 0027. Until then, saving a GSTIN says so and changes nothing.
+- GST is a second step after raising an invoice, for owner, manager and finance.
+  An invoice raised by a receptionist has no GST until one of them adds it.
+- The split always uses CGST and SGST, because fitness services are supplied
+  where they are performed (IGST Act s.12(4)). There is no IGST choice on screen.
+- One rate per invoice. A gym selling 18% goods with a 5% membership needs two
+  invoices.
+- The bill prints the gym's current GSTIN, name and address, not those on the
+  day it was issued.
+- GST on an issued invoice can still be changed, and credit notes are not built.
+- No GSTR export, e-invoicing or filing. Members cannot open the bill in their
+  app. An accountant must confirm the rate, SAC code and invoice layout.
 
 ## Data and logic
 
@@ -51,5 +66,5 @@ NO-GO for paid public launch.
 
 ## Deployment
 
-- Migrations 0026 to 0030 are not applied to the live database.
+- Migrations 0026 to 0036 are not applied to the live database.
 - The custom domain is not on the Worker.

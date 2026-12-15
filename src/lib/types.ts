@@ -29,6 +29,10 @@ export type Organization = {
   theme_mode?: string;
   /** Absent until migration 0023 is applied. */
   logo_url?: string | null;
+  /** GST identity. Absent until migration 0027 is applied. */
+  gstin?: string | null;
+  state_code?: string | null;
+  legal_name?: string | null;
 };
 
 export type Branch = {
@@ -55,6 +59,9 @@ export type MembershipPlan = {
   price_minor: number;
   joining_fee_minor: number;
   is_active: boolean;
+  /** Absent until migration 0027 is applied. */
+  tax_rate_bp?: number;
+  sac_code?: string | null;
 };
 
 export type MemberStatus = "active" | "suspended" | "archived";
@@ -159,6 +166,15 @@ export type Invoice = {
   total_minor: number;
   status: InvoiceStatus;
   notes: string | null;
+  /** GST split. Absent until migration 0027; taxable_minor is null until GST is applied. */
+  tax_rate_bp?: number;
+  taxable_minor?: number | null;
+  cgst_minor?: number;
+  sgst_minor?: number;
+  igst_minor?: number;
+  place_of_supply?: string | null;
+  customer_gstin?: string | null;
+  sac_code?: string | null;
 };
 
 // An invoice row as the directory renders it: the member's name comes back in

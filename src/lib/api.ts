@@ -54,8 +54,9 @@ function missingFunction(error: { code?: string; message?: string } | null) {
 }
 
 // create_member writes members.photo_url, which only exists after 0005.
+// PostgREST reports an unknown column in a write as PGRST204, before Postgres sees it.
 function missingColumn(error: { code?: string } | null) {
-  return !!error && error.code === "42703";
+  return !!error && (error.code === "42703" || error.code === "PGRST204");
 }
 
 // This project's PostgREST rejects aggregate functions ("PGRST123: Use of
@@ -280,6 +281,23 @@ export async function updateOrganization(
   }
 }
 
+// The state comes from the GSTIN itself: its first two digits are the state code.
+export async function saveGstDetails(
+  orgId: string,
+  input: { gstin: string | null; legal_name: string | null },
+): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("organizations")
+    .update({ ...input, state_code: input.gstin?.slice(0, 2) ?? null })
+    .eq("id", orgId)
+    .select("id");
+  if (missingColumn(error)) {
+    throw err("GST needs migration 0027, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not save the GST details");
+  if (!data?.length) throw err("Only the workspace owner can change the GST details.");
+}
+
 export async function updateMember(
   memberId: string,
   patch: Partial<
@@ -389,7 +407,14 @@ export async function listPlans(
 
 export async function createPlan(
   orgId: string,
-  input: { name: string; duration_days: number; price_minor: number; description?: string },
+  input: {
+    name: string;
+    duration_days: number;
+    price_minor: number;
+    description?: string;
+    tax_rate_bp?: number;
+    sac_code?: string | null;
+  },
 ): Promise<MembershipPlan> {
   const { data, error } = await getSupabase()
     .from("membership_plans")
@@ -399,6 +424,9 @@ export async function createPlan(
       description: input.description || null,
       duration_days: input.duration_days,
       price_minor: input.price_minor,
+      // Undefined fields are dropped from the request, so this is safe before 0027.
+      tax_rate_bp: input.tax_rate_bp,
+      sac_code: input.sac_code,
     })
     .select("*")
     .single();
@@ -411,7 +439,13 @@ export async function updatePlan(
   patch: Partial<
     Pick<
       MembershipPlan,
-      "name" | "description" | "duration_days" | "price_minor" | "is_active"
+      | "name"
+      | "description"
+      | "duration_days"
+      | "price_minor"
+      | "is_active"
+      | "tax_rate_bp"
+      | "sac_code"
     >
   >,
 ): Promise<void> {
@@ -1975,9 +2009,8 @@ export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
     (from, to) =>
       getSupabase()
         .from("invoices")
-        .select(
-          "id, organization_id, member_id, membership_id, invoice_number, issued_on, due_on, total_minor, status, notes, member:members(first_name, last_name), payments(amount_minor, status)",
-        )
+        // Every column, so the list still loads before 0027 adds the GST ones.
+        .select("*, member:members(first_name, last_name), payments(amount_minor, status)")
         .eq("organization_id", orgId)
         .order("issued_on", { ascending: false })
         .order("id")
@@ -2019,6 +2052,29 @@ export async function createInvoice(
   }
   throwIf(error, "Could not create the invoice");
   return data as Invoice;
+}
+
+// Splits the tax out of the existing total, which never changes (0027).
+export async function applyInvoiceGst(
+  invoiceId: string,
+  input: {
+    tax_rate_bp: number;
+    place_of_supply: string | null;
+    customer_gstin: string | null;
+    sac_code: string | null;
+  },
+): Promise<void> {
+  const { error } = await getSupabase().rpc("apply_invoice_gst", {
+    p_invoice_id: invoiceId,
+    p_tax_rate_bp: input.tax_rate_bp,
+    p_place_of_supply: input.place_of_supply,
+    p_customer_gstin: input.customer_gstin,
+    p_sac_code: input.sac_code,
+  });
+  if (missingFunction(error)) {
+    throw err("GST needs migration 0027, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not save the GST on this invoice");
 }
 
 // Voiding keeps the row so the numbering series and the audit trail survive.

@@ -2485,6 +2485,78 @@ html[data-mode="light"] .badge.red {
   gap: 6px;
 }
 
+.panel:has(> .gst-bill) {
+  scroll-margin-top: 90px;
+}
+
+.gst-bill {
+  display: grid;
+  gap: 18px;
+  max-width: 640px;
+  padding: 18px;
+  font-size: 13px;
+}
+
+.gst-bill > header,
+.gst-bill > footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.gst-bill > div,
+.gst-bill > header > div {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+
+.gst-bill dl {
+  margin: 0;
+}
+
+.gst-bill dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.gst-bill dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gst-bill > footer {
+  padding-top: 36px;
+}
+
+/* Printing with a bill open prints only the bill, black on white. */
+.gst-print {
+  display: none;
+}
+
+@media print {
+  body:has(> .gst-print) > #root {
+    display: none;
+  }
+
+  body:has(> .gst-print),
+  html:has(.gst-print) {
+    background: #fff !important;
+  }
+
+  .gst-print {
+    display: block;
+    color: #000;
+  }
+
+  .gst-print .gst-bill {
+    max-width: none;
+  }
+}
+
 /* Goal and health fields, inside the member forms. */
 .goal-fields {
   display: flex;

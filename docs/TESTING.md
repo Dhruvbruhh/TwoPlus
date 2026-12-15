@@ -7,7 +7,7 @@ migration applied in filename order. They do not need Supabase credentials.
 
 | Command | What it does | Last result |
 | --- | --- | --- |
-| `npm run test:db` | `node --test supabase/tests/*.test.mjs`. Applies all 30 migrations in a fresh PGlite database and runs every SQL and RLS scenario. | 53 tests, 53 pass |
+| `npm run test:db` | `node --test supabase/tests/*.test.mjs`. Applies all 36 migrations in a fresh PGlite database and runs every SQL and RLS scenario. | 89 tests, 89 pass |
 | `npm run test:unit` | `node --test tests/*.test.mjs`. Pure unit tests, including the Razorpay signature helper. | 24 pass |
 | `npm run lint` | oxlint | not run in this pass |
 | `npm run build` | `tsc -b && vite build` | pass |
@@ -22,7 +22,7 @@ fresh database each, so PGlite work dominates the time.
 | --- | --- |
 | `acceptance.test.mjs` | The main PRD acceptance scenarios across every role: claim, register, renew, money, check-in, conversion, booking, training, privacy, reminders, platform admin, deletion. |
 | `baseline-0017.test.mjs` | Reproduces four defects on the 0017 schema, so the 0018 fixes are shown to fix something real. |
-| `gst.test.mjs` | Tax-inclusive GST splits: CGST/SGST, IGST, odd totals, rate rules, role checks, GSTIN shape. |
+| `gst.test.mjs` | Tax-inclusive GST splits: CGST/SGST, IGST, odd totals, rate rules, role checks, GSTIN shape, owner-only GSTIN. |
 | `isolation.test.mjs` | Every table with an `organization_id` hides gym A rows from gym B and from anonymous callers; trainer sees no money; members stay in their gym. |
 | `lifecycle.test.mjs` | Freeze and resume extend `end_date` by the frozen days; class waitlist and promotion on cancel; role and capacity refusals. |
 | `payment_gateway.test.mjs` | The payment boundary: no authenticated intent write, service-role intent, signed webhook records one payment, replay and wrong amount are rejected. |

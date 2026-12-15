@@ -6,7 +6,9 @@ import { SummaryBoard } from "@/components/SummaryBoard"
 import { CoachHome } from "@/components/CoachHome"
 import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
 import { HoldButton } from "@/components/HoldButton"
+import { GstSettings, InvoiceBill, PlanGstFields } from "@/components/Gst"
 import { Payroll } from "@/components/Payroll"
+import { planGst } from "@/lib/gst"
 import { useNavigate, useParams } from "react-router-dom"
 import { FloatingDock } from "@/components/ui/floating-dock"
 import { MobileTabBar } from "@/components/MobileTabBar"
@@ -441,6 +443,7 @@ export default function App() {
   const [workoutPlans, setWorkoutPlans] = useState<WorkoutPlanListRow[]>([])
   const [dietPlans, setDietPlans] = useState<DietPlanListRow[]>([])
   const [invoices, setInvoices] = useState<InvoiceListRow[]>([])
+  const [billNumber, setBillNumber] = useState("")
   const [classes, setClasses] = useState<GymClass[]>([])
   const [classBookings, setClassBookings] = useState<ClassBookingRow[]>([])
   // Contents of the plan whose Details modal is open. Keyed by plan name so a
@@ -1635,6 +1638,10 @@ export default function App() {
 // RLS (0006). Receptionist may raise invoices but the void button must not
 // appear for them: RLS would silently reject the write.
 const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.role)
+const openBill = invoices.find((i) => i.invoice_number === billNumber)
+// An invoice row opens its bill; every other row opens the plain details.
+const openRow = (name: string) =>
+  active === "Invoices" ? setBillNumber(name) : setModal(`Details: ${name}`)
   const chooseImportFile = async (file: File) => {
     setImportFile(file.name)
     setModalError("")
@@ -1961,6 +1968,18 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
           </div>
 
           {active === "Workspace manual" && <Manual />}
+
+          {active === "Invoices" && org && canAccess(org.role, active) && openBill && (
+            <InvoiceBill
+              key={openBill.id}
+              invoice={openBill}
+              organization={org.organization}
+              canApply={canVoidInvoice}
+              onSaved={() => setModuleTick((t) => t + 1)}
+              onClose={() => setBillNumber("")}
+              notify={notify}
+            />
+          )}
 
           {active === "Payroll" && org && canAccess(org.role, active) && (
             <Payroll
@@ -2790,7 +2809,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                                 {j === 0 ? (
                                   <button
                                     className="table-name"
-                                    onClick={() => setModal(`Details: ${r[0]}`)}
+                                    onClick={() => openRow(r[0])}
                                   >
                                     {c}
                                   </button>
@@ -2808,7 +2827,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                               <button
                                 className="row-more"
                                 aria-label={`View ${r[0]}`}
-                                onClick={() => setModal(`Details: ${r[0]}`)}
+                                onClick={() => openRow(r[0])}
                               >
                                 ···
                               </button>
@@ -3033,6 +3052,15 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   </fieldset>
                 </form>
               </section>
+
+              {org && (
+                <GstSettings
+                  organization={org.organization}
+                  isOwner={isOwner}
+                  onSaved={reloadOrg}
+                  notify={notify}
+                />
+              )}
 
               <section className="panel">
                 <div className="panel-heading">
@@ -3918,7 +3946,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       if (!memberId) throw new Error("Select a member")
                       const rupees = Number(String(data.get("total") || "0"))
                       if (!(rupees > 0)) throw new Error("Enter a total above zero")
-                      await api.createInvoice(orgId, {
+                      const raised = await api.createInvoice(orgId, {
                         member_id: memberId,
                         total_minor: Math.round(rupees * 100),
                         issued_on: String(data.get("issued") || "") || undefined,
@@ -3928,6 +3956,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       })
                       setModal("")
                       notify("Invoice raised")
+                      setBillNumber(raised.invoice_number)
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Void invoice") {
                       const invoiceId = String(data.get("invoice") || "")
@@ -4055,6 +4084,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         description: String(data.get("description") || "") || undefined,
                         duration_days: duration,
                         price_minor: Math.round(priceRupees * 100),
+                        ...planGst(data),
                       })
                       setModal("")
                       notify("Plan created")
@@ -4214,6 +4244,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         duration_days: duration,
                         price_minor: Math.round(price * 100),
                         is_active: String(data.get("active") || "yes") === "yes",
+                        ...planGst(data),
                       })
                       setModal("")
                       setEditPlan(null)
@@ -4939,6 +4970,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         <Input name="price" type="number" min="0" step="1" required placeholder="12000" />
                       </label>
                     </div>
+                    {org?.organization.gstin && <PlanGstFields />}
                     <label>
                       Description
                       <textarea name="description" placeholder="What does this plan include?" />
@@ -5205,6 +5237,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                         />
                       </label>
                     </div>
+                    {org?.organization.gstin && <PlanGstFields plan={editPlan} />}
                     <label>
                       Availability
                       <Select

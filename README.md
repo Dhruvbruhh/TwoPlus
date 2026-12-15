@@ -243,8 +243,8 @@ and the document says so where it matters.
   UPI charge.
 - **Messaging:** no SMS or email provider. Invitations, campaigns, notifications
   and reminders say they are not configured instead of pretending to send.
-- **Not built:** community chat, a supplier marketplace and a payroll screen.
-  Payroll has tables and functions (`0030`) but no page.
+- **Not built:** community chat and a supplier marketplace.
+  Payroll (`0030`) has a page under Finance for the owner and finance roles.
 - **Monitoring:** no error-tracking service is connected. The platform health
   panel reports database reachability and states that monitoring is absent.
 - **Legal:** privacy policy and terms are drafts pending review. Data export and
@@ -267,7 +267,7 @@ and the document says so where it matters.
 The production docs set:
 
 - `docs/ARCHITECTURE.md` - surfaces, backend and data flows
-- `docs/DATABASE.md` - migrations 0001 to 0030, tenant model, roles
+- `docs/DATABASE.md` - migrations 0001 to 0036, tenant model, roles
 - `docs/SECURITY.md` - RLS, service-role use, payment boundary, salary privacy
 - `docs/INTEGRATIONS.md` - what is built, what is not, credential names
 - `docs/TESTING.md` - test commands and what each file proves
