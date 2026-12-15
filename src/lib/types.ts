@@ -178,7 +178,14 @@ export type AttendanceRecord = {
   method: string;
 };
 
-export type EnquiryStatus = "new" | "contacted" | "follow_up" | "converted" | "lost";
+export type EnquiryStatus =
+  | "new"
+  | "contacted"
+  | "follow_up"
+  | "trial_booked"
+  | "trial_done"
+  | "converted"
+  | "lost";
 
 export type Enquiry = {
   id: string;
@@ -187,8 +194,20 @@ export type Enquiry = {
   phone: string;
   email: string | null;
   interest: string | null;
-  source: "walk_in" | "referral" | "social" | "website" | "phone" | "other";
+  source:
+    | "walk_in"
+    | "referral"
+    | "social"
+    | "instagram"
+    | "facebook"
+    | "google"
+    | "whatsapp"
+    | "website"
+    | "phone"
+    | "other";
   status: EnquiryStatus;
+  trial_at?: string | null;
+  lost_reason?: string | null;
   follow_up_date: string | null;
   notes: string | null;
   converted_member_id: string | null;

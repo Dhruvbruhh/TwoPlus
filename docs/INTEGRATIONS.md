@@ -5,7 +5,7 @@ built only when code exists for it. Credentials are listed by name only.
 
 ## Razorpay
 
-Status: server side built. Not tested against a live sandbox. No checkout UI.
+Status: built for the web member page. Not tested against a live sandbox.
 
 What exists:
 
@@ -17,11 +17,13 @@ What exists:
   recording, replay and wrong-amount cases against the database.
 - `tests/razorpay-signature.test.mjs`: unit test of the signature helper.
 
+- `src/lib/pay-online.ts`: opens Razorpay Checkout from the member page. It never
+  marks an invoice paid; only the webhook does.
+- `public/_headers`: CSP entries for the Razorpay script, frame and API.
+
 What does not exist:
 
-- A checkout button or Razorpay Checkout script in `src/`.
-- The CSP in `public/_headers` allows `script-src 'self'` only, so
-  `checkout.razorpay.com` is blocked. A checkout UI needs a CSP change first.
+- Online payment in the native member app.
 - A live sandbox run: no order has been created on Razorpay servers by this
   code.
 

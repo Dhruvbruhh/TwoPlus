@@ -28,8 +28,8 @@ named in it.
 - [ ] The same webhook is replayed. It returns `duplicate` and writes nothing.
 - [ ] A wrong amount is rejected and writes nothing.
 - [ ] A refund is tested in the sandbox and the ledger is checked by hand.
-- [ ] CSP updated to allow `https://checkout.razorpay.com` before a checkout UI
-  ships.
+- [ ] UPI, card and netbanking each complete in the sandbox with no CSP errors in
+  the browser console.
 
 ## App and tests
 

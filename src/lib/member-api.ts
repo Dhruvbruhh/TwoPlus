@@ -7,6 +7,7 @@ import { removeStoredFiles } from "./stored-files";
 import { getSupabase } from "./supabase";
 import type {
   AttendanceRecord,
+  Invoice,
   Member,
   MemberMembership,
   Payment,
@@ -46,6 +47,30 @@ export async function getMyMemberships(
     .order("end_date", { ascending: false });
   throwIf(error, "Could not load your memberships");
   return (data ?? []) as MemberMembership[];
+}
+
+export type MyInvoice = Invoice & { balance_minor: number };
+
+// Invoices the member still owes on. The Worker works out the amount again when
+// an order is created, so this balance is for display only.
+export async function getMyOpenInvoices(orgId: string, memberId: string): Promise<MyInvoice[]> {
+  const { data, error } = await getSupabase()
+    .from("invoices")
+    .select("*, payments(amount_minor, status)")
+    .eq("organization_id", orgId)
+    .eq("member_id", memberId)
+    .in("status", ["issued", "partial"])
+    .order("issued_on", { ascending: false });
+  throwIf(error, "Could not load your invoices");
+  type Row = Invoice & { payments: { amount_minor: number; status: string }[] };
+  return ((data ?? []) as Row[])
+    .map(({ payments, ...invoice }) => ({
+      ...invoice,
+      balance_minor:
+        invoice.total_minor -
+        payments.reduce((sum, p) => (p.status === "paid" ? sum + p.amount_minor : sum), 0),
+    }))
+    .filter((invoice) => invoice.balance_minor > 0);
 }
 
 export async function getMyPayments(

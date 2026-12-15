@@ -733,9 +733,13 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     membership.end_date = endDate;
     membership.status = "active";
   },
-  async setMembershipStatus(membershipId: string, status: MemberMembership["status"]) {
+  async freezeMembership(membershipId: string) {
     const membership = gym().memberships.find((m) => m.id === membershipId);
-    if (membership) membership.status = status;
+    if (membership) membership.status = "frozen";
+  },
+  async resumeMembership(membershipId: string) {
+    const membership = gym().memberships.find((m) => m.id === membershipId);
+    if (membership) membership.status = "active";
   },
   async listRenewals(_orgId: string, memberId: string, limit = 20) {
     return gym().renewals.filter((r) => r.member_id === memberId).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit);
@@ -867,6 +871,16 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     const enquiry = gym().enquiries.find((e) => e.id === enquiryId);
     if (!enquiry) throw new Error("That enquiry no longer exists");
     Object.assign(enquiry, patch);
+  },
+  async bookTrial(enquiryId: string, trialAt: string) {
+    const enquiry = gym().enquiries.find((e) => e.id === enquiryId);
+    if (!enquiry) throw new Error("That enquiry no longer exists");
+    Object.assign(enquiry, { status: "trial_booked", trial_at: trialAt });
+  },
+  async markEnquiryLost(enquiryId: string, reason: string) {
+    const enquiry = gym().enquiries.find((e) => e.id === enquiryId);
+    if (!enquiry) throw new Error("That enquiry no longer exists");
+    Object.assign(enquiry, { status: "lost", lost_reason: reason });
   },
   async convertEnquiry(input: { enquiry_id: string; first_name?: string; last_name?: string; plan_id?: string | null; start_date?: string | null; end_date?: string | null }) {
     const enquiry = gym().enquiries.find((e) => e.id === input.enquiry_id);

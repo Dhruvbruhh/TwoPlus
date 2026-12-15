@@ -5,12 +5,13 @@ NO-GO for paid public launch.
 
 ## Payments
 
-- No Razorpay checkout UI. The Worker can create an order, but no screen calls
-  it.
-- The CSP in `public/_headers` does not allow `checkout.razorpay.com`, so the
-  Razorpay script would be blocked.
-- No live sandbox round trip has been run. Only the database side and the
-  signature helper have tests.
+- The member page has a Pay now button, shown only when the Worker reports that
+  Razorpay is configured. No live sandbox round trip has been run. Only the
+  database side and the signature helper have tests.
+- Razorpay does not publish the hosts a CSP must allow. The ones in
+  `public/_headers` were read from its script, and the payment window opens
+  under them, but a completed payment has not been tried.
+- The native member app has no online payment.
 - A member who pays two open checkouts for the same invoice can be recorded
   twice, because each intent takes the balance at creation time. Each payment is
   real money, so the fix is a manual refund.
@@ -18,8 +19,12 @@ NO-GO for paid public launch.
 
 ## Features without a UI
 
-- GST invoicing, membership freeze/resume, class waitlist, lead pipeline and
-  payroll exist as tables and RPCs. Their screens are not built.
+- GST invoicing, class waitlist, payroll, the follow-up history table and the
+  lead funnel exist as tables and RPCs. Their screens are not built.
+- Freeze and unfreeze need migration 0028; trial and lost reason need 0029.
+  Until those are applied the buttons show an error and change nothing.
+- Memberships frozen before 0028 have no freeze date, so unfreezing them adds no
+  days. Correct the end date by hand.
 - Payroll data is entered only through SQL or a future screen.
 
 ## Data and logic

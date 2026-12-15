@@ -44,8 +44,8 @@ Names only. Values are never in this repo.
 
 ## Risks
 
-- Online payments are not proven. No sandbox order has been created, no
-  checkout UI exists, and the CSP blocks the Razorpay script.
+- Online payments are not proven. The member page can open Razorpay Checkout,
+  but no sandbox order or payment has been completed.
 - A double payment on two open checkouts is possible and needs a manual refund.
 - Migrations 0026 to 0030 are not on the live database. Branch isolation is not
   implemented. The custom domain is not attached.
@@ -59,11 +59,11 @@ GO for a supervised pilot with offline/manual payments.
 Why:
 
 - The payment path is built and unit-covered, but no live sandbox payment has
-  completed, and there is no checkout screen. A paid launch needs both.
+  completed. A paid launch needs one.
 - The database layer is strong: 53 of 53 tests pass, including tenant isolation
   across every org-scoped table and salary privacy by role.
-- The new modules (GST, freeze, waitlist, lead pipeline, payroll) are database
-  and RPC only. Staff cannot use them without screens.
+- GST, waitlist and payroll are database and RPC only. Staff cannot use them
+  without screens. Freeze, trials and lost reasons have screens.
 - The live database has not received 0026 to 0030, so the current production data
   does not have these features at all.
 - Manual and offline payments work today and do not depend on any of the

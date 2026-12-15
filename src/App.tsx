@@ -397,6 +397,7 @@ export default function App() {
   const [importRows, setImportRows] = useState<MemberImportRow[]>([])
   const [importFile, setImportFile] = useState("")
   const [modal, setModal] = useState("")
+  const [leadStatus, setLeadStatus] = useState("contacted")
   const [modalError, setModalError] = useState("")
   const [modalBusy, setModalBusy] = useState(false)
   // One id per opened form: pressing Save again after a timeout or error
@@ -2553,7 +2554,10 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                               ? undefined
                               : "No enquiries to update"
                         }
-                        onClick={() => setModal("Update enquiry")}
+                        onClick={() => {
+                          setLeadStatus("contacted")
+                          setModal("Update enquiry")
+                        }}
                       >
                         Update status
                       </Button>
@@ -3489,11 +3493,13 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                 onClick={async () => {
                   if (!profile?.membershipId) return
                   try {
-                    await api.setMembershipStatus(
-                      profile.membershipId,
-                      profile.status === "Frozen" ? "active" : "frozen",
-                    )
-                    notify("Membership status updated")
+                    if (profile.status === "Frozen") {
+                      await api.resumeMembership(profile.membershipId)
+                      notify("Membership unfrozen")
+                    } else {
+                      await api.freezeMembership(profile.membershipId)
+                      notify("Membership frozen")
+                    }
                     reload()
                   } catch (err) {
                     notify(
@@ -3850,20 +3856,27 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Freeze memberships") {
                       const ids = members
-                        .filter((m) => selected.includes(m.memberId ?? "") && m.membershipId)
+                        .filter(
+                          (m) =>
+                            selected.includes(m.memberId ?? "") &&
+                            m.membershipId &&
+                            m.status !== "Frozen",
+                        )
                         .map((m) => m.membershipId as string)
-                      await Promise.all(
-                        ids.map((id) =>
-                          api.setMembershipStatus(
-                            id,
-                            profile?.status === "Frozen" ? "active" : "frozen",
-                          ),
-                        ),
+                      if (!ids.length) throw new Error("None of the selected members can be frozen")
+                      const results = await Promise.allSettled(
+                        ids.map((id) => api.freezeMembership(id)),
                       )
+                      const failed = results.filter((r) => r.status === "rejected")
+                      reload()
+                      if (failed.length === ids.length) throw failed[0].reason
                       setModal("")
                       setSelected([])
-                      notify(`${ids.length} membership(s) updated`)
-                      reload()
+                      notify(
+                        failed.length
+                          ? `${ids.length - failed.length} frozen, ${failed.length} could not be frozen`
+                          : `${ids.length} membership(s) frozen`,
+                      )
                     } else if (modal === "Record payment") {
                       const target = memberById(String(data.get("member") || ""))
                       if (!target?.memberId) throw new Error("Select a member")
@@ -4147,9 +4160,18 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       const enquiryId = String(data.get("enquiry") || "")
                       const target = enquiryList.find((e) => e.id === enquiryId)
                       if (!target) throw new Error("Select an enquiry to update")
-                      await api.updateEnquiry(enquiryId, {
-                        status: String(data.get("status") || "new") as Enquiry["status"],
-                      })
+                      const status = String(data.get("status") || "new") as Enquiry["status"]
+                      if (status === "trial_booked") {
+                        const trialAt = String(data.get("trial_at") || "")
+                        if (!trialAt) throw new Error("Pick the trial date and time")
+                        await api.bookTrial(enquiryId, new Date(trialAt).toISOString())
+                      } else if (status === "lost") {
+                        const reason = String(data.get("lost_reason") || "").trim()
+                        if (!reason) throw new Error("Write why they did not join")
+                        await api.markEnquiryLost(enquiryId, reason)
+                      } else {
+                        await api.updateEnquiry(enquiryId, { status })
+                      }
                       setModal("")
                       notify("Enquiry status updated")
                       setModuleTick((t) => t + 1)
@@ -4730,7 +4752,11 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       <Select name="source" defaultValue="walk_in">
                         <option value="walk_in">Walk-in</option>
                         <option value="referral">Referral</option>
-                        <option value="social">Social media</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="google">Google</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="social">Other social media</option>
                         <option value="website">Website</option>
                         <option value="phone">Phone</option>
                         <option value="other">Other</option>
@@ -4909,9 +4935,9 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                   </>
                 ) : modal === "Freeze memberships" ? (
                   <p>
-                    Freeze {selected.length} selected membership(s)? Frozen
-                    members keep their remaining days and can be unfrozen any
-                    time.
+                    Freeze {selected.length} selected membership(s)? The days
+                    spent frozen are added to the end date when you unfreeze
+                    them from the member's profile.
                   </p>
                 ) : modal === "Edit member" ? (
                   <>
@@ -5060,7 +5086,7 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                       Enquiry
                       <Select name="enquiry" required>
                         <option value="">Select an enquiry…</option>
-                        {enquiryList.map((e) => (
+                        {enquiryList.filter((e) => e.status !== "converted").map((e) => (
                           <option key={e.id} value={e.id}>
                             {e.name} · {e.phone} ·{" "}
                             {e.status.charAt(0).toUpperCase() + e.status.slice(1).replace("_", " ")}
@@ -5070,13 +5096,32 @@ const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.rol
                     </label>
                     <label>
                       New status
-                      <Select name="status" defaultValue="contacted" required>
+                      <Select
+                        name="status"
+                        value={leadStatus}
+                        onChange={(e) => setLeadStatus(e.target.value)}
+                        required
+                      >
                         <option value="new">New — not contacted yet</option>
                         <option value="contacted">Contacted — waiting on a decision</option>
                         <option value="follow_up">Follow up — needs another call</option>
+                        <option value="trial_booked">Trial booked</option>
+                        <option value="trial_done">Trial done</option>
                         <option value="lost">Lost — not joining</option>
                       </Select>
                     </label>
+                    {leadStatus === "trial_booked" && (
+                      <label>
+                        Trial date and time
+                        <Input type="datetime-local" name="trial_at" required />
+                      </label>
+                    )}
+                    {leadStatus === "lost" && (
+                      <label>
+                        Why they did not join
+                        <Input name="lost_reason" maxLength={300} required />
+                      </label>
+                    )}
                     <div className="integration-note">
                       <Icon name="settings" size={15} />
                       This only changes the lead's status in your workspace. No

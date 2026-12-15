@@ -7,6 +7,7 @@ import {
   getMyMeasurements,
   getMyMember,
   getMyMemberships,
+  getMyOpenInvoices,
   getMyPayments,
   getMyWorkoutPlans,
   getMyWorkoutSessions,
@@ -24,11 +25,13 @@ import {
   deleteMyAccount,
   type BookableClass,
   type MyDietPlan,
+  type MyInvoice,
   type MyMeasurement,
   type MyWorkoutPlan,
   type ProgressPhoto,
   type WorkoutSession,
 } from "@/lib/member-api"
+import { onlinePaymentsEnabled, payInvoice } from "@/lib/pay-online"
 import { formatDate, formatMoney } from "@/lib/types"
 import { Badge } from "@/components/kit"
 import { HoldButton } from "@/components/HoldButton"
@@ -67,6 +70,12 @@ export default function Member() {
   // Linked data, loaded after the member row resolves.
   const [memberships, setMemberships] = useState<Awaited<ReturnType<typeof getMyMemberships>>>([])
   const [payments, setPayments] = useState<Awaited<ReturnType<typeof getMyPayments>>>([])
+  const [invoices, setInvoices] = useState<MyInvoice[]>([])
+  const [canPay, setCanPay] = useState(false)
+  const [payingId, setPayingId] = useState<string | null>(null)
+  // Submitted to Razorpay but not yet recorded: hide Pay so nobody pays twice.
+  const [submitted, setSubmitted] = useState<string[]>([])
+  const [payError, setPayError] = useState("")
   const [attendance, setAttendance] = useState<Awaited<ReturnType<typeof getMyAttendance>>>([])
   const [workouts, setWorkouts] = useState<MyWorkoutPlan[]>([])
   const [diets, setDiets] = useState<MyDietPlan[]>([])
@@ -101,7 +110,7 @@ export default function Member() {
     if (!m.data) return
     const orgId = m.data.organization_id
     const id = m.data.id
-    const [ms, ps, att, wo, di, me, ws, cl, ph] = await Promise.all([
+    const [ms, ps, att, wo, di, me, ws, cl, ph, inv, online] = await Promise.all([
       loadList(CACHE.memberships, () => getMyMemberships(orgId, id)),
       loadList(CACHE.payments, () => getMyPayments(orgId, id)),
       loadList(CACHE.attendance, () => getMyAttendance(orgId, id)),
@@ -113,7 +122,12 @@ export default function Member() {
       // Photos need a signed URL per row, so they are never shown from cache:
       // an expired link is worse than an honest empty state.
       getMyProgressPhotos(orgId, id).catch(() => []),
+      // A saved balance could already be paid, so invoices are never cached.
+      getMyOpenInvoices(orgId, id).catch(() => []),
+      onlinePaymentsEnabled(),
     ])
+    setInvoices(inv)
+    setCanPay(online)
     setMemberships(ms)
     setPayments(ps)
     setAttendance(att)
@@ -128,6 +142,20 @@ export default function Member() {
   useEffect(() => {
     void loadMember()
   }, [loadMember])
+
+  const handlePay = async (invoice: MyInvoice) => {
+    setPayError("")
+    setPayingId(invoice.id)
+    try {
+      if ((await payInvoice(invoice)) === "submitted") {
+        setSubmitted((ids) => [...ids, invoice.id])
+      }
+    } catch (e) {
+      setPayError(e instanceof Error ? e.message : "Could not start the payment")
+    } finally {
+      setPayingId(null)
+    }
+  }
 
   // A drained outbox changes server state, so re-read rather than trusting the
   // optimistic screen. Queued writes already left the outbox by this point.
@@ -505,6 +533,43 @@ export default function Member() {
             ))
           )}
         </Section>
+
+        {invoices.length > 0 && (
+          <Section title="To pay">
+            {invoices.map((invoice) => (
+              <div className="mb-row" key={invoice.id}>
+                <span>
+                  {invoice.invoice_number}
+                  {invoice.due_on ? ` · due ${formatDate(invoice.due_on)}` : ""}
+                </span>
+                <strong>
+                  {formatMoney(invoice.balance_minor)}{" "}
+                  {submitted.includes(invoice.id) ? (
+                    <Badge>Confirming</Badge>
+                  ) : (
+                    canPay && (
+                      <button
+                        className="btn"
+                        disabled={payingId !== null}
+                        onClick={() => void handlePay(invoice)}
+                      >
+                        {payingId === invoice.id ? "Opening…" : "Pay now"}
+                      </button>
+                    )
+                  )}
+                </strong>
+              </div>
+            ))}
+            {submitted.length > 0 && (
+              <p className="mb-muted" role="status">
+                Payment sent. It appears under Payments once Razorpay confirms it
+                to your gym. Please do not pay again.
+              </p>
+            )}
+            {!canPay && <p className="mb-muted">Pay at your gym's front desk.</p>}
+            {payError && <p className="mb-error" role="alert">{payError}</p>}
+          </Section>
+        )}
 
         <Section title="Payments">
           {payments.length === 0 ? (

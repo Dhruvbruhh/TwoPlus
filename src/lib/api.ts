@@ -533,15 +533,36 @@ export async function listRenewals(
   return (data ?? []) as MembershipRenewal[];
 }
 
-export async function setMembershipStatus(
-  membershipId: string,
-  status: "active" | "frozen" | "cancelled" | "expired",
-): Promise<void> {
-  const { error } = await getSupabase()
-    .from("member_memberships")
-    .update({ status })
-    .eq("id", membershipId);
-  throwIf(error, "Could not update the membership status");
+// Freezing records the date, so resuming can add the paused days back to the
+// end date (0028). Writing the status directly would cost the member those days.
+export async function freezeMembership(membershipId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("freeze_membership", {
+    p_membership_id: membershipId,
+  });
+  if (missingFunction(error)) {
+    throw err("Freezing needs migration 0028, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not freeze the membership");
+}
+
+export async function resumeMembership(membershipId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("resume_membership", {
+    p_membership_id: membershipId,
+  });
+  if (missingFunction(error)) {
+    throw err("Unfreezing needs migration 0028, which has not been applied to this database yet.");
+  }
+  // 22000: frozen before 0028, so there is no freeze date to count days from.
+  if (error?.code === "22000") {
+    const { error: updateError } = await getSupabase()
+      .from("member_memberships")
+      .update({ status: "active" })
+      .eq("id", membershipId)
+      .eq("status", "frozen");
+    throwIf(updateError, "Could not unfreeze the membership");
+    return;
+  }
+  throwIf(error, "Could not unfreeze the membership");
 }
 
 // Staff-only notes. RLS restricts both read and write to owner and manager, so
@@ -814,6 +835,28 @@ export async function updateEnquiry(
     .update(patch)
     .eq("id", enquiryId);
   throwIf(error, "Could not update the enquiry");
+}
+
+export async function bookTrial(enquiryId: string, trialAt: string): Promise<void> {
+  const { error } = await getSupabase().rpc("book_trial", {
+    p_enquiry_id: enquiryId,
+    p_trial_at: trialAt,
+  });
+  if (missingFunction(error)) {
+    throw err("Booking a trial needs migration 0029, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not book the trial");
+}
+
+export async function markEnquiryLost(enquiryId: string, reason: string): Promise<void> {
+  const { error } = await getSupabase().rpc("mark_enquiry_lost", {
+    p_enquiry_id: enquiryId,
+    p_reason: reason,
+  });
+  if (missingFunction(error)) {
+    throw err("Saving a lost reason needs migration 0029, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not mark the enquiry lost");
 }
 
 // Creates (or re-links) the member, assigns the optional plan and marks the
