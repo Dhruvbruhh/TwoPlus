@@ -282,6 +282,9 @@ export type ClassBookingRow = {
   member: { first_name: string; last_name: string } | null;
 };
 
+/** One place in a class queue, oldest first. */
+export type WaitlistRow = { id: string; class_id: string; member_id: string };
+
 export type Expense = {
   id: string;
   organization_id: string;

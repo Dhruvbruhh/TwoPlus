@@ -17,6 +17,7 @@ import type {
   GymClass,
   Invoice,
   InvoiceListRow,
+  WaitlistRow,
   Member,
   MemberInternalNote,
   MemberMembership,
@@ -1143,6 +1144,46 @@ export async function listClassBookings(
         .range(from, to),
     "Could not load class bookings",
   );
+}
+
+// The whole gym's queue, oldest first. Empty until migration 0028 is applied, so
+// the class list still loads.
+export async function listClassWaitlist(orgId: string): Promise<WaitlistRow[]> {
+  const { data, error } = await getSupabase()
+    .from("class_waitlist")
+    .select("id, class_id, member_id")
+    .eq("organization_id", orgId)
+    .order("created_at", { ascending: true })
+    .order("id")
+    .limit(1000);
+  if (error?.code === "PGRST205" || error?.code === "42P01") return [];
+  throwIf(error, "Could not load the waitlist");
+  return (data ?? []) as WaitlistRow[];
+}
+
+export async function addToClassWaitlist(classId: string, memberId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("add_to_class_waitlist", {
+    p_class_id: classId,
+    p_member_id: memberId,
+  });
+  if (missingFunction(error)) {
+    throw err(
+      "That class is full. The waitlist needs migration 0037, which has not been applied to this database yet.",
+    );
+  }
+  throwIf(error, "Could not add the member to the waitlist");
+}
+
+export async function removeFromClassWaitlist(waitlistId: string): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("class_waitlist")
+    .delete()
+    .eq("id", waitlistId)
+    .select("id");
+  throwIf(error, "Could not change the waitlist");
+  if (!data?.length) {
+    throw err("That member is no longer waiting, or your role cannot change the waitlist.");
+  }
 }
 
 // Cancelled rows are flipped rather than deleted, so a member who drops out and

@@ -14,22 +14,22 @@ production-readiness pass that started from `docs/BASELINE-AUDIT.md`.
 | `51e5f43` | Membership freeze/resume and class waitlist with promotion |
 | `f6dadc5` | Lead pipeline (follow-ups, trials, lost reasons, funnel) and private payroll |
 
-The payroll and GST screens and the Pay now checkout were added afterwards.
+The payroll, GST and waitlist screens and the Pay now checkout were added afterwards.
 
-Migrations added: 0026 to 0036. Existing migrations were not
+Migrations added: 0026 to 0037. Existing migrations were not
 edited.
 
 ## What was tested
 
 | Check | Result |
 | --- | --- |
-| `npm run test:db` (all migrations, PGlite) | 89 tests, 89 pass, 0 fail |
+| `npm run test:db` (all migrations, PGlite) | 92 tests, 92 pass, 0 fail |
 | `npm run build` (tsc + vite) | pass |
 | `npm test` (Playwright) | not run, needs live credentials and a dev server |
 | `npm run test:unit` | 41 tests, 41 pass, 0 fail |
 | `npm run lint` | not run in this pass |
 
-The 89 database tests include the new isolation, gateway, GST, lifecycle, lead
+The 92 database tests include the new isolation, gateway, GST, lifecycle, lead
 and payroll suites. `docs/TESTING.md` lists each file and what it proves.
 
 ## Credentials required for launch
@@ -49,7 +49,7 @@ Names only. Values are never in this repo.
 - Online payments are not proven. The member page can open Razorpay Checkout,
   but no sandbox order or payment has been completed.
 - A double payment on two open checkouts is possible and needs a manual refund.
-- Migrations 0026 to 0036 are not on the live database. Branch isolation is not
+- Migrations 0026 to 0037 are not on the live database. Branch isolation is not
   implemented. The custom domain is not attached.
 - Playwright has not run on this pass, so no browser flow is proven by a test.
 
@@ -62,11 +62,11 @@ Why:
 
 - The payment path is built and unit-covered, but no live sandbox payment has
   completed. A paid launch needs one.
-- The database layer is strong: 89 of 89 tests pass, including tenant isolation
+- The database layer is strong: 92 of 92 tests pass, including tenant isolation
   across every org-scoped table and salary privacy by role.
-- The class waitlist is database and RPC only. Staff cannot use it without a
-  screen. GST, payroll, freeze, trials and lost reasons have screens.
-- The live database has not received 0026 to 0036, so the current production data
+- Follow-up history and the lead funnel are database and RPC only. GST, payroll,
+  waitlist, freeze, trials and lost reasons have screens.
+- The live database has not received 0026 to 0037, so the current production data
   does not have these features at all.
 - Manual and offline payments work today and do not depend on any of the
   unproven parts, so a supervised pilot can run now.

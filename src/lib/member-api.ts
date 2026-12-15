@@ -572,6 +572,8 @@ export type BookableClass = {
   booked: number;
   /** The caller's booking id when they hold a seat, otherwise null. */
   my_booking: string | null;
+  /** The caller's place in the queue, 0 when not waiting, null before migration 0037. */
+  my_place: number | null;
 };
 
 export async function getBookableClasses(
@@ -613,6 +615,11 @@ export async function getBookableClasses(
     ]),
   );
 
+  const { data: places, error: placesError } = await getSupabase().rpc("my_class_waitlist");
+  const placeOf = new Map(
+    ((places ?? []) as { class_id: string; place: number }[]).map((p) => [p.class_id, p.place]),
+  );
+
   return rows.map((r) => {
     const mine = r.bookings.find((b) => b.member_id === memberId && b.status === "booked");
     return {
@@ -625,6 +632,7 @@ export async function getBookableClasses(
       trainer: r.trainer?.name ?? null,
       booked: taken.get(r.id) ?? 0,
       my_booking: mine?.id ?? null,
+      my_place: placesError ? null : (placeOf.get(r.id) ?? 0),
     };
   });
 }
@@ -639,6 +647,16 @@ export async function cancelClassBooking(classId: string): Promise<void> {
     p_class_id: classId,
   });
   throwIf(error, "Could not cancel that booking");
+}
+
+export async function joinClassWaitlist(classId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("join_class_waitlist", { p_class_id: classId });
+  throwIf(error, "Could not join the waitlist");
+}
+
+export async function leaveClassWaitlist(classId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("leave_class_waitlist", { p_class_id: classId });
+  throwIf(error, "Could not leave the waitlist");
 }
 
 // --- Progress photos -------------------------------------------------------

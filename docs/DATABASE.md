@@ -44,6 +44,7 @@ hand. Apply, backup and rollback steps are in `OPERATIONS.md` and
 | 0034_gym_today | "Today" is the gym's calendar day |
 | 0035_staff_invites | Staff sign-in by emailed invite with a role |
 | 0036_phone_key | One phone number matches however it was typed |
+| 0037_waitlist_desk | Any cancelled seat goes to the next member waiting; staff add and remove; members see their place |
 
 ## Tenant model
 

@@ -17,6 +17,8 @@ import {
   getBookableClasses,
   bookClass,
   cancelClassBooking,
+  joinClassWaitlist,
+  leaveClassWaitlist,
   getMyProgressPhotos,
   uploadProgressPhoto,
   deleteProgressPhoto,
@@ -402,6 +404,20 @@ export default function Member() {
                 .catch((err) =>
                   window.alert(err instanceof Error ? err.message : "Could not cancel that booking"),
                 )
+                .finally(() => setBusyClass(null))
+            }}
+            onWaitlist={(id, join) => {
+              if (!member) return
+              setBusyClass(id)
+              // Not queued offline: a place in line is only real once the gym has it.
+              void (join ? joinClassWaitlist(id) : leaveClassWaitlist(id))
+                // Reload either way: "still has seats" means this list is out of date.
+                .catch((err) =>
+                  window.alert(err instanceof Error ? err.message : "Could not change the waitlist"),
+                )
+                .then(() => getBookableClasses(member.organization_id, member.id))
+                .then(setClasses)
+                .catch(() => {})
                 .finally(() => setBusyClass(null))
             }}
           />

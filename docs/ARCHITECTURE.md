@@ -26,7 +26,7 @@ server of our own.
   and their own role check. Examples: `create_member`, `record_payment`,
   `create_invoice`, `convert_enquiry`, `freeze_membership`, `schedule_follow_up`,
   `generate_payroll`.
-- Schema is in `supabase/migrations/`, 0001 to 0036. See `DATABASE.md`.
+- Schema is in `supabase/migrations/`, 0001 to 0037. See `DATABASE.md`.
 
 ## Cloudflare Worker `gymos`
 

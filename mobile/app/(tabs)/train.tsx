@@ -12,6 +12,8 @@ import {
   getActiveDietPlan,
   getActiveWorkoutPlan,
   getClassSeats,
+  getMyWaitlist,
+  setWaiting,
   getMyBookings,
   getRecentSessions,
   getRecentSets,
@@ -81,7 +83,7 @@ export default function TrainScreen() {
   const state = useAsync(
     async () => {
       if (!member) return null;
-      const [plan, diet, sessions, classes, bookings, seats, recentSets] = await Promise.all([
+      const [plan, diet, sessions, classes, bookings, seats, recentSets, waits] = await Promise.all([
         getActiveWorkoutPlan(member.id),
         getActiveDietPlan(member.id),
         getRecentSessions(member.id, 40),
@@ -89,8 +91,9 @@ export default function TrainScreen() {
         getMyBookings(member.id),
         getClassSeats(),
         getRecentSets(member.id, 20),
+        getMyWaitlist(),
       ]);
-      return { plan, diet, sessions, classes, bookings, seats, recentSets };
+      return { plan, diet, sessions, classes, bookings, seats, recentSets, waits };
     },
     [member?.id, member?.organization_id],
     member ? `train:${member.id}` : undefined,
@@ -132,7 +135,7 @@ export default function TrainScreen() {
   const firstBookableId = useMemo(
     () =>
       (state.data?.classes ?? []).find((c) => {
-        const taken = state.data?.seats.get(c.id) ?? 0;
+        const taken = state.data?.seats[c.id] ?? 0;
         const full = c.capacity != null && taken >= c.capacity;
         return !full && !bookedIds.has(c.id) && !requestedIds.has(c.id) && !cancelRequestedIds.has(c.id);
       })?.id,
@@ -197,6 +200,25 @@ export default function TrainScreen() {
     } finally {
       setBusyClass(null);
     }
+  }
+
+  // Never queued offline: a place in line is only real once the gym has it.
+  async function toggleWaiting(classId: string, join: boolean) {
+    setBusyClass(classId);
+    try {
+      await setWaiting(classId, join);
+      haptic.success();
+    } catch (e) {
+      haptic.warning();
+      const message = e instanceof Error ? e.message : "Try again in a moment.";
+      Alert.alert(
+        join ? "Could not join the waitlist" : "Could not leave the waitlist",
+        isNetworkError(message) ? "You are offline. Try again when you reconnect." : message,
+      );
+    }
+    // Refresh on failure too: "still has seats" means this list is out of date.
+    await state.refresh();
+    setBusyClass(null);
   }
 
   return (
@@ -404,8 +426,10 @@ export default function TrainScreen() {
             const booked = bookedIds.has(c.id);
             const requested = requestedIds.has(c.id);
             const cancelRequested = cancelRequestedIds.has(c.id);
-            const taken = state.data?.seats.get(c.id) ?? 0;
+            const taken = state.data?.seats[c.id] ?? 0;
             const full = c.capacity != null && taken >= c.capacity && !booked && !requested;
+            const place = booked ? 0 : (state.data?.waits?.[c.id] ?? 0);
+            const canJoin = full && !place && !!state.data?.waits;
             return (
               <Card key={c.id}>
                 <Row style={{ justifyContent: "space-between" }}>
@@ -418,6 +442,7 @@ export default function TrainScreen() {
                     {c.capacity != null ? (
                       <T variant="caption" tone="faint" style={{ marginTop: 4 }}>
                         {taken} of {c.capacity} booked
+                        {place ? ` · you are number ${place} on the waitlist` : ""}
                       </T>
                     ) : null}
                   </View>
@@ -435,15 +460,19 @@ export default function TrainScreen() {
                       ? "Cancel request"
                       : booked
                         ? "Cancel booking"
-                        : full
-                          ? "Class full"
-                          : "Book a spot"
+                        : place
+                          ? "Leave waitlist"
+                          : canJoin
+                            ? "Join waitlist"
+                            : full
+                              ? "Class full"
+                              : "Book a spot"
                   }
                   variant={c.id === firstBookableId ? "primary" : "secondary"}
                   compact
-                  disabled={full}
+                  disabled={full && !place && !canJoin}
                   loading={busyClass === c.id}
-                  onPress={() => toggleClass(c.id)}
+                  onPress={() => (place || canJoin ? toggleWaiting(c.id, !place) : toggleClass(c.id))}
                   style={{ marginTop: space.md }}
                 />
                 {requested ? (

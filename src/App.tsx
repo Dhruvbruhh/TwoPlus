@@ -6,6 +6,7 @@ import { SummaryBoard } from "@/components/SummaryBoard"
 import { CoachHome } from "@/components/CoachHome"
 import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
 import { HoldButton } from "@/components/HoldButton"
+import { ClassWaitlist } from "@/components/ClassWaitlist"
 import { GstSettings, InvoiceBill, PlanGstFields } from "@/components/Gst"
 import { Payroll } from "@/components/Payroll"
 import { planGst } from "@/lib/gst"
@@ -63,6 +64,7 @@ import {
   type FitnessMeasurement,
   type GymClass,
   type InvoiceListRow,
+  type WaitlistRow,
   type MembershipPlan,
   type MembershipRenewal,
   type MemberInternalNote,
@@ -446,6 +448,8 @@ export default function App() {
   const [billNumber, setBillNumber] = useState("")
   const [classes, setClasses] = useState<GymClass[]>([])
   const [classBookings, setClassBookings] = useState<ClassBookingRow[]>([])
+  const [waitlist, setWaitlist] = useState<WaitlistRow[]>([])
+  const [openClassId, setOpenClassId] = useState("")
   // Contents of the plan whose Details modal is open. Keyed by plan name so a
   // slow fetch for one plan can never render under another plan's heading.
   const [planDetail, setPlanDetail] = useState<{ name: string; lines: string[] } | null>(null)
@@ -656,15 +660,41 @@ export default function App() {
 
   // Refetch rather than patching local state, so the class count and the
   // attendee list can never drift apart.
+  const memberName = (id: string) => members.find((m) => m.memberId === id)?.name ?? "Member"
+
+  const removeWaiting = async (id: string) => {
+    try {
+      await api.removeFromClassWaitlist(id)
+      notify("Removed from the waitlist")
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not change the waitlist")
+    }
+    setModuleTick((t) => t + 1)
+  }
+
   const updateBooking = async (
     bookingId: string,
     status: "booked" | "attended" | "cancelled",
   ) => {
     try {
+      const booking = classBookings.find((b) => b.id === bookingId)
       await api.setClassBookingStatus(bookingId, status)
+      const waiting = waitlist.filter((w) => w.class_id === booking?.class_id)
+      // The database picks who moves up, so read the result instead of guessing.
+      const movedUp =
+        status === "cancelled" && waiting.length && org
+          ? (await api.listClassBookings(org.organization.id)).find(
+              (b) =>
+                b.class_id === booking?.class_id &&
+                b.status === "booked" &&
+                waiting.some((w) => w.member_id === b.member_id),
+            )
+          : undefined
       notify(
         status === "cancelled"
-          ? "Seat released"
+          ? movedUp
+            ? `Seat given to ${memberName(movedUp.member_id)} from the waitlist`
+            : "Seat released"
           : status === "attended"
             ? "Marked attended"
             : "Marked booked",
@@ -1196,9 +1226,10 @@ export default function App() {
             ]),
           }))
         } else if (active === "Classes & PT") {
-          const [allRows, bookings] = await Promise.all([
+          const [allRows, bookings, waiting] = await Promise.all([
             api.listClasses(orgId),
             api.listClassBookings(orgId),
+            api.listClassWaitlist(orgId),
           ])
           // A trainer sees the classes they are assigned to, matched through
           // staff.user_id. Owners, managers and front desk still see everything.
@@ -1213,6 +1244,11 @@ export default function App() {
                 : []
           setClasses(rows)
           setClassBookings(bookings)
+          setWaitlist(waiting)
+          const waitingFor = (id: string) => {
+            const count = waiting.filter((w) => w.class_id === id).length
+            return count ? ` (${count} waiting)` : ""
+          }
           const fmt = (iso: string) =>
             new Date(iso).toLocaleString("en-IN", {
               day: "2-digit",
@@ -1230,7 +1266,7 @@ export default function App() {
                 bookings.filter(
                   (b) => b.class_id === r.id && b.status !== "cancelled",
                 ).length
-              } / ${r.capacity}`,
+              } / ${r.capacity}${waitingFor(r.id)}`,
               r.status.charAt(0).toUpperCase() + r.status.slice(1),
             ]),
           }))
@@ -1640,8 +1676,13 @@ export default function App() {
 const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.role)
 const openBill = invoices.find((i) => i.invoice_number === billNumber)
 // An invoice row opens its bill; every other row opens the plain details.
-const openRow = (name: string) =>
-  active === "Invoices" ? setBillNumber(name) : setModal(`Details: ${name}`)
+const openRow = (row: string[]) => {
+  if (active === "Invoices") return setBillNumber(row[0])
+  // Classes repeat by name, so remember which session was clicked.
+  if (active === "Classes & PT")
+    setOpenClassId(classes[(records[active] || []).indexOf(row)]?.id ?? "")
+  setModal(`Details: ${row[0]}`)
+}
   const chooseImportFile = async (file: File) => {
     setImportFile(file.name)
     setModalError("")
@@ -2809,7 +2850,7 @@ const openRow = (name: string) =>
                                 {j === 0 ? (
                                   <button
                                     className="table-name"
-                                    onClick={() => openRow(r[0])}
+                                    onClick={() => openRow(r)}
                                   >
                                     {c}
                                   </button>
@@ -2827,7 +2868,7 @@ const openRow = (name: string) =>
                               <button
                                 className="row-more"
                                 aria-label={`View ${r[0]}`}
-                                onClick={() => openRow(r[0])}
+                                onClick={() => openRow(r)}
                               >
                                 ···
                               </button>
@@ -3671,23 +3712,9 @@ const openRow = (name: string) =>
                   <>
                     <Title>Booked members</Title>
                     {(() => {
-                      // The modal is keyed by name, so a repeated class name
-                      // (e.g. a weekly 6am yoga) cannot be narrowed to one
-                      // session. Say so instead of showing another day's list.
-                      const matches = classes.filter(
-                        (c) => c.name === modal.slice(9),
-                      )
-                      if (matches.length !== 1)
-                        return (
-                          <p className="muted">
-                            {matches.length > 1
-                              ? `${matches.length} sessions share this name. Bookings are listed per session once class names are unique.`
-                              : "No bookings for this class."}
-                          </p>
-                        )
                       const booked = classBookings.filter(
                         (b) =>
-                          b.class_id === matches[0].id &&
+                          b.class_id === openClassId &&
                           b.status !== "cancelled",
                       )
                       if (!booked.length)
@@ -3738,6 +3765,12 @@ const openRow = (name: string) =>
                         </div>
                       ))
                     })()}
+                    <ClassWaitlist
+                      rows={waitlist.filter((w) => w.class_id === openClassId)}
+                      nameOf={memberName}
+                      canEdit={canWrite}
+                      onRemove={(id) => void removeWaiting(id)}
+                    />
                   </>
                 )}
                 <p className="muted">Saved to your workspace.</p>
@@ -4039,13 +4072,19 @@ const openRow = (name: string) =>
                       // shortcut: capacity is checked in the browser, so two
                       // simultaneous bookings can both pass; a DB trigger is the
                       // real fix if overbooking ever happens.
-                      if (!alreadyOn && target && taken >= target.capacity)
+                      const full = !alreadyOn && !!target && taken >= target.capacity
+                      if (full && data.get("full") !== "waitlist")
                         throw new Error(
                           `${target.name} is full (${taken} of ${target.capacity} seats)`,
                         )
-                      await api.bookMemberIntoClass(orgId, classId, memberId)
+                      if (full) await api.addToClassWaitlist(classId, memberId)
+                      else await api.bookMemberIntoClass(orgId, classId, memberId)
                       setModal("")
-                      notify("Member booked into the class")
+                      notify(
+                        full
+                          ? "Class is full. Member added to the waitlist"
+                          : "Member booked into the class",
+                      )
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Add branch") {
                       await api.createBranch(orgId, {
@@ -4885,6 +4924,13 @@ const openRow = (name: string) =>
                             {memberOption(m)}
                           </option>
                         ))}
+                      </Select>
+                    </label>
+                    <label>
+                      If the class is full
+                      <Select name="full" defaultValue="waitlist">
+                        <option value="waitlist">Add them to the waitlist</option>
+                        <option value="stop">Don't add them</option>
                       </Select>
                     </label>
                     <p>

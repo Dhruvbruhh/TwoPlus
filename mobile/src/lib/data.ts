@@ -284,11 +284,28 @@ export async function getMyBookings(memberId: string) {
   );
 }
 
-/** Seats taken per class, computed server-side by the 0013 RPC. */
-export async function getClassSeats() {
+/**
+ * Seats taken per class, computed server-side by the 0013 RPC. A plain object,
+ * not a Map: screens save this offline as JSON, which turns a Map into {}.
+ */
+export async function getClassSeats(): Promise<Record<string, number>> {
   const { data, error } = await supabase.rpc("class_seats");
-  if (error) return new Map<string, number>();
-  return new Map((data as { class_id: string; booked: number }[]).map((r) => [r.class_id, r.booked]));
+  if (error) return {};
+  return Object.fromEntries((data as { class_id: string; booked: number }[]).map((r) => [r.class_id, r.booked]));
+}
+
+/** My place in each queue I am in, or null before migration 0037 is applied. */
+export async function getMyWaitlist(): Promise<Record<string, number> | null> {
+  const { data, error } = await supabase.rpc("my_class_waitlist");
+  if (error) return null;
+  return Object.fromEntries((data as { class_id: string; place: number }[]).map((r) => [r.class_id, r.place]));
+}
+
+export async function setWaiting(classId: string, join: boolean) {
+  const { error } = await supabase.rpc(join ? "join_class_waitlist" : "leave_class_waitlist", {
+    p_class_id: classId,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function bookClass(classId: string) {

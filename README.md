@@ -267,7 +267,7 @@ and the document says so where it matters.
 The production docs set:
 
 - `docs/ARCHITECTURE.md` - surfaces, backend and data flows
-- `docs/DATABASE.md` - migrations 0001 to 0036, tenant model, roles
+- `docs/DATABASE.md` - migrations 0001 to 0037, tenant model, roles
 - `docs/SECURITY.md` - RLS, service-role use, payment boundary, salary privacy
 - `docs/INTEGRATIONS.md` - what is built, what is not, credential names
 - `docs/TESTING.md` - test commands and what each file proves

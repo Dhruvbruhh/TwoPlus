@@ -135,3 +135,58 @@ test("a member of the other gym cannot waitlist; leaving removes the row", async
   await rpc(U.member2, "leave_class_waitlist", { p_class_id: cls.id });
   assert.equal((await admin(db, "select count(*)::int n from class_waitlist where class_id = $1", [cls.id])).rows[0].n, 0);
 });
+
+const bookedIn = async (cls) =>
+  (await admin(db, "select member_id from class_bookings where class_id = $1 and status = 'booked'", [cls.id])).rows.map((r) => r.member_id);
+const waitingFor = async (cls) =>
+  (await admin(db, "select member_id from class_waitlist where class_id = $1 order by created_at, id", [cls.id])).rows.map((r) => r.member_id);
+const staffSet = (who, cls, memberId, status) =>
+  rows(who, "update class_bookings set status = $3 where class_id = $1 and member_id = $2 returning id", [cls.id, memberId, status]);
+
+test("0037: a seat cancelled by staff goes to the first in line, sign-in or not", async () => {
+  const cls = await fullClass("Yoga");
+  const desk = (await rpc(U.recepA, "create_member", { p_organization_id: G.A.id, p_first_name: "Desk", p_phone: "9000000077" }))[0];
+  await rpc(U.member1, "book_class", { p_class_id: cls.id });
+  const add = () => rpc(U.recepA, "add_to_class_waitlist", { p_class_id: cls.id, p_member_id: desk.id });
+  await add();
+  await add(); // a double tap keeps one place
+  await rpc(U.member2, "join_class_waitlist", { p_class_id: cls.id });
+  assert.deepEqual(await waitingFor(cls), [desk.id, G.m2.id]);
+  assert.equal((await rpc(U.member2, "my_class_waitlist", {})).find((r) => r.class_id === cls.id).place, 2);
+
+  assert.equal((await staffSet(U.recepA, cls, G.m1.id, "cancelled")).length, 1);
+  assert.deepEqual(await bookedIn(cls), [desk.id]);
+  assert.deepEqual(await waitingFor(cls), [G.m2.id]);
+  assert.equal((await rpc(U.member2, "my_class_waitlist", {})).find((r) => r.class_id === cls.id).place, 1);
+});
+
+test("0037: no promotion once the class has started; a booked member leaves the queue", async () => {
+  const cls = await fullClass("Pilates");
+  await rpc(U.member1, "book_class", { p_class_id: cls.id });
+  await rpc(U.member2, "join_class_waitlist", { p_class_id: cls.id });
+  await admin(db, "update classes set starts_at = now() - interval '1 minute' where id = $1", [cls.id]);
+  await staffSet(U.recepA, cls, G.m1.id, "cancelled");
+  assert.deepEqual(await bookedIn(cls), []);
+  assert.deepEqual(await waitingFor(cls), [G.m2.id]);
+  await rows(U.recepA, "insert into class_bookings (organization_id, class_id, member_id, status) values ($1,$2,$3,'booked') returning id", [G.A.id, cls.id, G.m2.id]);
+  assert.deepEqual(await waitingFor(cls), []);
+});
+
+test("0037: who can change a queue", async () => {
+  const cls = await fullClass("HIIT");
+  const add = (who, memberId) => rpc(who, "add_to_class_waitlist", { p_class_id: cls.id, p_member_id: memberId });
+  await assert.rejects(add(U.recepA, G.m2.id), /still has seats/);
+  await rpc(U.member1, "book_class", { p_class_id: cls.id });
+  await assert.rejects(add(U.recepA, G.m1.id), /already has a seat/);
+  await assert.rejects(add(U.recepA, G.m3.id), /active member of this gym/);
+  for (const who of [U.ownerB, U.member2]) await assert.rejects(add(who, G.m2.id), (e) => e.code === "42501");
+  await add(U.trainerA, G.m2.id);
+
+  const remove = (who) => rows(who, "delete from class_waitlist where class_id = $1 returning id", [cls.id]);
+  assert.equal((await remove(U.ownerB)).length, 0);
+  assert.equal((await remove(U.member1)).length, 0);
+  // Nobody can write a better place for themselves, and the helper is private.
+  await denied(rows(U.recepA, "insert into class_waitlist (organization_id, class_id, member_id, created_at) values ($1,$2,$3,'2020-01-01') returning id", [G.A.id, cls.id, G.m1.id]));
+  await denied(rpc(U.ownerA, "promote_class_waitlist", { p_class_id: cls.id }));
+  assert.equal((await remove(U.recepA)).length, 1);
+});

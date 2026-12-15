@@ -5,7 +5,7 @@ The Worker deploy steps and the Cloudflare setup are in
 
 ## 1. Apply migrations
 
-The owner applies `0026` to `0036` to the Supabase project. This needs the
+The owner applies `0026` to `0037` to the Supabase project. This needs the
 database credentials and an access token, which are not on this machine.
 
 ```bash

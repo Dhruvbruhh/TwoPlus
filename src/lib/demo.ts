@@ -21,6 +21,7 @@ import type {
   GymClass,
   Invoice,
   InvoiceListRow,
+  WaitlistRow,
   Member,
   MemberInternalNote,
   MemberMembership,
@@ -140,6 +141,7 @@ type DemoStore = {
   payroll: PayrollEntry[];
   classes: GymClass[];
   bookings: ClassBookingRow[];
+  waitlist: WaitlistRow[];
   expenses: Expense[];
   roster: OrgMemberRow[];
   invites: StaffInvite[];
@@ -587,6 +589,7 @@ function gym(): DemoStore {
     payroll: [],
     classes,
     bookings,
+    waitlist: [{ id: "wait-1", class_id: "class-5", member_id: "member-2" }],
     expenses,
     roster,
     invites: [],
@@ -982,6 +985,7 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
   async bookMemberIntoClass(_orgId: string, classId: string, memberId: string) {
     const existing = gym().bookings.find((b) => b.class_id === classId && b.member_id === memberId);
     const member = gym().members.find((m) => m.id === memberId);
+    gym().waitlist = gym().waitlist.filter((w) => w.class_id !== classId || w.member_id !== memberId);
     if (existing) {
       existing.status = "booked";
       return;
@@ -998,6 +1002,19 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     const booking = gym().bookings.find((b) => b.id === bookingId);
     if (!booking) throw new Error("That booking no longer exists");
     booking.status = status;
+    // Mirrors the 0037 trigger: a freed seat goes to the first member waiting.
+    const next = gym().waitlist.find((w) => w.class_id === booking.class_id);
+    if (status === "cancelled" && next) await demoApi.bookMemberIntoClass(ORG_ID, next.class_id, next.member_id);
+  },
+  async listClassWaitlist(_orgId: string) {
+    return [...gym().waitlist];
+  },
+  async addToClassWaitlist(classId: string, memberId: string) {
+    if (gym().waitlist.some((w) => w.class_id === classId && w.member_id === memberId)) return;
+    gym().waitlist.push({ id: id("wait"), class_id: classId, member_id: memberId });
+  },
+  async removeFromClassWaitlist(waitlistId: string) {
+    gym().waitlist = gym().waitlist.filter((w) => w.id !== waitlistId);
   },
   async listBranches() {
     return [gym().branch];

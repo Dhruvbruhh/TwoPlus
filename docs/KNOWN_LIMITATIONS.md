@@ -19,8 +19,8 @@ NO-GO for paid public launch.
 
 ## Features without a UI
 
-- Class waitlist, the follow-up history table and the lead funnel exist as tables
-  and RPCs. Their screens are not built.
+- The follow-up history table and the lead funnel exist as tables and RPCs.
+  Their screens are not built.
 - Freeze and unfreeze need migration 0028; trial and lost reason need 0029.
   Until those are applied the buttons show an error and change nothing.
 - Memberships frozen before 0028 have no freeze date, so unfreezing them adds no
@@ -28,6 +28,17 @@ NO-GO for paid public launch.
 - Payroll needs migration 0030. Commission is typed in by hand, not calculated.
   Payroll is not added to Expenses or Reports. An approved entry cannot be
   reopened from the screen. Staff cannot see their own payslip in the app yet.
+
+## Class waitlist
+
+- Needs migration 0037. Until then members see "Full" as before and staff cannot
+  add anyone to a waitlist.
+- Nobody is messaged when they get a seat. Staff see who moved up and tell them;
+  members see it when they next open the app.
+- A seat freed by deleting an account, or by marking a booking attended, is not
+  passed on. Only a cancelled seat is.
+- The phone app needs a new release before its members can join a waitlist. That
+  part is type-checked but has not been run on a device.
 
 ## GST
 
@@ -66,5 +77,5 @@ NO-GO for paid public launch.
 
 ## Deployment
 
-- Migrations 0026 to 0036 are not applied to the live database.
+- Migrations 0026 to 0037 are not applied to the live database.
 - The custom domain is not on the Worker.
