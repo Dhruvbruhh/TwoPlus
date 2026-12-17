@@ -21,18 +21,14 @@ NO-GO for paid public launch.
 
 - The follow-up history table and the lead funnel exist as tables and RPCs.
   Their screens are not built.
-- Freeze and unfreeze need migration 0028; trial and lost reason need 0029.
-  Until those are applied the buttons show an error and change nothing.
 - Memberships frozen before 0028 have no freeze date, so unfreezing them adds no
   days. Correct the end date by hand.
-- Payroll needs migration 0030. Commission is typed in by hand, not calculated.
+- Payroll commission is typed in by hand, not calculated.
   Payroll is not added to Expenses or Reports. An approved entry cannot be
   reopened from the screen. Staff cannot see their own payslip in the app yet.
 
 ## Class waitlist
 
-- Needs migration 0037. Until then members see "Full" as before and staff cannot
-  add anyone to a waitlist.
 - Nobody is messaged when they get a seat. Staff see who moved up and tell them;
   members see it when they next open the app.
 - A seat freed by deleting an account, or by marking a booking attended, is not
@@ -42,7 +38,6 @@ NO-GO for paid public launch.
 
 ## GST
 
-- Needs migration 0027. Until then, saving a GSTIN says so and changes nothing.
 - GST is a second step after raising an invoice, for owner, manager and finance.
   An invoice raised by a receptionist has no GST until one of them adds it.
 - The split always uses CGST and SGST, because fitness services are supplied
@@ -77,5 +72,5 @@ NO-GO for paid public launch.
 
 ## Deployment
 
-- Migrations 0026 to 0037 are not applied to the live database.
+- All migrations 0001 to 0037 are applied to the live database (2026-12-17).
 - The custom domain is not on the Worker.
