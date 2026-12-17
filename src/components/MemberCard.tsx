@@ -28,6 +28,8 @@ type Props = {
   onOpen: (member: MemberCardData) => void;
   onEdit: (member: MemberCardData) => void;
   onArchive: (member: MemberCardData) => void;
+  onCollect?: () => void;
+  onWhatsApp?: () => void;
   /** A coach sees the member record, not money or record management. */
   showDues?: boolean;
   canManage?: boolean;
@@ -49,6 +51,8 @@ export function MemberCard({
   onOpen,
   onEdit,
   onArchive,
+  onCollect,
+  onWhatsApp,
   showDues = true,
   canManage = true,
 }: Props) {
@@ -76,7 +80,7 @@ export function MemberCard({
           onError={() => setPhotoBroken(true)}
         />
       ) : (
-        <span className="member-card-fallback">{initials(member.name)}</span>
+        <span className={`member-card-fallback tone-${member.name.charCodeAt(0) % 5}`}>{initials(member.name)}</span>
       )}
       <div className="member-card-scrim" />
 
@@ -94,7 +98,10 @@ export function MemberCard({
 
       <div className="member-card-front-foot">
         <span>{member.plan}</span>
-        <span>{member.status}</span>
+        <span className="member-card-state" data-status={member.status}>
+          {member.status}
+          {showDues && hasDues && ` · ${member.due} due`}
+        </span>
       </div>
     </div>
   );
@@ -159,6 +166,26 @@ export function MemberCard({
         </button>
         {canManage && (
           <>
+            {showDues && hasDues && onCollect && (
+              <button
+                type="button"
+                className="member-card-action is-collect"
+                aria-label={`Collect ${member.due} from ${member.name}`}
+                onClick={onCollect}
+              >
+                Collect
+              </button>
+            )}
+            {onWhatsApp && (
+              <button
+                type="button"
+                className="member-card-icon"
+                aria-label={`WhatsApp ${member.name}`}
+                onClick={onWhatsApp}
+              >
+                <Icon name="message" size={16} />
+              </button>
+            )}
             <button
               type="button"
               className="member-card-icon"
@@ -172,14 +199,16 @@ export function MemberCard({
             >
               ···
             </button>
-            <input
-              type="checkbox"
-              className="member-card-check"
-              aria-label={`Select ${member.name}`}
-              checked={selected}
-              onChange={onSelect}
-              onClick={stop}
-            />
+            <label className="member-card-select">
+              <input
+                type="checkbox"
+                className="member-card-check"
+                aria-label={`Select ${member.name}`}
+                checked={selected}
+                onChange={onSelect}
+                onClick={stop}
+              />
+            </label>
           </>
         )}
       </div>

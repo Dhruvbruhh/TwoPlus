@@ -19,17 +19,12 @@ type Tab = {
 const OWNER_TABS: Tab[] = [
   { label: "Home", icon: "dashboard", match: ["Overview"], target: "Overview" },
   { label: "Members", icon: "members", match: ["Members"], target: "Members" },
+  { label: "Check-in", icon: "checkin", match: ["Attendance"], target: "Attendance" },
   {
     label: "Money",
     icon: "wallet",
     match: ["Payments", "Memberships", "Invoices", "Expenses", "Payroll"],
     target: "Payments",
-  },
-  {
-    label: "Reports",
-    icon: "chart",
-    match: ["Reports", "Enquiries", "Follow-ups"],
-    target: "Reports",
   },
 ];
 
@@ -42,6 +37,7 @@ const COACH_TABS: Tab[] = [
     match: ["Classes & PT"],
     target: "Classes & PT",
   },
+  { label: "Check-in", icon: "checkin", match: ["Attendance"], target: "Attendance" },
 ];
 
 function hrefFor(label: string): string {

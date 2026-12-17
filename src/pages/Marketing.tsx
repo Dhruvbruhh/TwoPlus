@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { Android } from "@/components/ui/android";
+import { Icon, type IconName } from "@/icons";
 import { useAuth } from "@/lib/auth";
 import "./marketing.css";
 
@@ -65,6 +67,12 @@ const PREVIEWS = {
   },
 } as const;
 
+const DESK_EVENTS: { icon: IconName; title: string; detail: string }[] = [
+  { icon: "checkin", title: "Aarav checked in", detail: "Monthly plan, active" },
+  { icon: "wallet", title: "₹1,500 received", detail: "UPI, from Ishita" },
+  { icon: "message", title: "Reminder ready", detail: "Meera, plan ends in 3 days" },
+];
+
 type PreviewKey = keyof typeof PREVIEWS;
 
 const LINKS = [
@@ -74,8 +82,6 @@ const LINKS = [
 
 const IMAGES = {
   rack: "photo-1534438327276-14e5300c3a48",
-  lift: "photo-1517836357463-d25dfeac3438",
-  floor: "photo-1671970922029-0430d2ae122c",
   ropes: "photo-1599058917212-d750089bc07e",
   gym: "photo-1571019613454-1cb2f99b2d8b",
   room: "photo-1540497077202-7c8a3999166f",
@@ -291,39 +297,7 @@ export default function Marketing() {
       <main id="main">
         {/* ---------- Masthead ---------- */}
         <section className="mk-masthead">
-          <div className="mk-masthead-band">
-            <figure className="mk-plate mk-plate--wide">
-              <img
-                src={img(IMAGES.rack, 1400)}
-                width={1400}
-                height={900}
-                alt="A rack of dumbbells in a training room, with a member working in the background."
-              />
-            </figure>
-            <figure className="mk-plate">
-              <img
-                src={img(IMAGES.lift, 900)}
-                width={900}
-                height={1200}
-                alt="A lifter setting up for a barbell deadlift on a tiled gym floor."
-              />
-            </figure>
-            <figure className="mk-plate mk-plate--narrow">
-              <img
-                src={img(IMAGES.floor, 700)}
-                width={700}
-                height={1000}
-                alt="A gym floor between sets, weights left in place."
-              />
-            </figure>
-          </div>
-
-          <div className="mk-title-row">
-            <p className="mk-axis-note">
-              Gym management
-              <br />
-              for independent gyms
-            </p>
+          <div className="mk-lead">
             <div className="mk-title-body">
               <h1>
                 Your gym,
@@ -331,18 +305,47 @@ export default function Marketing() {
                 one workspace.
               </h1>
               <p className="mk-standfirst">
-                Members, memberships, payments, attendance and expenses in one
-                system. No double entry, and a number you can trust at the end
-                of the month.
+                Check members in, record cash and UPI payments, and see who owes
+                what. All from the phone at your front desk.
               </p>
               <div className="mk-actions">
                 <Link to="/signup" className="mk-button mk-button--lg">
                   Start free
                 </Link>
-                <a href="#product" className="mk-link mk-link--lg">
-                  See what it does
+                {/* A full page load: demo mode is read from the URL at start-up. */}
+                <a href="/demo?role=owner" className="mk-link mk-link--lg mk-demo-link">
+                  Try the live demo
                 </a>
               </div>
+              <p className="mk-lead-note">
+                The demo is a sample gym in your browser. No sign-up needed.
+              </p>
+            </div>
+
+            <div className="mk-stage">
+              <img
+                className="mk-stage-photo"
+                src={img(IMAGES.rack, 1000)}
+                width={1000}
+                height={900}
+                alt=""
+              />
+              <Android
+                className="mk-phone"
+                src="/panel-checkin.webp"
+                alt="The TwoPlus check-in screen for a sample gym, showing eight members in the gym now."
+              />
+              <ul className="mk-events" aria-label="Examples of what the desk records">
+                {DESK_EVENTS.map((event, i) => (
+                  <li key={event.title} style={{ "--i": i } as React.CSSProperties}>
+                    <Icon name={event.icon} size={18} />
+                    <span>
+                      <strong>{event.title}</strong>
+                      {event.detail}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
@@ -493,9 +496,9 @@ export default function Marketing() {
             </p>
           </Reveal>
           <Reveal className="mk-step">
-            <p className="mk-step-line">Check-ins run themselves.</p>
+            <p className="mk-step-line">Check-ins take seconds.</p>
             <p className="mk-step-text">
-              Search a name or scan a code. The visit is recorded against the
+              Search a name or phone number and tap. The visit is recorded against the
               membership that paid for it.
             </p>
           </Reveal>

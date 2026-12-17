@@ -15,6 +15,8 @@ import { planGst } from "@/lib/gst"
 import { useNavigate, useParams } from "react-router-dom"
 import { FloatingDock } from "@/components/ui/floating-dock"
 import { MobileTabBar } from "@/components/MobileTabBar"
+import { HereNow, MemberPicker, MethodPicker } from "@/components/FrontDesk"
+import { memberMatches } from "@/lib/member-search"
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar"
 import RubberSegment from "@/components/ui/RubberSegment"
 import BellToggle from "@/components/ui/BellToggle"
@@ -41,7 +43,8 @@ import {
   lastVisitMap,
   type AttentionItem,
 } from "@/lib/attention"
-import { reminderMessage, waLink } from "@/lib/whatsapp"
+import { receiptMessage, reminderMessage, waLink } from "@/lib/whatsapp"
+import { PAYMENT_METHODS } from "@/lib/payment-methods"
 import { demoRole, exitDemo, isDemo } from "@/lib/demo"
 import {
   DEFAULT_THEME,
@@ -311,7 +314,7 @@ const modules: Record<string, Module> = {
   Payments: {
     sub: "Track collections, outstanding dues, and receipts",
     action: "Record payment",
-    columns: ["Member", "Description", "Date", "Amount", "Status"],
+    columns: ["Member", "Description", "Date", "Amount", "Method", "Status"],
     rows: [],
     stats: [],
   },
@@ -377,6 +380,10 @@ const modules: Record<string, Module> = {
 const LATEST = 1000
 
 // Two members can share a name, so a picker shows the phone as well.
+const MEMBER_TABS = ["All members", "Active", "Expiring soon", "Expired", "Frozen", "With dues"]
+const inTab = (m: Member, tab: string) =>
+  tab === "All members" || (tab === "With dues" ? !!m.dueMinor : m.status === tab)
+
 const memberOption = (m: Member) => (m.phone ? `${m.name} · ${m.phone}` : m.name)
 
 export default function App() {
@@ -431,7 +438,7 @@ export default function App() {
   }, [modal])
   const [page, setPage] = useState(1)
   const [moduleTick, setModuleTick] = useState(0)
-  const [openCheckins, setOpenCheckins] = useState<{ id: string; name: string }[]>([])
+  const [openCheckins, setOpenCheckins] = useState<{ id: string; name: string; today: boolean }[]>([])
   const [convertible, setConvertible] = useState<{ id: string; name: string; phone: string }[]>([])
   const [notice, setNotice] = useState("")
   const [plans, setPlans] = useState<MembershipPlan[]>([])
@@ -462,6 +469,9 @@ export default function App() {
   const [reports, setReports] = useState<ReportMonth[]>([])
   const [pendingPayments, setPendingPayments] = useState<Payment[]>([])
   const [pendingTarget, setPendingTarget] = useState("")
+  // Same order as records.Payments, so a filtered list can be totalled.
+  const [paymentRows, setPaymentRows] = useState<Payment[]>([])
+  const [receipt, setReceipt] = useState<{ member: Member; amount: string; method: string } | null>(null)
   const [profileVisits, setProfileVisits] = useState<AttendanceRecord[]>([])
   const [profilePayments, setProfilePayments] = useState<Payment[]>([])
   const [profileMemberships, setProfileMemberships] = useState<MemberMembership[]>([])
@@ -624,9 +634,28 @@ export default function App() {
     setModal("Renew membership")
   }
 
-  const openPayment = (item: AttentionItem) => {
-    setPaymentMember(item.memberId ?? "")
-    setModal("Record payment")
+  // Money already marked as due is settled, not recorded again: a second row
+  // would count the payment and still leave the due open.
+  const collectFrom = (memberId?: string) => {
+    const owed = pendingPayments.find((p) => p.member_id === memberId)
+    setPaymentMember(memberId ?? "")
+    setPendingTarget(owed?.id ?? "")
+    setModal(owed ? "Settle payment" : "Record payment")
+  }
+
+  const showReceipt = (memberId: string, amountMinor: number, method: PaymentMethod) => {
+    const member = memberById(memberId)
+    if (!member) {
+      setModal("")
+      notify("Payment recorded")
+      return
+    }
+    setReceipt({
+      member,
+      amount: formatMoney(amountMinor, org?.organization.currency),
+      method: PAYMENT_METHODS[method],
+    })
+    setModal("Payment received")
   }
 
   const markEnquiryContacted = async (item: AttentionItem) => {
@@ -648,7 +677,7 @@ export default function App() {
     action: "renew" | "payment" | "whatsapp" | "contacted",
   ) => {
     if (action === "renew") openRenewal(item)
-    else if (action === "payment") openPayment(item)
+    else if (action === "payment") collectFrom(item.memberId)
     else if (action === "whatsapp") sendWhatsApp(item)
     else void markEnquiryContacted(item)
   }
@@ -1211,7 +1240,11 @@ export default function App() {
           setOpenCheckins(
             rows
               .filter((r) => !r.check_out)
-              .map((r) => ({ id: r.id, name: nameOf.get(r.member_id) ?? "Member" })),
+              .map((r) => ({
+                id: r.id,
+                name: nameOf.get(r.member_id) ?? "Member",
+                today: dayKey(new Date(r.check_in)) === dayKey(),
+              })),
           )
           const fmt = (iso: string) =>
             new Date(iso).toLocaleString("en-IN", {
@@ -1365,6 +1398,7 @@ export default function App() {
           // Open invoices, so a receipt can be applied to one.
           setInvoices(await api.listInvoices(orgId))
           const nameOf = new Map(members.map((m) => [m.memberId, m.name]))
+          setPaymentRows(rows)
           setRecords((prev) => ({
             ...prev,
             Payments: rows.map((r) => [
@@ -1372,6 +1406,7 @@ export default function App() {
               r.description || "Membership payment",
               formatDate(r.paid_on),
               formatMoney(r.amount_minor, r.currency),
+              PAYMENT_METHODS[r.method] ?? r.method,
               r.status.charAt(0).toUpperCase() + r.status.slice(1),
             ]),
           }))
@@ -1570,15 +1605,14 @@ export default function App() {
   }, [active])
   const filtered = members.filter(
     (m) =>
-      (tab === "All members" || m.status === tab) &&
+      inTab(m, tab) &&
       (plan === "All plans" || m.plan === plan) &&
       (goalFilter === "All goals" ||
         (goalFilter === "No goal" ? !m.goal : m.goal === goalFilter)) &&
       (dietFilter === "All diets" || m.dietPreference === dietFilter) &&
-      `${m.name} ${m.email} ${m.phone}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      memberMatches(m, query),
   )
+  const activeFilters = [plan !== "All plans", goalFilter !== "All goals", dietFilter !== "All diets"].filter(Boolean).length
   const PAGE_SIZE = 10
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
@@ -2011,7 +2045,8 @@ const openRow = (row: string[]) => {
                 <Button
                 disabled={!canWrite}
                 title={canWrite ? undefined : "Your role cannot add records here"}
-                onClick={() =>
+                onClick={() => {
+                  setPaymentMember("")
                   setModal(
                     active === "Members" || active === "Overview"
                       ? "Add member"
@@ -2019,7 +2054,7 @@ const openRow = (row: string[]) => {
                         ? "Create plan"
                         : module?.action || "Add record",
                   )
-                }
+                }}
               >
                 <Icon name="plus" size={16} />
                 {active === "Members" || active === "Overview"
@@ -2132,6 +2167,7 @@ const openRow = (row: string[]) => {
 
           {active === "Members" && (
             <>
+              <div className="members-stats">
               <Stats
                 items={[
                   [
@@ -2155,25 +2191,18 @@ const openRow = (row: string[]) => {
                   ["Members with dues", String(members.filter(m => m.due !== "₹0").length), "Pending payments"],
                 ]}
               />
+              </div>
               <section className="directory">
                 <div className="directory-tabs-scroll">
                   <RubberSegment
                     className="directory-tabs"
-                  items={[
-                    "All members",
-                    "Active",
-                    "Expiring soon",
-                    "Expired",
-                    "Frozen",
-                  ].map((t: string) => ({
+                  items={MEMBER_TABS.filter((t) => !isCoach || t !== "With dues").map((t) => ({
                     value: t,
                     label: (
                       <>
                         {t}
                         <span className="segment-count">
-                          {t === "All members"
-                            ? members.length
-                            : members.filter((m) => m.status === t).length}
+                          {members.filter((m) => inTab(m, t)).length}
                         </span>
                       </>
                     ),
@@ -2184,7 +2213,7 @@ const openRow = (row: string[]) => {
                     setSelected([]);
                     setPage(1);
                   }}
-                  size="sm"
+                  size="md"
                   radius={999}
                   trackColor="transparent"
                   thumbColor="color-mix(in srgb, var(--card-solid) 62%, transparent)"
@@ -2192,12 +2221,13 @@ const openRow = (row: string[]) => {
                   activeTextColor="var(--text)"
                 />
                 </div>
-                <div className="table-toolbar">
+                <div className="table-toolbar members-toolbar">
                   <div className="search-field">
                     <Icon name="search" size={17} />
                     <Input
                       aria-label="Search members"
-                      placeholder="Search by name, phone, or email..."
+                      type="search"
+                      placeholder="Name or phone"
                       value={query}
                       onChange={(e) => {
                         setQuery(e.target.value)
@@ -2256,7 +2286,7 @@ const openRow = (row: string[]) => {
                       onClick={() => setModal("Member filters")}
                     >
                       <Icon name="settings" size={14} />
-                      Filters
+                      Filters{activeFilters ? ` (${activeFilters})` : ""}
                     </Button>
                   </div>
                 </div>
@@ -2370,6 +2400,10 @@ const openRow = (row: string[]) => {
                           )
                         }
                         onOpen={() => setProfile(m)}
+                        onCollect={() => collectFrom(m.memberId)}
+                        onWhatsApp={() =>
+                          window.open(waLink(m.phone, memberMessage(m)), "_blank", "noopener,noreferrer")
+                        }
                         onEdit={() => {
                           setProfile(m)
                           setModal("Edit member")
@@ -2609,7 +2643,7 @@ const openRow = (row: string[]) => {
           {module && active !== "Reports" && (
             <>
               {["Payments", "Reminders", "Access & roles"].includes(active) && (
-                <div className="integration-note">
+                <div className="integration-note" data-module={active}>
                   <Icon name="settings" size={15} />
                   {active === "Payments"
                     ? "Payments are saved to your workspace. Online gateway collection is not connected — record only payments you have actually received."
@@ -2618,6 +2652,7 @@ const openRow = (row: string[]) => {
                       : "Roles are enforced by the database. Changing a role takes effect for that person on their next sign-in."}
                 </div>
               )}
+              {active === "Attendance" && !!records.Attendance && <HereNow people={openCheckins.filter((c) => c.today)} />}
               <section className="directory">
                 <div className="module-table-heading">
                   <div>
@@ -2639,7 +2674,7 @@ const openRow = (row: string[]) => {
                         }
                         onClick={() => setModal("Check out member")}
                       >
-                        Check out member
+                        Check out
                       </Button>
                     )}
                     {active === "Enquiries" && (
@@ -2852,9 +2887,24 @@ const openRow = (row: string[]) => {
                     (records[active] || []).length === LATEST
                       ? `Latest ${LATEST} records`
                       : `${[...module.rows, ...(records[active] || [])].length} records`}
+                    {active === "Payments" && (
+                      <strong className="list-total">
+                        {formatMoney(
+                          paymentRows
+                            .filter(
+                              (p, i) =>
+                                p.status === "paid" &&
+                                (records.Payments?.[i] ?? []).join(" ").toLowerCase().includes(query.toLowerCase()),
+                            )
+                            .reduce((sum, p) => sum + p.amount_minor, 0),
+                          org?.organization.currency,
+                        )}{" "}
+                        received{query ? " in this search" : ""}
+                      </strong>
+                    )}
                   </span>
                 </div>
-                <div className="table-scroll">
+                <div className="table-scroll" data-module={active}>
                   <table>
                     <thead>
                       <tr>
@@ -3671,13 +3721,7 @@ const openRow = (row: string[]) => {
                 <label>
                   Status
                   <Select value={tab} onChange={(e) => setTab(e.target.value)}>
-                    {[
-                      "All members",
-                      "Active",
-                      "Expiring soon",
-                      "Expired",
-                      "Frozen",
-                    ].map((s) => (
+                    {MEMBER_TABS.filter((s) => !isCoach || s !== "With dues").map((s) => (
                       <option key={s}>{s}</option>
                     ))}
                   </Select>
@@ -3700,7 +3744,24 @@ const openRow = (row: string[]) => {
                     ))}
                   </Select>
                 </label>
-                <Button onClick={() => setModal("")}>Apply filters</Button>
+                <label>
+                  Diet
+                  <Select
+                    value={dietFilter}
+                    onChange={(e) => {
+                      setDietFilter(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option>All diets</option>
+                    {DIET_PREFS.map((pref) => (
+                      <option key={pref.id} value={pref.id}>
+                        {pref.short}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <Button onClick={() => setModal("")}>Show {filtered.length} members</Button>
               </div>
             ) : modal.startsWith("Details:") ? (
               <div className="modal-body">
@@ -3999,18 +4060,23 @@ const openRow = (row: string[]) => {
                         if (invoice && invoice.member_id !== target.memberId)
                           throw new Error("That invoice belongs to a different member")
                       }
+                      const method = String(data.get("method") || "cash") as PaymentMethod
+                      const status = String(data.get("status") || "paid") as "paid" | "pending"
                       await api.recordPayment(orgId, {
                         member_id: target.memberId,
                         membership_id: target.membershipId ?? null,
                         invoice_id: invoiceId || null,
                         amount_minor: Math.round(rupees * 100),
-                        method: String(data.get("method") || "cash") as PaymentMethod,
-                        status: String(data.get("status") || "paid") as "paid" | "pending",
+                        method,
+                        status,
                         description: String(data.get("description") || "") || undefined,
                         request_id: requestId.current,
                       })
-                      setModal("")
-                      notify("Payment recorded")
+                      if (status === "paid") showReceipt(target.memberId, Math.round(rupees * 100), method)
+                      else {
+                        setModal("")
+                        notify(`${target.name} now has ${formatMoney(Math.round(rupees * 100), org.organization.currency)} due`)
+                      }
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Raise invoice") {
@@ -4042,17 +4108,18 @@ const openRow = (row: string[]) => {
                       if (!target?.memberId) throw new Error("Select a member")
                       await api.checkInMember(orgId, target.memberId, org.branch?.id)
                       setModal("")
-                      notify("Check-in recorded")
+                      notify(
+                        `Check-in recorded for ${target.name}${!isCoach && target.dueMinor ? `. ${target.due} is due` : ""}`,
+                      )
                       go("Attendance")
                     } else if (modal === "Settle payment") {
                       const paymentId = String(data.get("payment") || "")
                       if (!paymentId) throw new Error("Select a pending payment")
-                      await api.settlePayment(paymentId, {
-                        method: String(data.get("method") || "cash") as PaymentMethod,
-                      })
-                      setModal("")
+                      const method = String(data.get("method") || "cash") as PaymentMethod
+                      const settled = pendingPayments.find((p) => p.id === paymentId)
+                      await api.settlePayment(paymentId, { method })
                       setPendingTarget("")
-                      notify("Payment marked as received")
+                      showReceipt(settled?.member_id ?? "", settled?.amount_minor ?? 0, method)
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Add enquiry") {
@@ -4739,31 +4806,37 @@ const openRow = (row: string[]) => {
                   </>
                 ) : modal === "Record payment" ? (
                   <>
+                    <MemberPicker
+                      members={members}
+                      defaultValue={paymentMember}
+                      showDues
+                      onPick={setPaymentMember}
+                    />
+                    {pendingPayments.some((p) => p.member_id === paymentMember) && (
+                      <div className="due-hint">
+                        <span>
+                          {memberById(paymentMember)?.due} is already marked as due. If this
+                          is that money, settle it instead.
+                        </span>
+                        <Button secondary onClick={() => collectFrom(paymentMember)}>
+                          Settle due
+                        </Button>
+                      </div>
+                    )}
                     <label>
-                      Member
-                      <Select name="member" required defaultValue={paymentMember}>
-                        <option value="">Select a member…</option>
-                        {members.map((m) => (
-                          <option key={m.memberId} value={m.memberId}>{memberOption(m)}</option>
-                        ))}
-                      </Select>
+                      Amount (₹)
+                      <Input
+                        name="amount"
+                        className="amount-input"
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        step="1"
+                        required
+                        placeholder="1500"
+                      />
                     </label>
-                    <div className="form-row">
-                      <label>
-                        Amount (₹)
-                        <Input name="amount" type="number" min="1" step="1" required placeholder="1500" />
-                      </label>
-                      <label>
-                        Method
-                        <Select name="method" defaultValue="cash">
-                          <option value="cash">Cash</option>
-                          <option value="upi">UPI</option>
-                          <option value="card">Card</option>
-                          <option value="bank_transfer">Bank transfer</option>
-                          <option value="other">Other</option>
-                        </Select>
-                      </label>
-                    </div>
+                    <MethodPicker legend="Paid by" />
                     <label>
                       Status
                       <Select name="status" defaultValue="paid">
@@ -4771,6 +4844,8 @@ const openRow = (row: string[]) => {
                         <option value="pending">Pending — not yet received</option>
                       </Select>
                     </label>
+                    <details className="more-fields">
+                    <summary>Add a note or link an invoice</summary>
                     <label>
                       Description
                       <Input name="description" placeholder="e.g. Monthly membership fee" />
@@ -4793,6 +4868,7 @@ const openRow = (row: string[]) => {
                           ))}
                       </Select>
                     </label>
+                    </details>
                     <div className="integration-note">
                       <Icon name="settings" size={15} />
                       Online payment gateway is not connected. Record only payments
@@ -4800,15 +4876,36 @@ const openRow = (row: string[]) => {
                     </div>
                   </>
                 ) : modal === "Check in member" ? (
-                  <label>
-                    Member
-                    <Select name="member" required>
-                      <option value="">Select a member…</option>
-                      {members.map((m) => (
-                        <option key={m.memberId} value={m.memberId}>{memberOption(m)}</option>
-                      ))}
-                    </Select>
-                  </label>
+                  <MemberPicker members={members} showDues={!isCoach} />
+                ) : modal === "Payment received" && receipt ? (
+                  <div className="receipt">
+                    <span className="receipt-mark">
+                      <Icon name="check" size={30} />
+                    </span>
+                    <strong>{receipt.amount}</strong>
+                    <p>
+                      {receipt.member.name} paid by {receipt.method}
+                    </p>
+                    <Button
+                      onClick={() =>
+                        window.open(
+                          waLink(
+                            receipt.member.phone,
+                            receiptMessage(receipt.member.name, org?.organization.name ?? "the gym", {
+                              amount: receipt.amount,
+                              method: receipt.method,
+                              date: formatDate(dayKey()),
+                            }),
+                          ),
+                          "_blank",
+                          "noopener,noreferrer",
+                        )
+                      }
+                    >
+                      <Icon name="message" size={16} />
+                      Send receipt on WhatsApp
+                    </Button>
+                  </div>
                 ) : modal === "Settle payment" ? (
                   <>
                     <label>
@@ -4828,16 +4925,7 @@ const openRow = (row: string[]) => {
                         })}
                       </Select>
                     </label>
-                    <label>
-                      Received by
-                      <Select name="method" defaultValue="cash">
-                        <option value="cash">Cash</option>
-                        <option value="upi">UPI</option>
-                        <option value="card">Card</option>
-                        <option value="bank_transfer">Bank transfer</option>
-                        <option value="other">Other</option>
-                      </Select>
-                    </label>
+                    <MethodPicker legend="Paid by" />
                     <div className="integration-note">
                       <Icon name="settings" size={15} />
                       No payment gateway is connected. Only mark this once the money
@@ -6008,9 +6096,9 @@ const openRow = (row: string[]) => {
                   </div>
                 )}
                 <div className="modal-footer">
-                  {modal === "Send reminders" ? (
-                    <Button type="button" onClick={() => setModal("")}>
-                      Close
+                  {modal === "Send reminders" || modal === "Payment received" ? (
+                    <Button secondary={modal === "Payment received"} onClick={() => setModal("")}>
+                      {modal === "Payment received" ? "Done" : "Close"}
                     </Button>
                   ) : (
                   <>
@@ -6039,6 +6127,12 @@ const openRow = (row: string[]) => {
                             ? "Freeze memberships"
                             : modal === "Restore member"
                                 ? "Restore member"
+                                : modal === "Check in member"
+                                  ? "Check in"
+                                : modal === "Record payment"
+                                  ? "Save payment"
+                                : modal === "Settle payment"
+                                  ? "Mark as paid"
                                 : modal === "Check out member"
                                   ? "Check out"
                                   : modal === "Convert enquiry"

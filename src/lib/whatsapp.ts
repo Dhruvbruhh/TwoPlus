@@ -39,3 +39,12 @@ export function reminderMessage(
   }
   return `Hi ${first}, this is ${gymName}. We have missed you at the gym${options.days ? ` for ${options.days} days` : ""}. Want us to book a session this week and get you back on track?`;
 }
+
+export function receiptMessage(
+  memberName: string,
+  gymName: string,
+  paid: { amount: string; method: string; date: string },
+): string {
+  const first = memberName.split(" ")[0] || memberName;
+  return `Hi ${first}, ${gymName} has received ${paid.amount} by ${paid.method} on ${paid.date}. Thank you.`;
+}

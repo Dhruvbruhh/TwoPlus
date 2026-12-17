@@ -1658,7 +1658,25 @@ html[data-mode="light"] .badge.red {
   font-size: 34px;
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--text-2);
+  color: rgba(255, 255, 255, 0.3);
+  background: #23414a;
+}
+
+/* Deep enough that the white name and status always read, in either mode. */
+.member-card-fallback.tone-1 {
+  background: #5a3a28;
+}
+
+.member-card-fallback.tone-2 {
+  background: #3a4a2c;
+}
+
+.member-card-fallback.tone-3 {
+  background: #55303a;
+}
+
+.member-card-fallback.tone-4 {
+  background: #2a3f5c;
 }
 
 .member-card-scrim {
@@ -4895,6 +4913,554 @@ html[data-mode="dark"] .board-filter:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .mobile-tabbar,
   .mobile-more {
+    animation: none;
+  }
+}
+
+/* ---------- Front desk: pickers, receipt, who is in ---------- */
+
+/* Save stays in view while a long form scrolls. The negative margins cancel
+   the body padding that sticky respects. */
+.modal-body > .modal-footer {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  margin: auto -16px -16px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--card-solid);
+}
+
+.member-picker,
+.method-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.member-picker legend,
+.method-picker legend {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.modal-body .member-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 12px;
+  background: var(--field);
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.member-option:has(input:checked),
+.method-picker label:has(input:checked) {
+  border-color: var(--text);
+  background: var(--field-hover);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.member-option:has(input:focus-visible),
+.method-picker label:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.member-option input,
+.method-picker input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--text);
+}
+
+.member-option-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.member-option-main strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.member-option-main span {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.member-option-side {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.member-option-side .is-due {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.method-picker {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* Cash and UPI are nearly every payment at an Indian gym, so they get the
+   large tiles; the other three share the row below. */
+.modal-body .method-picker label {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 6px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.modal-body .method-picker label:nth-of-type(-n + 2) {
+  grid-column: span 3;
+  min-height: 60px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.method-picker label:nth-of-type(n + 3) input {
+  position: absolute;
+  opacity: 0;
+}
+
+.modal-body .amount-input {
+  min-height: 56px;
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.due-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.due-hint .btn {
+  flex: none;
+}
+
+.more-fields summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.more-fields[open] label {
+  margin-bottom: 12px;
+}
+
+.receipt {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 0 16px;
+  text-align: center;
+}
+
+.receipt-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--card-solid);
+  animation: receipt-pop 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.receipt-mark path {
+  stroke-dasharray: 24;
+  animation: receipt-draw 280ms 140ms ease-out both;
+}
+
+@keyframes receipt-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes receipt-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+.receipt strong {
+  font-size: 40px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-body .receipt p {
+  margin-bottom: 16px;
+  font-size: 14.5px;
+}
+
+.receipt .btn {
+  width: 100%;
+  min-height: 52px;
+}
+
+.list-total {
+  margin-left: 10px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.here-now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-strong);
+}
+
+.here-now > strong {
+  font-size: 44px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.here-now > div:nth-of-type(1) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.here-now b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.here-now div > span:not(.avatar) {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.here-now-faces {
+  display: flex;
+  flex: none;
+}
+
+.here-now-faces .avatar {
+  box-shadow: 0 0 0 2px var(--card-solid);
+}
+
+.here-now-faces .avatar + .avatar {
+  margin-left: -6px;
+}
+
+.member-card-action.is-collect {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--card-solid);
+}
+
+.member-card-select {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  /* The main action comes first and takes the width; file jobs share the rest. */
+  .heading-actions {
+    flex-flow: row wrap;
+  }
+
+  .heading-actions .btn {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .heading-actions .btn:not(.secondary) {
+    order: -1;
+    flex-basis: 60%;
+    min-height: 48px;
+  }
+
+  .heading-actions:has(.secondary + .secondary) .btn:not(.secondary) {
+    flex-basis: 100%;
+  }
+
+  .app:not(.summary-view) .page-heading p {
+    display: none;
+  }
+
+  /* The tabs below already carry these counts. */
+  .members-stats,
+  .integration-note[data-module="Payments"],
+  .members-toolbar .filter-group .input {
+    display: none;
+  }
+
+  .members-toolbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .members-toolbar .search-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .members-toolbar .filter-group {
+    flex: none;
+    width: auto;
+  }
+
+  .search-field {
+    min-height: 48px;
+  }
+
+  .uh-nav > * {
+    padding-top: 0;
+  }
+
+  .directory-tabs-scroll {
+    padding: 8px 8px 0;
+  }
+
+  /* The form fills the sheet, so its buttons sit at the bottom edge where the
+     thumb is. */
+  .modal-body {
+    flex: 1;
+  }
+
+  .modal-body > .modal-footer {
+    bottom: -20px;
+    margin: auto -16px -20px;
+    border-radius: 0;
+  }
+
+  .member-card-fallback {
+    place-items: center end;
+    padding-right: 16px;
+    font-size: 64px;
+    color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* A desk scans a list. The portrait card showed one member per screen. */
+  .member-card-flipcard,
+  .member-card-skeleton-face {
+    aspect-ratio: auto;
+    height: 124px !important;
+  }
+
+  .member-card-face--front img {
+    object-position: center 25%;
+  }
+
+  .member-card-front-foot span {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .member-card-actions {
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .member-card-action {
+    flex: 1 0 auto;
+    padding: 0 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .member-card-icon {
+    width: 36px;
+  }
+
+  .member-card-rows span {
+    font-size: 12.5px;
+  }
+
+  /* Payments and check-ins read as statement lines: who and how much, then
+     the detail. The whole line opens the record. */
+  :is(.table-scroll[data-module="Payments"], .table-scroll[data-module="Attendance"]) {
+    tbody tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+      margin: 0;
+      padding: 12px 16px;
+      border: 0;
+      border-top: 1px solid var(--hairline);
+      border-radius: 0;
+      background: none;
+    }
+
+    td {
+      display: block;
+      width: auto;
+      padding: 0;
+      font-size: 12.5px;
+      color: var(--text-2);
+      text-align: left;
+    }
+
+    td::before {
+      content: none;
+    }
+
+    td:nth-child(even) {
+      justify-self: end;
+      text-align: right;
+    }
+
+    td[data-label="Actions"] {
+      display: none;
+    }
+
+    td[data-label="Member"] {
+      grid-area: 1 / 1;
+    }
+
+    .table-name {
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .table-name::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    td[data-label="Status"] {
+      grid-column: 2;
+      justify-self: end;
+    }
+  }
+
+  .table-scroll[data-module="Payments"] {
+    tbody tr {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    td[data-label="Member"] {
+      grid-area: 1 / 1 / auto / span 2;
+    }
+
+    td[data-label="Amount"] {
+      grid-area: 1 / 3;
+      font-size: 16px;
+      font-weight: 650;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    td[data-label="Description"] {
+      grid-area: 2 / 1 / auto / span 2;
+      justify-self: start;
+      text-align: left;
+    }
+
+    td[data-label="Status"] {
+      grid-area: 2 / 3 / span 2;
+      align-self: center;
+    }
+
+    td[data-label="Date"] {
+      grid-area: 3 / 1;
+    }
+
+    td[data-label="Method"] {
+      grid-area: 3 / 2;
+      justify-self: start;
+      text-align: left;
+    }
+  }
+
+  .table-scroll[data-module="Attendance"] {
+    td[data-label="Status"] {
+      grid-row: 1;
+    }
+
+    td[data-label="Check-in"] {
+      grid-area: 2 / 1;
+      justify-self: start;
+      text-align: left;
+    }
+
+    td[data-label="Check-out"] {
+      grid-area: 3 / 1;
+    }
+
+    td[data-label="Check-in"]::before {
+      content: "In ";
+    }
+
+    td[data-label="Check-out"]::before {
+      content: "Out ";
+    }
+
+    td::before {
+      flex: none;
+      font-size: inherit;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    td[data-label="Method"] {
+      grid-area: 2 / 2;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-mark,
+  .receipt-mark path {
     animation: none;
   }
 }

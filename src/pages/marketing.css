@@ -301,32 +301,6 @@ html[data-mode="dark"] .mk {
   transform: none;
 }
 
-/* The signature move: the widest plate opens from its left edge while the
-   picture inside settles from 1.12 to rest. */
-@keyframes mk-shutter {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes mk-settle {
-  from {
-    transform: scale(1.12);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-.mk-plate--wide img {
-  animation:
-    mk-shutter 1000ms var(--ease) both,
-    mk-settle 1500ms var(--ease) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .mk-reveal,
   .mk-word {
@@ -334,7 +308,6 @@ html[data-mode="dark"] .mk {
     transform: none;
     transition: none;
   }
-  .mk-plate--wide img,
   .mk-menu a {
     animation: none;
   }
@@ -348,45 +321,6 @@ html[data-mode="dark"] .mk {
 
 .mk-masthead {
   padding: 96px var(--mk-margin) 0;
-}
-
-.mk-masthead-band {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr 0.7fr;
-  gap: 8px;
-  height: 46vh;
-  min-height: 304px;
-  overflow: hidden;
-}
-
-.mk-plate {
-  overflow: hidden;
-  border-radius: var(--mk-r);
-  background: var(--plate);
-}
-
-.mk-plate img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(1) contrast(1.06);
-  display: block;
-}
-
-.mk-title-row {
-  display: grid;
-  grid-template-columns: var(--mk-axis) 1fr;
-  gap: var(--mk-gutter);
-  padding: 48px 0 80px;
-}
-
-.mk-axis-note {
-  margin: 0;
-  align-self: end;
-  font-size: var(--fs-base);
-  line-height: var(--lh-base);
-  color: var(--soft);
-  max-width: 30ch;
 }
 
 .mk-title-body h1 {
@@ -1089,10 +1023,6 @@ html[data-mode="dark"] .mk {
     max-width: none;
   }
 
-  .mk-masthead-band {
-    height: 40vh;
-  }
-
   /* The staircase needs twelve columns to read. Below that the section is
      full width instead of leaving half the width empty on the right. */
   .mk-step,
@@ -1146,28 +1076,6 @@ html[data-mode="dark"] .mk {
 
   .mk-masthead {
     padding-top: 88px;
-  }
-
-  .mk-masthead-band {
-    grid-template-columns: 1fr 1fr;
-    height: 32vh;
-    min-height: 224px;
-    gap: 8px;
-  }
-
-  .mk-plate--narrow {
-    display: none;
-  }
-
-  .mk-title-row {
-    grid-template-columns: 1fr;
-    padding: 32px 0 64px;
-  }
-
-  .mk-axis-note {
-    order: 2;
-    margin-top: 24px;
-    color: var(--soft);
   }
 
   .mk-standfirst {
@@ -1353,9 +1261,6 @@ html[data-mode="light"] .mk {
 
 /* Hero: fewer lines, larger, tighter. The clamp keeps 36px on a phone
    and stops at 96px on a wide screen with no breakpoint. */
-.mk-title-row {
-  padding: 64px 0 88px;
-}
 
 .mk-title-body h1 {
   font-size: clamp(2.25rem, 1.2rem + 4.6vw, 6rem);
@@ -1654,9 +1559,6 @@ html[data-mode="dark"] .mk-masthead::after {
 }
 
 /* Hero type: one fluid line, 36px on a phone to 96px on a wide screen. */
-.mk-title-row {
-  padding: 64px 0 88px;
-}
 
 .mk-title-body h1 {
   font-size: clamp(2.25rem, 1.2rem + 4.6vw, 6rem);
@@ -1823,4 +1725,174 @@ html[data-mode="dark"] .mk-band-panel:hover {
     var(--mk-rim-light),
     0 40px 80px -40px rgba(0, 0, 0, 0.68),
     0 46px 90px -64px rgba(14, 122, 108, 0.6);
+}
+
+/* ---------- Lead: the pitch beside the product ---------- */
+
+.mk-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 64px;
+  padding: 24px 0 96px;
+}
+
+.mk-lead-note {
+  margin: 24px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--soft);
+}
+
+.mk .mk-demo-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 5px;
+}
+
+.mk-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  height: min(78vh, 720px);
+  min-height: 560px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #111416;
+}
+
+.mk-stage-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+
+/* Taller than the stage on purpose: the bottom edge crops it, so the part that
+   matters is large enough to read. */
+.mk-phone {
+  position: relative;
+  width: min(340px, 74%);
+  height: auto;
+  margin-top: 48px;
+  filter: drop-shadow(0 32px 48px rgba(0, 0, 0, 0.55));
+  animation: mk-phone-in 700ms var(--ease) both;
+}
+
+@keyframes mk-phone-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+
+.mk-events {
+  position: absolute;
+  inset: auto 20px 20px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-events li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  min-width: 232px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 14px;
+  background: #f6f8f7;
+  color: #14191b;
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+  line-height: 1.35;
+  animation: mk-event-in 420ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(700ms + 650ms * var(--i));
+}
+
+.mk-events li:nth-child(2) {
+  justify-self: end;
+}
+
+.mk-events strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.mk-events svg {
+  flex: none;
+  color: #0f7b4d;
+}
+
+@keyframes mk-event-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+}
+
+@media (max-width: 768px) {
+  .mk-lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding: 16px 0 56px;
+  }
+
+  .mk .mk-lead .mk-actions {
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+
+  .mk-stage {
+    height: 520px;
+    min-height: 0;
+    border-radius: 24px;
+  }
+
+  .mk-phone {
+    width: 272px;
+    margin-top: 32px;
+  }
+
+  .mk-events {
+    inset: auto 12px 12px;
+  }
+
+  .mk-menu-toggle {
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .mk-nav .mk-button,
+  .mk-segment {
+    min-height: 44px;
+  }
+
+  .mk-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .mk-footer-cols > div {
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-phone,
+  .mk-events li {
+    animation: none;
+  }
 }
