@@ -84,7 +84,9 @@ function seed(): Record<string, Row[]> {
       { id: uid(), member_id: MEMBER, amount_minor: 1200000, currency: "INR", method: "upi", status: "paid", paid_on: day(-80), description: "Quarterly floor + PT" },
       { id: uid(), member_id: MEMBER, amount_minor: 250000, currency: "INR", method: "cash", status: "paid", paid_on: day(-140), description: "Monthly floor" },
     ],
-    invoices: [],
+    invoices: [
+      { id: uid(), member_id: MEMBER, invoice_number: "IH-2026-0318", issued_on: day(-3), due_on: day(4), total_minor: 150000, status: "issued", payments: [] },
+    ],
     attendance: [-1, -2, -4, -5, -7, -9, -10, -12, -14, -16, -19, -21].map((offset, i) => ({ id: uid(), member_id: MEMBER, check_in: at(offset, 6 + (i % 3), 50), check_out: at(offset, 8, 5), method: "desk" })),
     fitness_measurements: [
       { id: uid(), member_id: MEMBER, measured_on: day(-120), weight_kg: 68.4, height_cm: 163, body_fat_pct: 29, chest_cm: 88, waist_cm: 78, hips_cm: 99, arms_cm: 28, thighs_cm: 57, notes: null },

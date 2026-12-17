@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Alert, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +18,8 @@ import {
   getRecentSessions,
   getUpcomingClasses,
   getWaterLog,
+  onlinePaymentsEnabled,
+  payInvoiceOnline,
   bmiOf,
 } from "../../src/lib/data";
 import {
@@ -85,6 +87,8 @@ export default function HomeScreen() {
     member ? `home:${member.id}` : undefined,
     { refetchOnFocus: true },
   );
+  const payOnline = useAsync(onlinePaymentsEnabled, []);
+  const [paying, setPaying] = useState(false);
 
   const view = useMemo(() => {
     const d = state.data;
@@ -111,6 +115,9 @@ export default function HomeScreen() {
     // showing a confident zero.
     const billed = d.invoices.filter((i) => i.status !== "void");
     const outstanding = billed.reduce((sum, i) => sum + invoiceBalance(i), 0);
+    // shortcut: pays the oldest open invoice, one at a time; a "pay all" needs one order across invoices.
+    const payNext =
+      [...billed].sort((a, b) => a.issued_on.localeCompare(b.issued_on)).find((i) => invoiceBalance(i) > 0) ?? null;
 
     // Engagement: derived from the same records the rest of the app uses.
     const today = dayKey();
@@ -153,6 +160,7 @@ export default function HomeScreen() {
       isBooked: nextClass ? bookedIds.has(nextClass.id) : false,
       billedCount: billed.length,
       outstanding,
+      payNext,
       exerciseCount: d.plan?.exercises.length ?? 0,
       progression,
       missions,
@@ -358,6 +366,26 @@ export default function HomeScreen() {
                   <Chip label="Settled" tone="success" />
                 )}
               </Row>
+            ) : null}
+            {view?.payNext && payOnline.data ? (
+              <Button
+                label={`Pay ${formatMoney(invoiceBalance(view.payNext), state.data?.org?.currency ?? "INR")} online`}
+                icon="card-outline"
+                compact
+                loading={paying}
+                style={{ marginTop: space.sm }}
+                onPress={async () => {
+                  setPaying(true);
+                  try {
+                    await payInvoiceOnline(view.payNext!);
+                    state.reload();
+                  } catch (e) {
+                    Alert.alert("Payment", e instanceof Error ? e.message : String(e));
+                  } finally {
+                    setPaying(false);
+                  }
+                }}
+              />
             ) : null}
           </Card>
 

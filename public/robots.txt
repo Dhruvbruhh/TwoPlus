@@ -7,5 +7,6 @@ Disallow: /member
 Disallow: /home
 Disallow: /onboarding
 Disallow: /join
+Disallow: /pay
 
 Sitemap: https://twoplus.fit/sitemap.xml

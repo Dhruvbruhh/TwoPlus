@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as WebBrowser from "expo-web-browser";
 import { supabase } from "./supabase";
+import { isDemo } from "./demo";
 import { getMeals } from "./nutrition";
 import { CACHE_PREFIX } from "./useAsync";
 import { OUTBOX_PREFIX, drain, readOutbox, writeOutbox, type OutboxItem } from "./outbox";
@@ -654,6 +656,51 @@ export async function getInvoices(memberId: string, limit = 50) {
       .order("issued_on", { ascending: false })
       .limit(limit),
   );
+}
+
+const SITE = "https://twoplus.fit";
+
+/** False until the gym's Razorpay keys are set on the Worker, or when offline. */
+export async function onlinePaymentsEnabled() {
+  if (isDemo()) return true;
+  try {
+    const res = await fetch(`${SITE}/api/payments/config`);
+    return res.ok && (await res.json()).razorpay === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opens Razorpay checkout in the browser for one of the member's own invoices.
+ * The Worker sets the amount and only its signed webhook records the payment,
+ * so nothing here marks anything paid.
+ */
+export async function payInvoiceOnline(invoice: Pick<Invoice, "id" | "invoice_number">) {
+  if (isDemo()) throw new Error("This is the demo, so nothing is charged. Members pay here by UPI or card.");
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error("Sign in again to pay.");
+  const res = await fetch(`${SITE}/api/payments/razorpay/order`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${data.session.access_token}`, "content-type": "application/json" },
+    body: JSON.stringify({ invoice_id: invoice.id }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      res.status === 403
+        ? "This invoice cannot be paid online. It may already be settled."
+        : "Online payment is not available right now. You have not been charged.",
+    );
+  }
+  const order = await res.json();
+  const q = new URLSearchParams({
+    order: order.order_id,
+    key: order.key_id,
+    amount: String(order.amount),
+    currency: order.currency,
+    label: `Invoice ${invoice.invoice_number}`,
+  });
+  await WebBrowser.openBrowserAsync(`${SITE}/pay#${q}`);
 }
 
 /**
