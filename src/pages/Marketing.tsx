@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { Android } from "@/components/ui/android";
 import { Icon, type IconName } from "@/icons";
 import { useAuth } from "@/lib/auth";
+import { isDemo } from "@/lib/demo";
 import "./marketing.css";
 
 const QUESTIONS = [
@@ -218,7 +219,8 @@ export default function Marketing() {
 
   // Owners who are already signed in belong in the product, not on the pitch.
   if (loading) return <div className="mk-splash">TwoPlus</div>;
-  if (session) return <Navigate to="/home" replace />;
+  // A demo visitor coming back to the pitch stays on it; the demo session is not a sign-in.
+  if (session && !isDemo()) return <Navigate to="/home" replace />;
 
   return (
     <div className="mk" id="top">
