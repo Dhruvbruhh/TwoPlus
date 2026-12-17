@@ -16,6 +16,7 @@ import { Env } from "./env";
 import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { demoClient, isDemo } from "./demo";
 
 /**
  * Some Android keystores (software-only emulators, some low-end phones) fail
@@ -61,7 +62,7 @@ const webAdapter = {
   },
 };
 
-export const supabase = createClient(Env.supabaseUrl, Env.supabaseAnonKey, {
+const real = createClient(Env.supabaseUrl, Env.supabaseAnonKey, {
   auth: {
     storage: Platform.OS === "web" ? webAdapter : secureStoreAdapter,
     storageKey: "twoplus.session",
@@ -72,3 +73,8 @@ export const supabase = createClient(Env.supabaseUrl, Env.supabaseAnonKey, {
     flowType: "pkce",
   },
 });
+
+// In demo mode every call goes to the in-memory sample gym instead (see demo.ts).
+export const supabase = new Proxy(real, {
+  get: (target, key) => Reflect.get(isDemo() ? demoClient : target, key),
+}) as typeof real;

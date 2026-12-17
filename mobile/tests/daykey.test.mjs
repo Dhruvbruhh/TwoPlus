@@ -35,3 +35,14 @@ test("progression: a future day under UTC keying still earns nothing", () => {
   });
   assert.equal(p.xp, 50); // XP_SESSION
 });
+
+test("daysLeft: counts local calendar days to the plan end date", async () => {
+  const { daysLeft } = await import("../src/lib/format");
+  // 19:00 local on Dec 17; plan ends Dec 27: ten days, at any hour of the day.
+  assert.equal(daysLeft("2026-12-27", new Date(2026, 11, 17, 19, 0)), 10);
+  assert.equal(daysLeft("2026-12-27", new Date(2026, 11, 17, 0, 5)), 10);
+  // The last day is day zero, not "expired".
+  assert.equal(daysLeft("2026-12-17", new Date(2026, 11, 17, 23, 0)), 0);
+  assert.equal(daysLeft("2026-12-16", new Date(2026, 11, 17, 9, 0)), -1);
+  assert.equal(daysLeft(null), null);
+});

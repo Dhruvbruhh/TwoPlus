@@ -25,7 +25,7 @@ import { color, glass, gutter, radius, space, type } from "../src/lib/theme";
  * the browser and receives the session back on the twoplus:// deep link.
  */
 export default function LoginScreen() {
-  const { signIn, signInWithGoogle, sendPasswordReset, notice } = useAuth();
+  const { signIn, signInWithGoogle, sendPasswordReset, notice, enterDemo } = useAuth();
   const [info, setInfo] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -235,6 +235,18 @@ export default function LoginScreen() {
                   No account yet? Ask your gym to add you, or sign up at twoplus.fit. Your
                   membership links to this email automatically.
                 </T>
+
+                <Pressable
+                  onPress={() => void enterDemo()}
+                  accessibilityRole="button"
+                  accessibilityHint="Opens the app with a sample member at a sample gym. Nothing is saved."
+                  hitSlop={8}
+                  style={{ alignSelf: "center", minHeight: 44, justifyContent: "center" }}
+                >
+                  <T variant="bodyStrong" style={{ color: color.text, textDecorationLine: "underline" }}>
+                    Look around with a sample membership
+                  </T>
+                </Pressable>
 
                 <Pressable
                   onPress={() => void Linking.openURL("https://twoplus.fit/privacy")}

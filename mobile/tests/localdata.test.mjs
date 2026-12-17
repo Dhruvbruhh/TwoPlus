@@ -79,7 +79,8 @@ test("wipe reaches the offline cache: useAsync stores under CACHE_PREFIX, keys a
 });
 
 test("account switch: a different user wipes the previous member's data, unsent writes are shown first", () => {
-  assert.match(authSrc, /const previous = await previousAccount\(uid\)/);
+  // The demo skips the lookup (it has no previous account); real sign-ins always run it.
+  assert.match(authSrc, /const previous = isDemo\(\) \? null : await previousAccount\(uid\)/);
   assert.match(authSrc, /setSwitchConflict\(\{ uid, previousMemberId: previous\.memberId, items: previous\.items \}\)/);
   // "keep" leaves that account's queue alone; "discard" removes every queue.
   assert.match(authSrc, /if \(action === "keep"\) await wipeForAccountSwitch\(conflict\.previousMemberId\)/);

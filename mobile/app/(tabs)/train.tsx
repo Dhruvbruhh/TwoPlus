@@ -97,6 +97,7 @@ export default function TrainScreen() {
     },
     [member?.id, member?.organization_id],
     member ? `train:${member.id}` : undefined,
+    { refetchOnFocus: true },
   );
 
   const muscleVol = useMemo(() => musclesWorked(state.data?.recentSets ?? []), [state.data]);

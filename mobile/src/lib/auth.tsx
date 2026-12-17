@@ -13,6 +13,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { wipeForAccountSwitch, wipeLocalMemberData } from "./data";
 import { readOutbox, type OutboxItem } from "./outbox";
+import { DEMO_UID, demoSession, isDemo, setDemo } from "./demo";
 
 /**
  * The member row behind a signed-in account.
@@ -88,6 +89,7 @@ type AuthState = {
   sendPasswordReset: (email: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
+  enterDemo: () => Promise<void>;
   refreshMember: () => Promise<void>;
 };
 
@@ -154,18 +156,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const loadMember = useCallback(async (uid: string) => {
     setError(null);
-    const previous = await previousAccount(uid);
+    // The demo never touches the saved account switch state or the real outbox.
+    const previous = isDemo() ? null : await previousAccount(uid);
     if (previous?.items.length && previous.memberId) {
       // Nothing is wiped until the member answers: the previous account's
       // unsent writes must not disappear without them seeing what they are.
       setSwitchConflict({ uid, previousMemberId: previous.memberId, items: previous.items });
       return;
     }
-    await forgetPreviousUser(uid, previous?.memberId ?? null);
+    if (!isDemo()) await forgetPreviousUser(uid, previous?.memberId ?? null);
 
     const adopt = async (m: Member) => {
       const next = await withGuardianConsent(m);
-      await AsyncStorage.setItem(LAST_MEMBER_KEY, next.id).catch(() => {});
+      if (!isDemo()) await AsyncStorage.setItem(LAST_MEMBER_KEY, next.id).catch(() => {});
       setMember(next);
       setUnclaimed(false);
     };
@@ -292,7 +295,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (resetError) throw resetError;
   }, []);
 
+  const enterDemo = useCallback(async () => {
+    setDemo(true);
+    setSession(demoSession);
+    await loadMember(DEMO_UID);
+  }, [loadMember]);
+
   const signOut = useCallback(async () => {
+    if (isDemo()) {
+      setDemo(false);
+      await wipeLocalMemberData();
+      setSession(null);
+      setMember(null);
+      return;
+    }
     signingOut.current = true;
     await supabase.auth.signOut();
     signingOut.current = false;
@@ -340,9 +356,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sendPasswordReset,
       signInWithGoogle,
       signOut,
+      enterDemo,
       refreshMember,
     }),
-    [ready, session, member, unclaimed, error, notice, switchConflict, resolveSwitch, signIn, sendPasswordReset, signInWithGoogle, signOut, refreshMember],
+    [ready, session, member, unclaimed, error, notice, switchConflict, resolveSwitch, signIn, sendPasswordReset, signInWithGoogle, signOut, enterDemo, refreshMember],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

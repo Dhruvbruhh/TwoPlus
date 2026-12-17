@@ -56,7 +56,9 @@ export function totalsOf(items: FoodItem[]) {
  * with an activity nudge: training days add 300. Honest and simple; not a
  * clinical prescription.
  */
-export function calorieTarget(trainedToday: boolean) {
+export function calorieTarget(trainedToday: boolean, coachTarget?: number | null) {
+  // The coach's plan, when there is one, is the number the member was told to hit.
+  if (coachTarget && coachTarget > 0) return coachTarget;
   return trainedToday ? 2300 : 2000;
 }
 

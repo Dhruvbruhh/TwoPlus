@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRouter, useSegments, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -22,6 +22,26 @@ import { color, space } from "../src/lib/theme";
  * The redirect lives above the navigator rather than in each screen so a
  * signed-out session can never flash a tab bar for a frame.
  */
+/**
+ * A screen that throws shows this instead of a blank window. Expo Router
+ * renders it in place of the route that failed; retry re-mounts that route.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas, padding: space.xl, justifyContent: "center", gap: space.lg }}>
+      <T variant="h1">Something went wrong</T>
+      <T tone="muted">
+        This screen hit an error. Your logged workouts and queued changes are safe on this phone. Try again, or
+        close and reopen the app.
+      </T>
+      <T variant="caption" tone="faint">
+        {error.message}
+      </T>
+      <Button label="Try again" onPress={() => void retry()} />
+    </SafeAreaView>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,

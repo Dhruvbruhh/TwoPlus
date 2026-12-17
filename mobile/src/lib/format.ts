@@ -49,9 +49,16 @@ export function daysBetween(from: string | Date, to: string | Date) {
   return Math.floor((b.getTime() - a.getTime()) / 86_400_000);
 }
 
-export function daysLeft(endDate: string | null) {
+/**
+ * Calendar days from today to a plan end date (YYYY-MM-DD), both local.
+ * new Date("YYYY-MM-DD") is UTC midnight, 05:30 in IST, which made a plan
+ * ending in 10 days read as 9 and the last day read as already over.
+ */
+export function daysLeft(endDate: string | null, now = new Date()) {
   if (!endDate) return null;
-  return daysBetween(new Date(), endDate);
+  const [y, m, d] = endDate.slice(0, 10).split("-").map(Number);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((new Date(y, m - 1, d).getTime() - today.getTime()) / 86_400_000);
 }
 
 /**

@@ -83,6 +83,7 @@ export default function HomeScreen() {
     },
     [member?.id, member?.organization_id],
     member ? `home:${member.id}` : undefined,
+    { refetchOnFocus: true },
   );
 
   const view = useMemo(() => {

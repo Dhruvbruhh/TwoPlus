@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { cacheGet, cachePut } from "./offline";
 import { savedAt } from "./format";
 
@@ -18,7 +19,12 @@ export const CACHE_PREFIX = "twoplus.cache:";
  * stored under CACHE_PREFIX so sign-out and account deletion can wipe it;
  * callers scope it to the member (`home:<memberId>`).
  */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], cacheKey?: string) {
+export function useAsync<T>(
+  fn: () => Promise<T>,
+  deps: unknown[] = [],
+  cacheKey?: string,
+  { refetchOnFocus = false }: { refetchOnFocus?: boolean } = {},
+) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,6 +71,19 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], cacheKey
       gen.current++;
     };
   }, [run]);
+
+  // Coming back to a tab (after a workout, a booking) refetches quietly, so it
+  // never shows the pre-workout state. The first focus is the mount above.
+  const runRef = useRef(run);
+  runRef.current = run;
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!refetchOnFocus) return;
+      if (seen.current) void runRef.current("initial");
+      seen.current = true;
+    }, [refetchOnFocus]),
+  );
 
   return {
     data,

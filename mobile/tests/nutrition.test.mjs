@@ -25,3 +25,10 @@ test("calorieTarget adds the training-day nudge", () => {
   assert.equal(calorieTarget(false), 2000);
   assert.equal(calorieTarget(true), 2300);
 });
+
+test("calorieTarget uses the coach's plan when one is assigned", () => {
+  assert.equal(calorieTarget(false, 1800), 1800);
+  assert.equal(calorieTarget(true, 1800), 1800);
+  assert.equal(calorieTarget(true, null), 2300);
+  assert.equal(calorieTarget(false, 0), 2000);
+});

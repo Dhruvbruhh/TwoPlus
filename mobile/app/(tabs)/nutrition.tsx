@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { useAsync } from "../../src/lib/useAsync";
-import { addWater, getWaterLog, getRecentSessions, getMeasurements } from "../../src/lib/data";
+import { addWater, getActiveDietPlan, getWaterLog, getRecentSessions, getMeasurements } from "../../src/lib/data";
 import { waterTargetMl } from "../../src/lib/fitness";
 import {
   addMeal,
@@ -61,14 +61,15 @@ export default function NutritionScreen() {
   const state = useAsync(
     async () => {
       const today = dayKey();
-      const [meals, history, water, sessions, measurements] = await Promise.all([
+      const [meals, history, water, sessions, measurements, diet] = await Promise.all([
         getMealsForDay(today),
         getMealHistory(14),
         getWaterLog(),
         member ? getRecentSessions(member.id, 7) : Promise.resolve([]),
         member ? getMeasurements(member.id) : Promise.resolve([]),
+        member ? getActiveDietPlan(member.id).catch(() => null) : Promise.resolve(null),
       ]);
-      return { meals, history, water, sessions, measurements };
+      return { meals, history, water, sessions, measurements, diet };
     },
     [member?.id],
     member ? `nutrition:${member.id}` : undefined,
@@ -84,7 +85,7 @@ export default function NutritionScreen() {
     const today = dayKey();
     const totals = totalsOf(d.meals.flatMap((m) => m.items));
     const trainedToday = d.sessions.some((s) => s.performed_on === today && s.completed_at);
-    const target = calorieTarget(trainedToday);
+    const target = calorieTarget(trainedToday, d.diet?.plan.target_calories);
     const waterToday = d.water?.[today] ?? 0;
     const latestWeight = d.measurements[0]?.weight_kg ?? null;
     const waterGoal = waterTargetMl(latestWeight != null ? Number(latestWeight) : null, trainedToday);
@@ -495,7 +496,8 @@ function ManualAdd({
   return (
     // A Modal so the floating tab bar cannot cover Save; also gives Android back.
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
-    <KeyboardAvoidingView style={st.sheetWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    {/* A Modal is its own window, so Android's adjustResize does not reach it: shrink it ourselves. */}
+    <KeyboardAvoidingView style={st.sheetWrap} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onClose}
