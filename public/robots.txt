@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /member
+Disallow: /home
+Disallow: /onboarding
+Disallow: /join
+
+Sitemap: https://twoplus.fit/sitemap.xml

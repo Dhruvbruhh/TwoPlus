@@ -56,9 +56,11 @@ function roleFromLocation(): DemoRole | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   const requested = params.get("role");
-  if (window.location.pathname === "/demo" && (requested === "owner" || requested === "coach")) {
-    window.sessionStorage.setItem("twoplus-demo-role", requested);
-    return requested;
+  // A bare /demo link (shared on WhatsApp) opens the owner view, not the login page.
+  if (window.location.pathname === "/demo") {
+    const role: DemoRole = requested === "coach" ? "coach" : "owner";
+    window.sessionStorage.setItem("twoplus-demo-role", role);
+    return role;
   }
   const saved = window.sessionStorage.getItem("twoplus-demo-role");
   return saved === "owner" || saved === "coach" ? saved : null;

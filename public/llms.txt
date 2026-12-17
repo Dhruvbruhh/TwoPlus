@@ -1,0 +1,9 @@
+# TwoPlus
+
+> Gym management software for independent gyms in India. Members, memberships, payments (cash, UPI, card), attendance, dues, renewals, WhatsApp reminders, staff roles and monthly reports, built to work on a phone at the front desk.
+
+- [Home](https://twoplus.fit/): what TwoPlus does and common questions
+- [Live demo](https://twoplus.fit/demo): a sample gym in the browser, no sign-up
+- [Sign up](https://twoplus.fit/signup): create a gym workspace
+- [Privacy](https://twoplus.fit/privacy)
+- [Terms](https://twoplus.fit/terms)
