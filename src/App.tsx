@@ -11,6 +11,7 @@ import { LeadFunnel, LeadHistory } from "@/components/Leads"
 import { dueAt } from "@/lib/funnel"
 import { GstSettings, InvoiceBill, PlanGstFields } from "@/components/Gst"
 import { Payroll } from "@/components/Payroll"
+import { DayClose } from "@/components/DayClose"
 import { planGst } from "@/lib/gst"
 import { useNavigate, useParams } from "react-router-dom"
 import { FloatingDock } from "@/components/ui/floating-dock"
@@ -109,6 +110,7 @@ const descriptions: Record<string, string> = {
   Payments: "Every payment, receipt, and outstanding balance in one place.",
   "Trainers & staff": "The people who keep your gym moving.",
   Payroll: "Monthly salaries, from draft to paid.",
+  "Close day": "Count the cash drawer and check it against what was recorded today.",
   Settings: "Make this workspace feel like your gym, not a template.",
 }
 type Member = {
@@ -2031,6 +2033,7 @@ const openRow = (row: string[]) => {
               {![
                 "Member app",
                 "Payroll",
+                "Close day",
                 "Settings",
                 "Workspace manual",
               ].includes(active) && (
@@ -2040,7 +2043,7 @@ const openRow = (row: string[]) => {
                 </Button>
               )}
               {!isCoach &&
-                !["Settings", "Reports", "Workspace manual", "Member app", "Payroll"].includes(active) &&
+                !["Settings", "Reports", "Workspace manual", "Member app", "Payroll", "Close day"].includes(active) &&
                 (active !== "Access & roles" || isOwner) && (
                 <Button
                 disabled={!canWrite}
@@ -2083,6 +2086,10 @@ const openRow = (row: string[]) => {
 
           {active === "Enquiries" && org && canAccess(org.role, active) && (
             <LeadFunnel enquiries={enquiryList} />
+          )}
+
+          {active === "Close day" && org && canAccess(org.role, active) && (
+            <DayClose orgId={org.organization.id} currency={org.organization.currency} notify={notify} />
           )}
 
           {active === "Payroll" && org && canAccess(org.role, active) && (

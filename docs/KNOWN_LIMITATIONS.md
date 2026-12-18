@@ -79,4 +79,9 @@ NO-GO for paid public launch.
 - Demo requests are rate limited per phone (3 a day) and platform-wide
   (60 an hour), not per IP. Nobody is notified of a new request; the operator
   checks the inbox.
+- 0039 (end-of-day close) is not applied to the live database. Close day shows
+  a "needs migration 0039" message until it is.
+- Close day counts a refund on the original payment's date, because payments
+  keep no refund date. It compares counted cash with cash recorded only; cash
+  paid out of the drawer goes in the note.
 - The custom domain is not on the Worker.

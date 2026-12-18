@@ -6,8 +6,11 @@
 // memberships expiring this week and people who have not visited in a while.
 import { splitGst } from "./gst";
 import { GOALS } from "./goal-presets";
+import { dayKey } from "./types";
 import type {
   AppNotification,
+  DayClose,
+  DayTotals,
   AttendanceRecord,
   Branch,
   ClassBookingRow,
@@ -142,6 +145,7 @@ type DemoStore = {
   staff: StaffMember[];
   salaries: StaffCompensation[];
   payroll: PayrollEntry[];
+  dayCloses: DayClose[];
   classes: GymClass[];
   bookings: ClassBookingRow[];
   waitlist: WaitlistRow[];
@@ -591,6 +595,7 @@ function gym(): DemoStore {
     staff,
     salaries: staff.map((s, i) => ({ staff_id: s.id, base_salary_minor: 2_000_000 + i * 250_000 })),
     payroll: [],
+    dayCloses: [],
     classes,
     bookings,
     waitlist: [{ id: "wait-1", class_id: "class-5", member_id: "member-2" }],
@@ -1066,6 +1071,46 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     const salary = gym().salaries.find((s) => s.staff_id === staffId);
     if (salary) salary.base_salary_minor = baseSalaryMinor;
     else gym().salaries.push({ staff_id: staffId, base_salary_minor: baseSalaryMinor });
+  },
+  // Same arithmetic as day_close_summary() in 0039, over the sample gym.
+  async getDayClose(_orgId: string, date?: string) {
+    const today = dayKey();
+    const day = date || today;
+    const paid = (method: string) =>
+      gym().payments.filter((p) => p.paid_on === day && p.status === "paid" && p.method === method)
+        .reduce((sum, p) => sum + p.amount_minor, 0);
+    const byStatus = (status: string) =>
+      gym().payments.filter((p) => p.paid_on === day && p.status === status).reduce((sum, p) => sum + p.amount_minor, 0);
+    const live: DayTotals = {
+      cash_minor: paid("cash"),
+      upi_minor: paid("upi"),
+      card_minor: paid("card"),
+      bank_minor: paid("bank_transfer"),
+      other_minor: paid("other"),
+      pending_minor: byStatus("pending"),
+      refunded_minor: byStatus("refunded"),
+      expenses_minor: gym().expenses.filter((e) => e.expense_date === day).reduce((sum, e) => sum + e.amount_minor, 0),
+      payment_count: gym().payments.filter((p) => p.paid_on === day && p.status === "paid").length,
+    };
+    const close = gym().dayCloses.find((c) => c.business_date === day) ?? null;
+    return { business_date: day, today, live, close: close && { ...close } };
+  },
+  async closeDay(orgId: string, date: string, countedCashMinor: number, note: string) {
+    const existing = gym().dayCloses.find((c) => c.business_date === date);
+    if (existing) return { ...existing };
+    if (date > dayKey()) throw new Error("You cannot close a day that has not started yet");
+    const { live } = await demoApi.getDayClose(orgId, date);
+    const row: DayClose = {
+      ...live,
+      id: id("close"),
+      business_date: date,
+      counted_cash_minor: countedCashMinor,
+      cash_variance_minor: countedCashMinor - live.cash_minor,
+      note: note || null,
+      closed_at: new Date().toISOString(),
+    };
+    gym().dayCloses.push(row);
+    return { ...row };
   },
   async listPayroll(_orgId: string, month: string) {
     return gym().payroll.filter((e) => e.period_month === month).map((e) => ({ ...e }));

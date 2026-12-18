@@ -22,6 +22,7 @@ const DB_MODULES = new Set([
   "Trainers & staff",
   "Expenses",
   "Payroll",
+  "Close day",
   "Branches",
   "Workouts",
   "Diet & nutrition",
@@ -60,6 +61,7 @@ const SECTIONS: Section[] = [
       "Payments records what came in. Invoices bill what is owed and settle against payments. Expenses tracks what leaves the business. The Overview adds them up for the current month.",
       "Registered for GST? Add your GSTIN in Settings, then set the rate on each plan. Tap an invoice to add GST, print it or save it as a PDF. The total never changes; the tax is worked out from inside it.",
       "A voided invoice stays in the table for the audit trail; it is never deleted.",
+      "At the end of the day, open Close day, count the cash drawer and enter the total. TwoPlus shows whether it matches the cash recorded, keeps pending UPI apart until it is confirmed, and saves the close once. Owner, manager and finance can close a day.",
     ],
   },
   {

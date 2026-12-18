@@ -37,6 +37,8 @@ import type {
   WorkoutExercise,
   WorkoutPlan,
   WorkoutPlanListRow,
+  DayClose,
+  DayCloseSummary,
 } from "./types";
 import { dayKey } from "./types";
 
@@ -2206,4 +2208,35 @@ export async function removeWorkspace(orgId: string): Promise<void> {
     }
     throw err(error.message || "Could not remove the workspace");
   }
+}
+
+// --- End-of-day close (0039) -------------------------------------------------
+
+function throwIfDayClose(error: { code?: string; message: string } | null, fallback: string) {
+  if (missingFunction(error)) {
+    throw err("Closing the day needs migration 0039, which has not been applied to this database yet.");
+  }
+  throwIf(error, fallback);
+}
+
+/** Live totals for a gym-local date (today when omitted) and its saved close, if any. */
+export async function getDayClose(orgId: string, date?: string): Promise<DayCloseSummary> {
+  const { data, error } = await getSupabase().rpc("day_close_summary", {
+    p_organization_id: orgId,
+    p_date: date || null,
+  });
+  throwIfDayClose(error, "Could not load the day's totals");
+  return data as DayCloseSummary;
+}
+
+/** Saves the close once; a retry for the same date returns the saved close. */
+export async function closeDay(orgId: string, date: string, countedCashMinor: number, note: string): Promise<DayClose> {
+  const { data, error } = await getSupabase().rpc("close_day", {
+    p_organization_id: orgId,
+    p_date: date,
+    p_counted_cash_minor: countedCashMinor,
+    p_note: note || null,
+  });
+  throwIfDayClose(error, "Could not close the day");
+  return data as DayClose;
 }

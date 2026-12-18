@@ -70,6 +70,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     icon: "wallet",
     items: [
       item("payments", "Payments", "wallet"),
+      item("close-day", "Close day", "check"),
       item("memberships", "Memberships", "ticket"),
       item("invoices", "Invoices", "receipt"),
       item("expenses", "Expenses", "receipt"),

@@ -23,6 +23,8 @@ export function canAccess(role: OrgRole | undefined, label: ModuleLabel): boolea
   if (!role) return true;
   // 0030: salaries are readable by owner and finance only.
   if (label === "Payroll") return role === "owner" || role === "finance";
+  // 0039: the day close is owner, manager and finance.
+  if (label === "Close day") return role === "owner" || role === "manager" || role === "finance";
   if (role === "trainer") return TRAINER_ALLOWED.has(label);
   return true;
 }

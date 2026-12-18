@@ -50,6 +50,11 @@ test("role gating: only owner and finance can open payroll", () => {
     assert.equal(canAccess(role, "Payroll"), false, role);
 });
 
+test("role gating: owner, manager and finance can close the day", () => {
+  for (const role of ["owner", "manager", "finance"]) assert.equal(canAccess(role, "Close day"), true, role);
+  for (const role of ["receptionist", "trainer"]) assert.equal(canAccess(role, "Close day"), false, role);
+});
+
 test("needs attention: generated from the records, not typed", () => {
   const members = [
     {

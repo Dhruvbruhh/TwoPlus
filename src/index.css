@@ -2484,10 +2484,42 @@ html[data-mode="light"] .badge.red {
 }
 
 /* Payroll: the form above the month table, and its row buttons. */
-.payroll-form {
+.payroll-form,
+.day-close-saved {
   display: grid;
   gap: 14px;
   padding: 18px;
+}
+
+.day-close-saved p {
+  margin: 0;
+}
+
+.day-close-totals {
+  margin: 0;
+  padding: 0 18px 12px;
+}
+
+.day-close-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.day-close-totals dt,
+.day-close-totals dd {
+  margin: 0;
+}
+
+.day-close-totals dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day-close-total {
+  font-weight: 600;
 }
 
 .payroll-form label {

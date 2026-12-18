@@ -504,3 +504,32 @@ export function ageFromDob(dob: string | null): number | null {
   if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
   return age;
 }
+
+/** Money recorded for one gym-local day (0039). Cash flow, not profit. */
+export type DayTotals = {
+  cash_minor: number;
+  upi_minor: number;
+  card_minor: number;
+  bank_minor: number;
+  other_minor: number;
+  pending_minor: number;
+  refunded_minor: number;
+  expenses_minor: number;
+  payment_count: number;
+};
+
+export type DayClose = DayTotals & {
+  id: string;
+  business_date: string;
+  counted_cash_minor: number;
+  cash_variance_minor: number;
+  note: string | null;
+  closed_at: string;
+};
+
+export type DayCloseSummary = {
+  business_date: string;
+  today: string;
+  live: DayTotals;
+  close: DayClose | null;
+};
