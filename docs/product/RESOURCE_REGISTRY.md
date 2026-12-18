@@ -184,4 +184,4 @@ Installed to `.claude/skills` with `npx skills add <repo> -s <skill> -p -a claud
 | owl-listener/designer-skills@form-design | Safe, 0 alerts, low risk | Installed |
 | owl-listener/designer-skills@error-handling-ux | Safe, 0 alerts, low risk | Installed |
 | expo/skills@expo-native-ui | Safe, 0 alerts, low risk | Installed in place of `building-native-ui`, which the repo no longer ships |
-| pbakaus/impeccable@impeccable | 1 alert (gptAnomaly), critical risk | Installed, then removed. `clarify` is now folded into one large `impeccable` skill whose files tell the agent to run its script without asking and offer `npx -y` hook installs. That conflicts with this project's ask-before-install rule. |
+| pbakaus/impeccable@impeccable | 1 alert (gptAnomaly), critical risk | Reinstalled on the owner's instruction, risk accepted. First removed because `clarify` is now folded into one large `impeccable` skill whose files tell the agent to run its script without asking and offer `npx -y` hook installs. That conflicts with this project's ask-before-install rule. |
