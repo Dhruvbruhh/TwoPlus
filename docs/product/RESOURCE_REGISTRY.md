@@ -172,3 +172,16 @@ Failed checks (2026-12-18, from RESOURCES.md): Expo accessibility guide (404), A
 | 3D, WebGL and creative coding | PDF pp. 5-6 | rejected | No 3D surface in web dashboard or member app. |
 | Job boards and career tools | PDF pp. 17-18 | rejected | Not product-relevant. |
 | Learning, DSA and system-design lists | PDF pp. 16-17 | rejected | Study material, not a product resource. |
+
+## Install log, 2026-12-18 (owner approved)
+
+Installed to `.claude/skills` with `npx skills add <repo> -s <skill> -p -a claude-code --audit --copy` (no `-y`):
+
+| Skill | skills.sh audit | Result |
+|---|---|---|
+| cloudflare/security-audit-skill@security-audit | not shown in output | Installed |
+| anthropics/knowledge-work-plugins@ux-copy | Safe, 0 alerts, low risk | Installed |
+| owl-listener/designer-skills@form-design | Safe, 0 alerts, low risk | Installed |
+| owl-listener/designer-skills@error-handling-ux | Safe, 0 alerts, low risk | Installed |
+| expo/skills@expo-native-ui | Safe, 0 alerts, low risk | Installed in place of `building-native-ui`, which the repo no longer ships |
+| pbakaus/impeccable@impeccable | 1 alert (gptAnomaly), critical risk | Installed, then removed. `clarify` is now folded into one large `impeccable` skill whose files tell the agent to run its script without asking and offer `npx -y` hook installs. That conflicts with this project's ask-before-install rule. |
