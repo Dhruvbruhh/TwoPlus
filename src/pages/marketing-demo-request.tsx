@@ -16,6 +16,9 @@ function indianMobile(raw: string) {
  */
 export function DemoRequest() {
   const requestId = useRef(crypto.randomUUID());
+  // Set once a send was tried: an edit after that is a new request, not a retry,
+  // so a correction is never swallowed by the server returning the first row.
+  const attempted = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phoneError, setPhoneError] = useState("");
@@ -34,6 +37,7 @@ export function DemoRequest() {
       setSent({ reference: "D-000000" });
       return;
     }
+    attempted.current = true;
     setBusy(true);
     try {
       const { data, error: rpcError } = await getSupabase().rpc("submit_demo_request", {
@@ -83,7 +87,16 @@ export function DemoRequest() {
   }
 
   return (
-    <form className="mk-request" onSubmit={submit}>
+    <form
+      className="mk-request"
+      onSubmit={submit}
+      onChange={() => {
+        if (attempted.current) {
+          requestId.current = crypto.randomUUID();
+          attempted.current = false;
+        }
+      }}
+    >
       <label>
         Your name
         <input name="name" required minLength={2} maxLength={80} autoComplete="name" />
