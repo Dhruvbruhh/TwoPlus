@@ -5,7 +5,7 @@
  * whole app without an account. Nothing here touches the network: `demoClient`
  * answers the same query-builder calls the real Supabase client gets, from the
  * tables below, and forgets everything when the demo ends.
- * shortcut: filters other than eq/in/gte are ignored; enough for this app's queries.
+ * shortcut: filters other than eq/in/is/gte are ignored; enough for this app's queries.
  */
 import type { Session } from "@supabase/supabase-js";
 
@@ -158,22 +158,25 @@ function query(table: string) {
   };
 
   const b: Record<string, unknown> = {
-    select: () => b,
-    insert: (v: Row | Row[]) => ((op = "insert"), (payload = [v].flat()), b),
-    upsert: (v: Row | Row[]) => ((op = "upsert"), (payload = [v].flat()), b),
-    update: (v: Row) => ((op = "update"), (patch = v), b),
-    delete: () => ((op = "delete"), b),
-    eq: (c: string, v: unknown) => (filters.push((r) => !(c in r) || r[c] === v), b),
-    in: (c: string, v: unknown[]) => (filters.push((r) => !(c in r) || v.includes(r[c])), b),
-    gte: (c: string, v: unknown) => (filters.push((r) => !(c in r) || String(r[c]) >= String(v)), b),
-    order: (col: string, o?: { ascending?: boolean }) => ((sort = { col, asc: o?.ascending ?? true }), b),
-    limit: (n: number) => ((max = n), b),
-    single: () => ((single = true), b),
-    maybeSingle: () => ((single = true), b),
+    select: () => q,
+    insert: (v: Row | Row[]) => ((op = "insert"), (payload = [v].flat()), q),
+    upsert: (v: Row | Row[]) => ((op = "upsert"), (payload = [v].flat()), q),
+    update: (v: Row) => ((op = "update"), (patch = v), q),
+    delete: () => ((op = "delete"), q),
+    eq: (c: string, v: unknown) => (filters.push((r) => !(c in r) || r[c] === v), q),
+    in: (c: string, v: unknown[]) => (filters.push((r) => !(c in r) || v.includes(r[c])), q),
+    is: (c: string, v: unknown) => (filters.push((r) => !(c in r) || (r[c] ?? null) === v), q),
+    gte: (c: string, v: unknown) => (filters.push((r) => !(c in r) || String(r[c]) >= String(v)), q),
+    order: (col: string, o?: { ascending?: boolean }) => ((sort = { col, asc: o?.ascending ?? true }), q),
+    limit: (n: number) => ((max = n), q),
+    single: () => ((single = true), q),
+    maybeSingle: () => ((single = true), q),
     then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, bad),
   };
-  // Any other builder method (neq, lte, is, range, ...) is accepted and ignored.
-  return new Proxy(b, { get: (t, k: string) => (k in t ? t[k] : () => b) });
+  // Any other builder method (neq, lte, range, ...) is accepted and ignored. Every
+  // method returns the proxy, so an unknown call anywhere in a chain still works.
+  const q: Record<string, unknown> = new Proxy(b, { get: (t, k: string) => (k in t ? t[k] : () => q) });
+  return q;
 }
 
 function rpc(name: string, args: Record<string, unknown> = {}) {

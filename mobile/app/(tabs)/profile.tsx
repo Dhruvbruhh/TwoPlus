@@ -116,8 +116,8 @@ export default function ProfileScreen() {
     Alert.alert(
       "Sign out?",
       queued
-        ? `${queued} change(s) made offline have not reached your gym yet and will be discarded from this phone. Open the app while online first to sync them.`
-        : "You will need your password to sign back in. Anything cached on this phone is removed.",
+        ? `${queued} change(s) made offline have not reached your gym yet and will be discarded from this phone. Open the app while online first to sync them. Your meal and water log on this phone is removed too.`
+        : "You will need your password to sign back in. Your meal and water log is kept only on this phone, so it is removed too. Workouts, visits and payments stay with your gym.",
       [
         { text: "Cancel", style: "cancel" },
         { text: queued ? "Discard and sign out" : "Sign out", style: "destructive", onPress: () => void signOut() },
@@ -942,8 +942,15 @@ function ProgressPhotos({ organizationId, memberId }: { organizationId: string; 
               }}
               style={{ width: "31%", aspectRatio: 3 / 4, borderRadius: radius.md, overflow: "hidden", backgroundColor: color.surfaceRaised }}
             >
+              {/* Signed URLs change on every load, so cache by photo id. Memory only: a private photo never lands on disk where the next account on a shared phone could reach it. */}
               {p.url ? (
-                <Image source={{ uri: p.url }} style={{ flex: 1 }} contentFit="cover" cachePolicy="none" />
+                <Image
+                  source={{ uri: p.url, cacheKey: `progress-${p.id}` }}
+                  recyclingKey={p.id}
+                  style={{ flex: 1 }}
+                  contentFit="cover"
+                  cachePolicy="memory"
+                />
               ) : (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xs }}>
                   <T variant="caption" tone="faint" align="center">Link expired, pull to refresh</T>

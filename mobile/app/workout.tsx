@@ -77,7 +77,6 @@ export default function WorkoutScreen() {
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [elapsed, setElapsed] = useState(0);
   const [openExercise, setOpenExercise] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [reps, setReps] = useState("10");
@@ -92,7 +91,6 @@ export default function WorkoutScreen() {
   // Rest timer: started after a set when the plan gives a rest time. `key`
   // restarts it when two sets in a row have the same rest.
   const [rest, setRest] = useState<{ total: number; key: number } | null>(null);
-  const [restLeft, setRestLeft] = useState(0);
   // The record just set, shown briefly over the logger. One at a time.
   const [flash, setFlash] = useState<SessionPR | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -148,31 +146,6 @@ export default function WorkoutScreen() {
       }
     })();
   }, [member, plan.loading, plan.data, flush]);
-
-  // Counts the rest down and ends it with a nudge.
-  useEffect(() => {
-    if (!rest) return;
-    const until = Date.now() + rest.total * 1000;
-    const tick = () => {
-      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setRestLeft(left);
-      if (left === 0) {
-        haptic.success();
-        setRest(null);
-      }
-    };
-    tick();
-    const t = setInterval(tick, 250);
-    return () => clearInterval(t);
-  }, [rest]);
-
-  useEffect(() => {
-    if (!startedAt) return;
-    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [startedAt]);
 
   // A record badge is a moment, not a notification: it leaves on its own.
   useEffect(() => {
@@ -290,7 +263,7 @@ export default function WorkoutScreen() {
         setError(`${waiting.length} set${waiting.length === 1 ? " is" : "s are"} still waiting for a connection. Finish when you are back online.`);
         return;
       }
-      const minutes = Math.max(1, Math.round(elapsed / 60));
+      const minutes = minutesSince(startedAt);
       const mine = all;
       await finishSession(sessionId, minutes);
       haptic.success();
@@ -334,9 +307,6 @@ export default function WorkoutScreen() {
     return () => sub.remove();
   });
 
-  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
-  const ss = String(elapsed % 60).padStart(2, "0");
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top", "bottom"]}>
       <Backdrop />
@@ -346,14 +316,7 @@ export default function WorkoutScreen() {
             <Pressable onPress={confirmClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close workout">
               <Ionicons name="close" size={24} color={color.textMuted} />
             </Pressable>
-            <View style={{ alignItems: "center" }} accessible accessibilityLabel={`Elapsed ${Math.floor(elapsed / 60)} minutes`}>
-              <T variant="caption" tone="faint">
-                Elapsed
-              </T>
-              <T variant="h2" style={{ fontVariant: ["tabular-nums"] }}>
-                {mm}:{ss}
-              </T>
-            </View>
+            <ElapsedClock startedAt={startedAt} />
             <View style={{ width: 24 }} />
           </Row>
         </View>
@@ -575,27 +538,7 @@ export default function WorkoutScreen() {
 
         <View style={{ paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm }}>
           {rest ? (
-            <View style={s_.rest} accessibilityLiveRegion="polite" accessibilityLabel={`Rest ${restLeft} seconds left`}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <T variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>
-                  Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}
-                </T>
-                <Row gap={space.lg}>
-                  <Pressable
-                    onPress={() => setRest((prev) => (prev ? { total: prev.total, key: prev.key } : prev))}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel="Restart rest timer"
-                  >
-                    <T variant="smallStrong" tone="muted">Restart</T>
-                  </Pressable>
-                  <Pressable onPress={() => setRest(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip rest">
-                    <T variant="smallStrong" tone="muted">Skip</T>
-                  </Pressable>
-                </Row>
-              </Row>
-              <ProgressBar progress={rest.total ? restLeft / rest.total : 0} style={{ marginTop: space.sm }} />
-            </View>
+            <RestBar rest={rest} setRest={setRest} />
           ) : sessionId ? (
             <Row gap={space.sm} style={{ alignItems: "center" }}>
               <T variant="caption" tone="faint">Rest</T>
@@ -768,6 +711,73 @@ function merge(base: LoggedSet[], next: LoggedSet[]) {
   const map = new Map(base.map((s) => [s.set_number, s]));
   for (const s of next) map.set(s.set_number, s);
   return [...map.values()].sort((a, b) => a.set_number - b.set_number);
+}
+
+/** Whole minutes trained, at least 1, for the session record. */
+function minutesSince(startedAt: number | null) {
+  return Math.max(1, Math.round((startedAt ? Date.now() - startedAt : 0) / 60000));
+}
+
+// The two clocks tick on their own, so the exercise list and inputs above them
+// do not re-render every second while the member is typing the next set.
+function ElapsedClock({ startedAt }: { startedAt: number | null }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!startedAt) return;
+    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [startedAt]);
+  return (
+    <View style={{ alignItems: "center" }} accessible accessibilityLabel={`Elapsed ${Math.floor(elapsed / 60)} minutes`}>
+      <T variant="caption" tone="faint">
+        Elapsed
+      </T>
+      <T variant="h2" style={{ fontVariant: ["tabular-nums"] }}>
+        {String(Math.floor(elapsed / 60)).padStart(2, "0")}:{String(elapsed % 60).padStart(2, "0")}
+      </T>
+    </View>
+  );
+}
+
+/** Counts the rest down and ends it with a nudge. */
+type Rest = { total: number; key: number };
+
+function RestBar({ rest, setRest }: { rest: Rest; setRest: React.Dispatch<React.SetStateAction<Rest | null>> }) {
+  const [restLeft, setRestLeft] = useState(rest.total);
+  useEffect(() => {
+    const until = Date.now() + rest.total * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setRestLeft(left);
+      if (left === 0) {
+        haptic.success();
+        setRest(null);
+      }
+    };
+    tick();
+    const t = setInterval(tick, 250);
+    return () => clearInterval(t);
+  }, [rest, setRest]);
+  return (
+    <View style={s_.rest} accessibilityLiveRegion="polite" accessibilityLabel={`Rest ${restLeft} seconds left`}>
+      <Row style={{ justifyContent: "space-between" }}>
+        <T variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>
+          Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}
+        </T>
+        <Row gap={space.lg}>
+          <Pressable onPress={() => setRest({ total: rest.total, key: rest.key })} hitSlop={10} accessibilityRole="button" accessibilityLabel="Restart rest timer">
+            <T variant="smallStrong" tone="muted">Restart</T>
+          </Pressable>
+          <Pressable onPress={() => setRest(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip rest">
+            <T variant="smallStrong" tone="muted">Skip</T>
+          </Pressable>
+        </Row>
+      </Row>
+      <ProgressBar progress={rest.total ? restLeft / rest.total : 0} style={{ marginTop: space.sm }} />
+    </View>
+  );
 }
 
 const s_ = {
