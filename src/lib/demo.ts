@@ -807,6 +807,14 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     payment.method = input.method;
     payment.paid_on = input.paid_on ?? todayStr();
   },
+  async refundPayment(paymentId: string, reason: string) {
+    const payment = gym().payments.find((p) => p.id === paymentId);
+    if (!payment) throw new Error("That payment no longer exists");
+    if (payment.status === "refunded") return;
+    if (payment.status !== "paid") throw new Error("Only a confirmed payment can be refunded");
+    if (reason.trim().length < 3) throw new Error("Enter a reason for the refund");
+    payment.status = "refunded";
+  },
   async listInvoices(_orgId: string) {
     return gym().invoices.map((invoice) => {
       const member = gym().members.find((m) => m.id === invoice.member_id);

@@ -471,6 +471,7 @@ export default function App() {
   const [removingWorkspace, setRemovingWorkspace] = useState(false)
   const [reports, setReports] = useState<ReportMonth[]>([])
   const [pendingPayments, setPendingPayments] = useState<Payment[]>([])
+  const [refundable, setRefundable] = useState<Payment[]>([])
   const [pendingTarget, setPendingTarget] = useState("")
   // Same order as records.Payments, so a filtered list can be totalled.
   const [paymentRows, setPaymentRows] = useState<Payment[]>([])
@@ -2797,6 +2798,22 @@ const openRow = (row: string[]) => {
                         Settle payment
                       </Button>
                     )}
+                    {active === "Payments" && canVoidInvoice && (
+                      <Button
+                        secondary
+                        onClick={async () => {
+                          try {
+                            if (!org) return
+                            setRefundable(await api.listPayments(org.organization.id, { status: "paid", limit: 50 }))
+                            setModal("Refund payment")
+                          } catch (e) {
+                            notify(e instanceof Error ? e.message : "Could not load payments")
+                          }
+                        }}
+                      >
+                        Refund payment
+                      </Button>
+                    )}
                     {active === "Invoices" && canVoidInvoice && (
                       <Button
                         secondary
@@ -4136,6 +4153,17 @@ const openRow = (row: string[]) => {
                         `Check-in recorded for ${target.name}${!isCoach && target.dueMinor ? `. ${target.due} is due` : ""}`,
                       )
                       go("Attendance")
+                    } else if (modal === "Refund payment") {
+                      const paymentId = String(data.get("payment") || "")
+                      if (!paymentId) throw new Error("Select a payment to refund")
+                      const target = refundable.find((p) => p.id === paymentId)
+                      await api.refundPayment(paymentId, String(data.get("reason") || ""))
+                      setModal("")
+                      notify(
+                        `Refund of ${formatMoney(target?.amount_minor ?? 0, target?.currency)} recorded. Return the money to the member yourself.`,
+                      )
+                      setModuleTick((t) => t + 1)
+                      reload()
                     } else if (modal === "Settle payment") {
                       const paymentId = String(data.get("payment") || "")
                       if (!paymentId) throw new Error("Select a pending payment")
@@ -4947,6 +4975,31 @@ const openRow = (row: string[]) => {
                       Send receipt on WhatsApp
                     </Button>
                   </div>
+                ) : modal === "Refund payment" ? (
+                  <>
+                    <label>
+                      Confirmed payment
+                      <Select name="payment" required defaultValue="">
+                        <option value="">Select a payment…</option>
+                        {refundable.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {members.find((m) => m.memberId === p.member_id)?.name ?? "Member"} ·{" "}
+                            {formatMoney(p.amount_minor, p.currency)} · {p.method.replace("_", " ")} ·{" "}
+                            {formatDate(p.paid_on)}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <label>
+                      Reason
+                      <Input name="reason" required minLength={3} maxLength={500} placeholder="For example: member moved city" />
+                    </label>
+                    <div className="integration-note">
+                      <Icon name="settings" size={15} />
+                      The whole payment is refunded and the member's balance goes back up
+                      by that amount. TwoPlus does not send money: return it yourself.
+                    </div>
+                  </>
                 ) : modal === "Settle payment" ? (
                   <>
                     <label>
@@ -6174,6 +6227,8 @@ const openRow = (row: string[]) => {
                                   ? "Save payment"
                                 : modal === "Settle payment"
                                   ? "Mark as paid"
+                                : modal === "Refund payment"
+                                  ? "Record refund"
                                 : modal === "Check out member"
                                   ? "Check out"
                                   : modal === "Convert enquiry"

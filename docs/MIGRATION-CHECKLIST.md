@@ -270,3 +270,10 @@ All three add objects or change grants; none rewrites existing rows.
    - 0040: `alter function public.set_updated_at() reset search_path; alter function public.members_keep_link() reset search_path;` and re-grant execute to anon only if a signed-out flow is shown to need it.
    - After any rollback, delete the matching rows from
      `supabase_migrations.schema_migrations` so the next push re-applies them.
+
+## 0041 (refund a payment)
+
+Same steps as 0038 to 0040; the dry run should now also list
+`0041_refund_payment.sql`. It adds one function and changes no rows.
+Post-check: `select has_function_privilege('anon', 'public.refund_payment(uuid,text)', 'execute');`
+returns false. Rollback: `drop function public.refund_payment(uuid, text);`

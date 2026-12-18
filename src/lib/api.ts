@@ -742,6 +742,18 @@ export async function settlePayment(
   if (!data?.length) throw err("You cannot settle this payment");
 }
 
+/** Refunds a whole confirmed payment; a retry returns the refund already made. */
+export async function refundPayment(paymentId: string, reason: string): Promise<void> {
+  const { error } = await getSupabase().rpc("refund_payment", {
+    p_payment_id: paymentId,
+    p_reason: reason,
+  });
+  if (missingFunction(error)) {
+    throw err("Refunds need migration 0041, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not refund the payment");
+}
+
 // ---------------------------------------------------------------------------
 // Attendance
 // ---------------------------------------------------------------------------

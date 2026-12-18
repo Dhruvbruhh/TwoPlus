@@ -29,7 +29,7 @@ what the code has and what was run, not what a screen suggests:
 | D10 | Reception | Renew | `renew_membership` (replay safe) | Built (DB) | Date policy line in the dialog |
 | D11 | Manager | Freeze, resume | `freeze_membership`, `resume_membership` | Partial | Upgrade and cancel have no RPC: Missing |
 | D12 | Reception, finance | `finance/payments` record payment | `record_payment`, pending vs confirmed | Built (DB A04) | Receipt share on phone |
-| D13 | Finance | Void invoice | `voidInvoice` | Partial | Refund has no RPC: Missing; void reason to check |
+| D13 | Owner, manager, finance | Payments, Refund payment; Invoices, Void | `refund_payment` (0041), `voidInvoice` | Partial (refund: DB tests and demo) | Whole-payment refunds only; partial refund needs a refunds table. Void has no reason field |
 | D14 | Owner | `finance/close-day`, `finance/expenses`, `growth/reports` | `close_day`, `day_close_summary` | Built (DB, browser) | Export after reload |
 | T01 | Trainer | `/app` overview | trainer role reads | Built (DB A13) | Unlinked-trainer message |
 | T02 | Trainer | `schedule/workouts` | `createWorkoutPlan`, `assignWorkoutPlan` | Built (DB A08) | Draft kept on error |
@@ -64,7 +64,7 @@ what the code has and what was run, not what a screen suggests:
 
 ## Dead ends and gaps found
 
-1. Refund, membership upgrade and membership cancel have no server path (D11, D13).
+1. Membership upgrade and cancel have no server path (D11). Refunds are whole-payment only (D13).
 2. No support-case flow for operators or members (O04, M06).
 3. The member's renewal request has no recipient (M04).
 4. Class reschedule or cancel does not notify or rebook affected members (T05).
