@@ -510,6 +510,15 @@ export default function App() {
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [bellOpen])
+  // Every dialog closes on Escape, the same as its Cancel or Done button.
+  useEffect(() => {
+    if (!modal) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModal("")
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [modal])
   // On a phone the on-screen keyboard shrinks the visual viewport without
   // shrinking the layout viewport, so a fixed dialog can end up under the
   // keyboard. Publish the visual viewport size; the modal CSS uses it.
