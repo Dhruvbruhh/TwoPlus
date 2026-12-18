@@ -34,7 +34,7 @@ import {
   itemByLabel,
   pathFor,
 } from "@/lib/navigation"
-import { parseMemberCsv, phoneKey, type MemberImportRow } from "@/lib/member-import"
+import { parseMemberCsv, phoneKey, rejectedRowsCsv, type MemberImportRow } from "@/lib/member-import"
 import { useAuth } from "@/lib/auth"
 import { useOrg } from "@/lib/org"
 import { usePlatformAdmin } from "@/lib/use-platform-admin"
@@ -4701,6 +4701,23 @@ const openRow = (row: string[]) => {
                             `, ${importRows.filter((r) => r.error).length} with errors`}
                         </strong>
                       </div>
+                    )}
+                    {importRows.some((r) => r.error) && (
+                      <Button
+                        secondary
+                        onClick={() => {
+                          const url = URL.createObjectURL(
+                            new Blob([rejectedRowsCsv(importRows)], { type: "text/csv" }),
+                          )
+                          const a = document.createElement("a")
+                          a.href = url
+                          a.download = "members-to-fix.csv"
+                          a.click()
+                          URL.revokeObjectURL(url)
+                        }}
+                      >
+                        Download rows with errors
+                      </Button>
                     )}
                     {importRows.length > 0 && (
                       <div className="table-scroll import-preview">

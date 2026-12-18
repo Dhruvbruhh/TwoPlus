@@ -170,3 +170,20 @@ export function parseMemberCsv(text: string): MemberImportRow[] {
   if (!out.length) throw new Error("This file has no member rows.");
   return out;
 }
+
+/**
+ * The rows that did not import, as a CSV the desk can fix in a spreadsheet and
+ * import again. Same columns as the import, plus the reason, so the fixed file
+ * goes straight back in (the importer ignores the extra column).
+ */
+export function rejectedRowsCsv(rows: MemberImportRow[]): string {
+  const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const lines = rows
+    .filter((r) => r.error)
+    .map((r) =>
+      [r.first_name, r.last_name, r.phone, r.email, r.member_code, r.joined_on, `Row ${r.line}: ${r.error}`]
+        .map(cell)
+        .join(","),
+    );
+  return ["first name,last name,phone,email,member code,joined date,problem", ...lines].join("\r\n");
+}
