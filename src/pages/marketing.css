@@ -1896,3 +1896,134 @@ html[data-mode="dark"] .mk-band-panel:hover {
     animation: none;
   }
 }
+
+/* ---------- Demo request ---------- */
+.mk-talk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 48px;
+  padding: 96px var(--mk-margin);
+  background: var(--block);
+  scroll-margin-top: 96px;
+}
+
+.mk-talk-intro h2 {
+  margin: 0 0 12px;
+  font-size: var(--fs-4xl);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.mk-talk-intro p {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--soft);
+}
+
+.mk-request {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.mk-request label {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.mk-request input,
+.mk-request select,
+.mk-request textarea {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--plate);
+  border-radius: 12px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.mk-request :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mk-request [aria-invalid="true"] {
+  border-color: #b42318;
+}
+
+.mk-request-wide {
+  grid-column: 1 / -1;
+}
+
+.mk-optional {
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.mk-field-error {
+  margin: 0;
+  color: #b42318;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+html[data-mode="dark"] .mk-field-error {
+  color: #ff8a80;
+}
+
+.mk-request-foot {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.mk-request-foot p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--soft);
+}
+
+.mk-request-foot a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.mk-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.mk-request-done h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-2xl);
+}
+
+.mk-request-done p {
+  margin: 0 0 16px;
+  max-width: 48ch;
+}
+
+@media (max-width: 768px) {
+  .mk-talk {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 64px var(--mk-margin);
+  }
+
+  .mk-request {
+    grid-template-columns: 1fr;
+  }
+
+  .mk-request-foot .mk-button {
+    width: 100%;
+  }
+}

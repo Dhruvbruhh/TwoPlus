@@ -4,6 +4,7 @@ import { Android } from "@/components/ui/android";
 import { Icon, type IconName } from "@/icons";
 import { useAuth } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
+import { DemoRequest } from "./marketing-demo-request";
 import "./marketing.css";
 
 const QUESTIONS = [
@@ -79,6 +80,7 @@ type PreviewKey = keyof typeof PREVIEWS;
 const LINKS = [
   { href: "#product", label: "Product" },
   { href: "#questions", label: "Questions" },
+  { href: "#talk", label: "Book a demo" },
 ];
 
 const IMAGES = {
@@ -557,6 +559,18 @@ export default function Marketing() {
               Start free
             </Link>
           </div>
+        </section>
+
+        {/* ---------- Demo request ---------- */}
+        <section className="mk-talk" id="talk" aria-labelledby="mk-talk-title">
+          <div className="mk-talk-intro">
+            <h2 id="mk-talk-title">Want us to show you?</h2>
+            <p>
+              Leave your number and we will call to book a 20-minute walkthrough on
+              your own phone or laptop: your plans, your fees, your front desk.
+            </p>
+          </div>
+          <DemoRequest />
         </section>
       </main>
 

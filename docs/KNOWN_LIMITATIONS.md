@@ -73,4 +73,10 @@ NO-GO for paid public launch.
 ## Deployment
 
 - All migrations 0001 to 0037 are applied to the live database (2026-12-17).
+- 0038 (demo requests from the website) is not applied to the live database.
+  Until it is, the website form shows its failure message and the email
+  fallback. The operator inbox is in /super-admin under Demo requests.
+- Demo requests are rate limited per phone (3 a day) and platform-wide
+  (60 an hour), not per IP. Nobody is notified of a new request; the operator
+  checks the inbox.
 - The custom domain is not on the Worker.
