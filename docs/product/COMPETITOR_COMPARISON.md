@@ -2,7 +2,7 @@
 
 Drafted by OpenCode (deepseek-v4.1-flash-free), then checked and corrected by Claude against the code.
 
-Evidence: `D:/TwoPlus/_work/research/products.csv` and `NOTES.md` (accessed 2026-12-18), section "(c) Gym operating systems: top 10". TwoPlus column: `D:/TwoPlus/TwoPlus-repo/docs/product/MARKET_GAPS.md`.
+Evidence: `competitor-products.csv` and `COMPETITOR_RESEARCH.md` (accessed 2026-12-18), section "(c) Gym operating systems: top 10". TwoPlus column: `MARKET_GAPS.md`.
 
 Rules for reading this table:
 - A cell holds only what the cited pages said. UNKNOWN means the page read did not show it, not that the vendor lacks it.

@@ -3,8 +3,8 @@
 Evidence: 100 products researched on 2026-12-18 (38 gym systems, 25 member and
 coaching apps, 16 booking and payment tools, 21 adjacent SaaS; 24 India-market
 rows). Each row rests on official pages that were opened, mostly the home or
-pricing page, read as text. The evidence file is private (`D:\TwoPlus\_work\research\products.csv`,
-`NOTES.md`); this page is the summary.
+pricing page, read as text. The evidence is in `competitor-products.csv` and
+`COMPETITOR_RESEARCH.md` (same folder); this page is the summary.
 
 **What this evidence can and cannot show.** "Not shown" below means the pages
 read did not describe it. A vendor may still have it behind a login or on a help
