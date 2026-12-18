@@ -45,6 +45,9 @@ test("anonymous visitor submits once; a retry returns the same reference and no 
 
 test("bad input is refused with a field message", async () => {
   await assert.rejects(submit(randomUUID(), "12345"), /10-digit Indian mobile/);
+  // An 11-digit typo must not be trimmed into some other valid number.
+  await assert.rejects(submit(randomUUID(), "98765432100"), /10-digit Indian mobile/);
+  await assert.rejects(submit(randomUUID(), "919876543"), /10-digit Indian mobile/);
   await assert.rejects(
     rpc(null, "submit_demo_request", { p_client_request_id: randomUUID(), p_name: "R", p_gym_name: "Gym", p_phone: "9876543210" }),
     /Enter your name/,

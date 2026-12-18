@@ -50,7 +50,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_phone text := right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 10);
+  -- Drop a +91 or leading 0 only when exactly 10 digits remain; never cut a longer typo down.
+  v_phone text := regexp_replace(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), '^(91|0)([0-9]{10})$', '\2');
   v_row public.demo_requests;
 begin
   if p_client_request_id is null then

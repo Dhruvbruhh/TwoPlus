@@ -3,9 +3,11 @@ import { getSupabase } from "@/lib/supabase";
 
 type Sent = { reference: string };
 
-/** 10 digits starting 6-9 after dropping +91, spaces and dashes; "" when invalid. */
+/** 10 digits starting 6-9 after dropping +91, spaces and dashes; Hindi digits count; "" when invalid. */
 function indianMobile(raw: string) {
-  const digits = raw.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+  const digits = raw
+    .replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966))
+    .replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
   return /^[6-9]\d{9}$/.test(digits) ? digits : "";
 }
 
