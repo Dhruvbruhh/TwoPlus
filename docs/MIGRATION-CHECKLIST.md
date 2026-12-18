@@ -239,3 +239,34 @@ claims true):
 
 Then delete the two exports (`SUPABASE_ACCESS_TOKEN`, `PGPASSWORD`) from the
 shell session. Neither belongs in a profile file.
+
+---
+
+# Applying 0038, 0039 and 0040 (demo requests, close day, advisor hardening)
+
+All three add objects or change grants; none rewrites existing rows.
+
+1. **Dry run (read only).** `npx supabase db push --linked --dry-run` must list
+   exactly `0038_demo_requests.sql`, `0039_day_close.sql`,
+   `0040_advisor_hardening.sql`. On 2026-12-18 it listed 0038 and 0039 (0040
+   was written later the same day).
+2. **Backup.** Take a fresh dump as in section B. The 2026-12-17 backup in
+   `D:\TwoPlus\backups\live-20261217-1832\` predates these changes and is enough
+   for these additive migrations, but a same-day dump is cheaper than doubt.
+3. **Apply.** `npx supabase db push --linked`.
+4. **Post-checks (read only):**
+   - `select count(*) from public.demo_requests;` returns 0.
+   - `select count(*) from public.day_closes;` returns 0.
+   - The anon check from `supabase/tests/advisor.test.mjs` lists exactly
+     `is_org_member, org_has_role, org_role, submit_demo_request` plus
+     `rls_auto_enable`, which exists only on the live project and is not
+     managed by these migrations.
+5. **Deploy the site** with `npm run deploy` from a folder that has
+   `.env.local`, then submit one demo request on twoplus.fit with a test name
+   and confirm it appears in /super-admin > Demo requests.
+6. **Rollback** (fix forward is preferred; these are for an emergency only):
+   - 0038: `drop function public.submit_demo_request(uuid,text,text,text,text,text,text), public.admin_list_demo_requests(text,text,integer,integer), public.admin_update_demo_request(uuid,text,date,text); drop table public.demo_requests;`
+   - 0039: `drop function public.close_day(uuid,date,bigint,text), public.day_close_summary(uuid,date); drop table public.day_closes;`
+   - 0040: `alter function public.set_updated_at() reset search_path; alter function public.members_keep_link() reset search_path;` and re-grant execute to anon only if a signed-out flow is shown to need it.
+   - After any rollback, delete the matching rows from
+     `supabase_migrations.schema_migrations` so the next push re-applies them.
