@@ -5237,7 +5237,7 @@ html[data-mode="dark"] .board-filter:focus-visible {
 .member-card-select {
   display: grid;
   place-items: center;
-  min-width: 28px;
+  min-width: 44px;
   min-height: 44px;
   cursor: pointer;
 }
@@ -5299,6 +5299,11 @@ html[data-mode="dark"] .board-filter:focus-visible {
 
   .directory-tabs-scroll {
     padding: 8px 8px 0;
+  }
+
+  /* Filter chips are tapped one-handed at the desk: 44px, not the 30px default. */
+  .directory-tabs {
+    --rs-h: 50px !important;
   }
 
   /* The form fills the sheet, so its buttons sit at the bottom edge where the
