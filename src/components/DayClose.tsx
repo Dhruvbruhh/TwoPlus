@@ -122,7 +122,7 @@ export function DayClose({
             <dd>{money(totals.pending_minor)}</dd>
           </div>
           <div>
-            <dt>Refunded</dt>
+            <dt>Refunded (already left out of Total collected)</dt>
             <dd>{money(totals.refunded_minor)}</dd>
           </div>
           <div>
@@ -137,7 +137,7 @@ export function DayClose({
           <div className="day-close-saved">
             <Title>Drawer counted</Title>
             <p>
-              Counted <strong>{money(saved.counted_cash_minor)}</strong> against {money(saved.cash_minor)} cash recorded:{" "}
+              Counted <strong>{money(saved.counted_cash_minor)}</strong> against {money(saved.cash_minor)} Cash collected:{" "}
               <strong>{variance === 0 ? "matches" : `${variance! > 0 ? "over" : "short"} by ${money(Math.abs(variance!))}`}</strong>.
             </p>
             {saved.note && <p className="muted">Note: {saved.note}</p>}
@@ -167,21 +167,21 @@ export function DayClose({
             {variance !== null && (
               <p className="muted" role="status">
                 {variance === 0
-                  ? "Matches the cash recorded."
-                  : `${variance > 0 ? "Over" : "Short"} by ${money(Math.abs(variance))} against ${money(data.live.cash_minor)} cash recorded.`}
+                  ? `Not saved yet. Matches ${money(data.live.cash_minor)} Cash collected.`
+                  : `Not saved yet. ${money(Math.abs(variance))} ${variance > 0 ? "more than" : "short of"} ${money(data.live.cash_minor)} Cash collected.`}
               </p>
             )}
             <label>
-              Note (optional)
-              <Input name="note" maxLength={1000} placeholder="For example: ₹200 paid out for water cans" />
+              Note (optional, does not record an expense)
+              <Input name="note" maxLength={1000} placeholder="For example: ₹200 paid out for water cans (note only)" />
             </label>
             {formError && <div className="auth-alert" role="alert">{formError}</div>}
             <div className="heading-actions">
               <Button type="submit" disabled={busy}>
-                Close {data.business_date === data.today ? "today" : formatDate(data.business_date)}
+                Close {data.business_date === data.today ? "today" : formatDate(data.business_date)} (cannot undo)
               </Button>
             </div>
-            <p className="muted">A day is closed once. Payments recorded later stay in Payments but do not change this close.</p>
+            <p className="muted">A closed day cannot be reopened. Payments recorded later stay in Payments but do not change this close.</p>
           </form>
         )}
       </section>
