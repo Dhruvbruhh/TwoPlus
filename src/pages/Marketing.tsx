@@ -80,7 +80,7 @@ type PreviewKey = keyof typeof PREVIEWS;
 const LINKS = [
   { href: "#product", label: "Product" },
   { href: "#questions", label: "Questions" },
-  { href: "#talk", label: "Book a demo" },
+  { href: "#talk", label: "Request a demo" },
 ];
 
 const IMAGES = {
