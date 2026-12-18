@@ -180,3 +180,12 @@ test("needs attention: absence starts at 14 days, not on day one", () => {
   );
   assert.equal(items[0].days, 14);
 });
+
+test("dues reminder adds the pay link only when one is given", async () => {
+  const { reminderMessage } = await import("../src/lib/whatsapp.ts");
+  const off = reminderMessage("dues", "Asha Rao", "Iron House", { amount: "₹2,000" });
+  assert.ok(!off.includes("http"));
+  const on = reminderMessage("dues", "Asha Rao", "Iron House", { amount: "₹2,000", payUrl: "https://twoplus.fit/member" });
+  assert.match(on, /₹2,000 is still due/);
+  assert.ok(on.endsWith("pay online after signing in: https://twoplus.fit/member"));
+});

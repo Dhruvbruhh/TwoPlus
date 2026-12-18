@@ -46,6 +46,7 @@ import {
 } from "@/lib/attention"
 import { receiptMessage, reminderMessage, waLink } from "@/lib/whatsapp"
 import { PAYMENT_METHODS } from "@/lib/payment-methods"
+import { onlinePaymentsEnabled } from "@/lib/pay-online"
 import { demoRole, exitDemo, isDemo } from "@/lib/demo"
 import {
   DEFAULT_THEME,
@@ -578,6 +579,12 @@ export default function App() {
     setModuleTick((t) => t + 1)
   }
   // ---- Needs attention actions -------------------------------------------
+  // Dues reminders carry the member page link only when online payment is on.
+  const [payOnline, setPayOnline] = useState(false)
+  useEffect(() => {
+    void onlinePaymentsEnabled().then(setPayOnline)
+  }, [])
+  const payUrl = payOnline ? `${window.location.origin}/member` : undefined
   const memberById = (memberId?: string) =>
     memberId ? members.find((m) => m.memberId === memberId) : undefined
 
@@ -586,6 +593,7 @@ export default function App() {
     if (item.kind === "dues") {
       return reminderMessage("dues", item.name, gymName, {
         amount: formatMoney(item.amountMinor ?? 0, org?.organization.currency),
+        payUrl,
       })
     }
     if (item.kind === "membership") {
@@ -621,7 +629,7 @@ export default function App() {
   // greeting to finish in WhatsApp: "ready to renew" is wrong 196 days early.
   const memberMessage = (m: Member) => {
     const gymName = org?.organization.name ?? "the gym"
-    if (m.dueMinor) return reminderMessage("dues", m.name, gymName, { amount: m.due })
+    if (m.dueMinor) return reminderMessage("dues", m.name, gymName, { amount: m.due, payUrl })
     const days = m.expiresISO ? daysUntil(m.expiresISO) : undefined
     if (days !== undefined && days <= 30)
       return reminderMessage("renewal", m.name, gymName, { plan: m.plan, days })

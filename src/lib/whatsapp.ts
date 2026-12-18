@@ -20,7 +20,7 @@ export function reminderMessage(
   kind: ReminderKind,
   memberName: string,
   gymName: string,
-  options: { plan?: string; amount?: string; days?: number } = {},
+  options: { plan?: string; amount?: string; days?: number; payUrl?: string } = {},
 ): string {
   const first = memberName.split(" ")[0] || memberName;
   if (kind === "renewal") {
@@ -35,7 +35,9 @@ export function reminderMessage(
     return `Hi ${first}, this is ${gymName}. Your ${options.plan ? `${options.plan} ` : ""}membership${when} is ready to renew. Reply here and we will keep your spot.`;
   }
   if (kind === "dues") {
-    return `Hi ${first}, this is ${gymName}. A payment of ${options.amount ?? "your balance"} is still due on your membership. Reply here if you would like the receipt or to settle it.`;
+    // payUrl only when the gym takes online payments; otherwise the page has no Pay button.
+    const online = options.payUrl ? ` You can also pay online after signing in: ${options.payUrl}` : "";
+    return `Hi ${first}, this is ${gymName}. A payment of ${options.amount ?? "your balance"} is still due on your membership. Reply here if you would like the receipt or to settle it.${online}`;
   }
   return `Hi ${first}, this is ${gymName}. We have missed you at the gym${options.days ? ` for ${options.days} days` : ""}. Want us to book a session this week and get you back on track?`;
 }
