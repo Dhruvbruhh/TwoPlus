@@ -18,10 +18,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
-import { color, font, glass, gutter, HIT, motion, radius, space, type } from "../lib/theme";
+import { color, font, glass, gutter, HIT, inkCard, motion, radius, space, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
 import { PressableScale } from "./Motion";
 
@@ -75,7 +74,7 @@ export function T({
   accessibilityLiveRegion,
 }: {
   variant?: Variant;
-  tone?: "text" | "muted" | "faint" | "accent" | "success" | "danger" | "warning";
+  tone?: "text" | "muted" | "faint" | "accent" | "success" | "danger" | "warning" | "onInk" | "onInkMuted" | "volt";
   style?: StyleProp<TextStyle>;
   children?: React.ReactNode;
   numberOfLines?: number;
@@ -85,7 +84,13 @@ export function T({
 }) {
   const base = type[variant];
   const toneColor =
-    tone === "text"
+    tone === "onInk"
+      ? color.onInk
+      : tone === "onInkMuted"
+        ? color.onInkMuted
+        : tone === "volt"
+          ? color.volt
+          : tone === "text"
       ? color.text
       : tone === "muted"
         ? color.textMuted
@@ -117,20 +122,9 @@ export function T({
   );
 }
 
-/** "Mono bands" gradient (ink, charcoal, silver, off-white) under a dark tint; panels above it read as glass. */
+/** Plain chalk canvas. Kept as a component so screens that mount it still compile. */
 export function Backdrop() {
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Image source={require("../../assets/backdrop.jpg")} style={StyleSheet.absoluteFill} contentFit="cover" />
-      {/* Darkest over the near-white top so white text stays readable; the bottom is already ink. */}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0.18) 100%)" },
-        ]}
-      />
-    </View>
-  );
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: color.canvas }]} pointerEvents="none" />;
 }
 
 /**
@@ -139,7 +133,7 @@ export function Backdrop() {
  * content drawn after it. Used on the floating nav and the login card, the two
  * surfaces with scrolling content behind them.
  */
-export function Frost({ intensity = 36, tint = "dark", style }: { intensity?: number; tint?: "dark" | "light" | "default"; style?: StyleProp<ViewStyle> }) {
+export function Frost({ intensity = 36, tint = "light", style }: { intensity?: number; tint?: "dark" | "light" | "default"; style?: StyleProp<ViewStyle> }) {
   return <BlurView intensity={intensity} tint={tint} style={[StyleSheet.absoluteFill, style]} pointerEvents="none" />;
 }
 
@@ -239,7 +233,7 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "volt" | "onInk";
   loading?: boolean;
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
@@ -247,21 +241,30 @@ export function Button({
   compact?: boolean;
 }) {
   const inert = disabled || loading;
-  // Capsules: primary is a lit white capsule, the rest are pieces of glass.
+  // Capsules: primary is solid ink; volt is the one bright action on an ink card;
+  // onInk is a quiet outline on an ink card.
   const look: ViewStyle =
     variant === "primary"
       ? { ...s.buttonPrimary, ...glass.glow }
-      : variant === "secondary"
-        ? glass.control
-        : variant === "danger"
-          ? { ...glass.control, backgroundColor: color.dangerSoft, borderColor: "rgba(240,146,132,0.35)" }
-          : { backgroundColor: "transparent" };
+      : variant === "volt"
+        ? { backgroundColor: color.volt }
+        : variant === "onInk"
+          ? { backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: "rgba(255,255,255,0.22)" }
+          : variant === "secondary"
+            ? glass.control
+            : variant === "danger"
+              ? { backgroundColor: color.dangerSoft, borderWidth: 1, borderColor: "rgba(191,51,40,0.25)" }
+              : { backgroundColor: "transparent" };
   const fg =
     variant === "primary"
       ? color.onAccent
-      : variant === "danger"
-        ? color.danger
-        : color.text;
+      : variant === "volt"
+        ? color.onVolt
+        : variant === "onInk"
+          ? color.onInk
+          : variant === "danger"
+            ? color.danger
+            : color.text;
 
   return (
     <PressableScale
@@ -269,7 +272,7 @@ export function Button({
         inert
           ? undefined
           : () => {
-              if (variant === "primary" || variant === "danger") haptic.tap();
+              if (variant === "primary" || variant === "volt" || variant === "danger") haptic.tap();
               onPress();
             }
       }
@@ -278,6 +281,8 @@ export function Button({
       accessibilityState={{ disabled: !!inert, busy: !!loading }}
       android_ripple={{ color: color.lineStrong }}
       style={[s.button, look, { minHeight: compact ? HIT : 52, opacity: inert ? 0.5 : 1 }, style]}
+      // The whole capsule is the tap target, with icon and label on one line.
+      contentStyle={{ flexGrow: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg }}
     >
       {loading ? (
         <ActivityIndicator color={fg} />
@@ -335,7 +340,7 @@ export function Field({
         style={[
           s.input,
           // Focus: the rim lights up, plus a soft white halo.
-          focused ? { borderColor: "rgba(255,255,255,0.7)", boxShadow: "0 0 0 3px rgba(255,255,255,0.18), inset 0 1px 3px rgba(0,0,0,0.35)" } : null,
+          focused ? { borderColor: color.ink, backgroundColor: color.surface, boxShadow: "0 0 0 3px rgba(21,23,26,0.10)" } : null,
           error ? { borderColor: color.danger } : null,
         ]}
       />
@@ -450,23 +455,23 @@ export function HeroBand({ items }: { items: { label: string; value: string; uni
       {items.map((it, i) => (
         <View
           key={it.label}
-          style={[s.bandCell, i > 0 ? { borderLeftWidth: 1, borderLeftColor: "rgba(244,247,246,0.16)" } : null]}
+          style={[s.bandCell, i > 0 ? { borderLeftWidth: 1, borderLeftColor: "rgba(255,255,255,0.14)" } : null]}
         >
-          <T variant="caption" tone="muted" numberOfLines={1}>
+          <T variant="caption" tone="onInkMuted" numberOfLines={1}>
             {it.label}
           </T>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 3 }}>
-            <T variant="h1" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+            <T variant="h2" tone="onInk" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
               {it.value}
             </T>
             {it.unit ? (
-              <T variant="caption" tone="muted">
+              <T variant="caption" tone="onInkMuted">
                 {it.unit}
               </T>
             ) : null}
           </View>
           {it.note ? (
-            <T variant="caption" tone="faint" numberOfLines={1}>
+            <T variant="caption" tone="onInkMuted" numberOfLines={1}>
               {it.note}
             </T>
           ) : null}
@@ -526,7 +531,7 @@ export function Skeleton({ height = 16, width = "100%" as const, style }: { heig
     <Animated.View
       accessibilityLabel="Loading"
       style={[
-        { height, width, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: color.surfaceRaised, opacity: pulse },
+        { height, width, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: color.sunken, opacity: pulse },
         style,
       ]}
     />
@@ -565,9 +570,12 @@ export function Divider() {
 export function ProgressBar({
   progress,
   style,
+  onInk,
 }: {
   progress: number;
   style?: StyleProp<ViewStyle>;
+  /** On an ink card: volt fill on a faint white track. */
+  onInk?: boolean;
 }) {
   const clamped = Math.max(0, Math.min(1, progress));
   const reduced = useReducedMotion();
@@ -581,7 +589,7 @@ export function ProgressBar({
   }, [clamped, reduced, fill]);
   return (
     <View
-      style={[{ height: 6, borderRadius: radius.pill, backgroundColor: color.line, overflow: "hidden" }, style]}
+      style={[{ height: 8, borderRadius: radius.pill, backgroundColor: onInk ? "rgba(255,255,255,0.14)" : color.sunken, overflow: "hidden" }, style]}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
     >
@@ -590,7 +598,7 @@ export function ProgressBar({
           width: "100%",
           height: "100%",
           borderRadius: radius.pill,
-          backgroundColor: color.accentBright,
+          backgroundColor: onInk ? color.volt : color.ink,
           transformOrigin: "left",
           transform: [{ scaleX: fill }],
         }}
@@ -636,14 +644,13 @@ export function Segmented<K extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
-      contentContainerStyle={{ paddingHorizontal: gutter }}
+      contentContainerStyle={{ paddingHorizontal: gutter, flexGrow: 1 }}
       style={{ marginHorizontal: -gutter, flexGrow: 0 }}
     >
       <View style={s.spotNav}>
         {active ? (
           <>
-            <Animated.View pointerEvents="none" style={[s.spotGlow, { transform: [{ translateX: Animated.subtract(lightX, SPOT_GLOW / 2) }] }]} />
-            <Animated.View pointerEvents="none" style={[s.spotLine, { transform: [{ translateX: Animated.subtract(lightX, SPOT_LINE / 2) }] }]} />
+            <Animated.View pointerEvents="none" style={[s.spotGlow, { width: active.w, transform: [{ translateX: Animated.subtract(lightX, active.w / 2) }] }]} />
           </>
         ) : null}
         {items.map((p) => {
@@ -664,7 +671,7 @@ export function Segmented<K extends string>({
               accessibilityState={{ selected: on }}
               style={({ pressed }) => [s.spotItem, pressed && !on ? { opacity: 0.7 } : null]}
             >
-              <T variant="smallStrong" style={{ color: on ? color.text : color.textFaint }}>
+              <T variant="smallStrong" style={{ color: on ? color.text : color.textMuted }}>
                 {p.label}
               </T>
             </Pressable>
@@ -676,7 +683,6 @@ export function Segmented<K extends string>({
 }
 
 const SPOT_GLOW = 120;
-const SPOT_LINE = 60;
 
 export function Row({
   children,
@@ -708,13 +714,9 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.pill,
-    paddingHorizontal: space.lg,
   },
-  // A lit capsule: white with a faint top-to-bottom fall-off and a crisp top rim.
   buttonPrimary: {
     backgroundColor: color.accent,
-    backgroundImage: "linear-gradient(180deg, #FFFFFF 0%, #E4E9EB 100%)",
-    boxShadow: "0 6px 18px rgba(0,0,0,0.28), inset 0 1px 0 #FFFFFF, inset 0 -2px 4px rgba(0,0,0,0.1)",
   },
   input: {
     ...glass.well,
@@ -739,11 +741,10 @@ const s = StyleSheet.create({
     alignSelf: "flex-start",
     borderRadius: radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 3,
-    boxShadow: "inset 0 1px 0.5px rgba(255,255,255,0.25)",
+    paddingVertical: 4,
   },
   band: {
-    ...glass.pane,
+    ...inkCard,
     flexDirection: "row",
     borderRadius: radius.lg,
     borderCurve: "continuous",
@@ -756,33 +757,27 @@ const s = StyleSheet.create({
     paddingVertical: space.lg,
     paddingHorizontal: space.md,
   },
+  // A sunken track; the selected label sits on a white pill that slides.
   spotNav: {
-    ...glass.pane,
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
     height: 44,
-    paddingHorizontal: space.sm,
+    padding: 4,
+    backgroundColor: color.sunken,
     borderRadius: radius.pill,
     overflow: "hidden",
   },
-  spotItem: { height: 44, paddingHorizontal: space.md, justifyContent: "center" },
-  // Soft light rising from the bottom edge under the selected label.
+  spotItem: { flexGrow: 1, height: 36, paddingHorizontal: space.md, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   spotGlow: {
     position: "absolute",
     left: 0,
-    top: 0,
+    top: 4,
     width: SPOT_GLOW,
-    height: 44,
-    backgroundImage: "radial-gradient(circle at 50% 100%, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 60%)",
-  },
-  // The thin bright line on the bottom edge.
-  spotLine: {
-    position: "absolute",
-    left: 0,
-    bottom: 0,
-    width: SPOT_LINE,
-    height: 2,
-    backgroundImage: "linear-gradient(90deg, rgba(255,255,255,0) 0%, #FFFFFF 50%, rgba(255,255,255,0) 100%)",
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: color.surface,
+    boxShadow: "0 1px 3px rgba(21,23,26,0.12)",
   },
   empty: {
     ...glass.pane,

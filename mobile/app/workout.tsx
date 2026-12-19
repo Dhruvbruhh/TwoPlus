@@ -552,7 +552,7 @@ export default function WorkoutScreen() {
                   style={({ pressed }) => [s_.restChip, pressed ? { opacity: 0.6 } : null]}
                 >
                   <T variant="smallStrong" tone="muted">
-                    {secs < 60 ? `${secs}s` : `${secs / 60}:${String(secs % 60).padStart(2, "0")}`}
+                    {secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`}
                   </T>
                 </Pressable>
               ))}
@@ -763,19 +763,19 @@ function RestBar({ rest, setRest }: { rest: Rest; setRest: React.Dispatch<React.
   return (
     <View style={s_.rest} accessibilityLiveRegion="polite" accessibilityLabel={`Rest ${restLeft} seconds left`}>
       <Row style={{ justifyContent: "space-between" }}>
-        <T variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>
+        <T variant="bodyStrong" tone="onInk" style={{ fontVariant: ["tabular-nums"] }}>
           Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}
         </T>
         <Row gap={space.lg}>
           <Pressable onPress={() => setRest({ total: rest.total, key: rest.key })} hitSlop={10} accessibilityRole="button" accessibilityLabel="Restart rest timer">
-            <T variant="smallStrong" tone="muted">Restart</T>
+            <T variant="smallStrong" tone="onInkMuted">Restart</T>
           </Pressable>
           <Pressable onPress={() => setRest(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Skip rest">
-            <T variant="smallStrong" tone="muted">Skip</T>
+            <T variant="smallStrong" tone="volt">Skip</T>
           </Pressable>
         </Row>
       </Row>
-      <ProgressBar progress={rest.total ? restLeft / rest.total : 0} style={{ marginTop: space.sm }} />
+      <ProgressBar onInk progress={rest.total ? restLeft / rest.total : 0} style={{ marginTop: space.sm }} />
     </View>
   );
 }
@@ -799,7 +799,7 @@ const s_ = {
     borderRadius: radius.md,
     backgroundColor: color.surfaceRaised,
   },
-  setRowOn: { borderWidth: 1, borderColor: color.accentBright },
+  setRowOn: { borderWidth: 1.5, borderColor: color.ink },
   logRow: {
     ...glass.glow,
     minHeight: 56,
@@ -811,16 +811,18 @@ const s_ = {
     paddingHorizontal: space.lg,
   },
   rest: {
-    ...glass.pane,
+    backgroundColor: color.ink,
     padding: space.md,
     borderRadius: radius.lg,
   },
   restChip: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    backgroundColor: color.surfaceRaised,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
   },
   flash: {
     position: "absolute",

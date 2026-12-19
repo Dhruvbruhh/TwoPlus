@@ -72,7 +72,7 @@ test("wipe reaches the offline cache: useAsync stores under CACHE_PREFIX, keys a
   // Regression: keys were stored bare ("home"), so the prefix wipe missed them.
   assert.match(useAsyncSrc, /const storeKey = cacheKey \? CACHE_PREFIX \+ cacheKey : null/);
   assert.doesNotMatch(useAsyncSrc, /cachePut\(cacheKey/);
-  for (const screen of ["index", "train", "profile", "community", "coach", "nutrition"]) {
+  for (const screen of ["index", "train", "profile", "classes", "coach", "nutrition"]) {
     const src = readFileSync(new URL(`../app/(tabs)/${screen}.tsx`, import.meta.url), "utf8");
     assert.match(src, /member \? `\w+:\$\{member\.id\}` : undefined/, `${screen} cache key is member-scoped`);
   }
@@ -118,15 +118,18 @@ test("native feel: primitives carry haptics, bounded font scaling, heading roles
     assert.doesNotMatch(src, /PANES\.map/);
   }
   const home = readFileSync(new URL("../app/(tabs)/index.tsx", import.meta.url), "utf8");
-  const workoutAt = home.indexOf("Today's training is the screen's one focal point");
-  assert.ok(workoutAt > -1 && workoutAt < home.indexOf("Level: derived"), "workout comes before XP on Home");
-  assert.ok(workoutAt < home.indexOf("Membership: one line"), "workout comes before membership on Home");
+  const workoutAt = home.indexOf("The ink card: today's workout");
+  assert.ok(workoutAt > -1 && workoutAt < home.indexOf("Progress: level"), "workout comes before XP on Today");
+  assert.ok(workoutAt < home.indexOf("Membership: quiet"), "workout comes before membership on Today");
 });
 
 test("navigation: at most five visible tabs; Coach and Tools are hidden routes with a back button", () => {
   const layout = readFileSync(new URL("../app/(tabs)/_layout.tsx", import.meta.url), "utf8");
   const screens = layout.match(/<Tabs\.Screen[\s\S]*?\/>/g) ?? [];
-  const visible = screens.filter((s) => !s.includes(`display: "none"`));
+  // TabBar draws only routes with an icon; Coach and Tools have none.
+  const visible = screens.filter((s) => s.includes("tabBarIcon"));
+  const tabBar = readFileSync(new URL("../src/components/TabBar.tsx", import.meta.url), "utf8");
+  assert.match(tabBar, /tabBarIcon/);
   assert.ok(visible.length <= 5, `${visible.length} visible tabs`);
   // href: null made these routes unreachable: opening Coach or Tools landed on Home.
   assert.doesNotMatch(layout, /href: null/);

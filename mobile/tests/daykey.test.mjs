@@ -46,3 +46,12 @@ test("daysLeft: counts local calendar days to the plan end date", async () => {
   assert.equal(daysLeft("2026-12-16", new Date(2026, 11, 17, 9, 0)), -1);
   assert.equal(daysLeft(null), null);
 });
+
+test("dayLabel names today and tomorrow in local days, else a date", async () => {
+  const { dayLabel } = await import("../src/lib/format.ts");
+  const now = new Date(2026, 11, 19, 22, 30);
+  assert.equal(dayLabel(new Date(2026, 11, 19, 6, 0).toISOString(), now), "Today");
+  assert.equal(dayLabel(new Date(2026, 11, 20, 0, 15).toISOString(), now), "Tomorrow");
+  assert.notEqual(dayLabel(new Date(2026, 11, 21, 7, 0).toISOString(), now), "Tomorrow");
+  assert.equal(dayLabel(null, now), "—");
+});

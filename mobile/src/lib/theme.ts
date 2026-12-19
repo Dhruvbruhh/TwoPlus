@@ -1,75 +1,81 @@
 /**
- * TwoPlus member app design tokens.
+ * TwoPlus member app design tokens: "Chalk and Volt".
  *
  * One source of truth for colour, spacing, radius, type and motion. Screens
- * import from here so the app stays visually coherent and a token change
- * moves every surface at once.
+ * import from here so a token change moves every surface at once.
  *
- * The palette is the CRM's dark glass (src/index.css): translucent white
- * panels over the gym photograph, bright hairlines, white as the one accent.
- * Metric colours keep their meaning: each fitness family owns one hue
- * (protein blue, carbs peach, fat pink, activity mint).
+ * Light, warm and solid: chalk canvas, white cards, ink text. Ink is the action
+ * colour. Volt is a highlight that only ever sits on ink (or behind ink text);
+ * it is never text on a light surface (1.3:1). Every text colour below clears
+ * 4.5:1 on canvas and on cards (docs/product/MOBILE_REDESIGN.md).
  */
 
 export const color = {
-  // `canvas` sits behind the photo. The surface steps are glass, so use
-  // `surfaceSolid` wherever content scrolls underneath (sheets, overlays).
-  canvas: "#0B1012",
-  surface: "rgba(255,255,255,0.075)",
-  surfaceRaised: "rgba(255,255,255,0.11)",
-  surfaceOverlay: "rgba(255,255,255,0.16)",
-  surfaceSolid: "#151C20",
-  scrim: "rgba(0,0,0,0.52)",
-  sheetScrim: "rgba(0,0,0,0.6)",
-  highlight: "inset 0 1px 0 rgba(255,255,255,0.16)",
-  // CRM --card-shadow + --inset-hi: the lift that makes a panel read as glass.
-  depth: "0 18px 44px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.16)",
-  // CRM --field: inputs and quiet controls sit one step lighter than cards.
-  field: "rgba(255,255,255,0.08)",
-  // CRM --hero-band: solid ink behind headline figures.
-  ink: "#101214",
+  canvas: "#F4F2EE",
+  surface: "#FFFFFF",
+  // Kept names from the glass theme: a raised step is now a quiet tint.
+  surfaceRaised: "#F7F5F1",
+  surfaceOverlay: "#FFFFFF",
+  surfaceSolid: "#FFFFFF",
+  sunken: "#EAE7E1",
+  scrim: "rgba(21,23,26,0.42)",
+  sheetScrim: "rgba(21,23,26,0.5)",
+  highlight: "inset 0 0 0 0 transparent",
+  // Soft two-layer lift: cards read as paper on a table, not glass.
+  depth: "0 1px 2px rgba(21,23,26,0.06), 0 6px 20px rgba(21,23,26,0.06)",
+  field: "#F4F2EE",
+  ink: "#15171A",
+  inkRaised: "#22252A",
 
-  text: "#F2F5F5",
-  textMuted: "#B9C3C7",
-  textFaint: "#ADB8BC",
+  text: "#15171A",
+  textMuted: "#545A61",
+  textFaint: "#646A71",
 
-  // White, as in the CRM. `onAccent` is the ink on a filled accent.
-  accent: "#FFFFFF",
-  accentBright: "#FFFFFF",
-  accentText: "#FFFFFF",
-  accentSoft: "rgba(255,255,255,0.14)",
-  onAccent: "#0B0F11",
+  // Text and icons on an ink surface.
+  onInk: "#FFFFFF",
+  onInkMuted: "#A9B0B6",
 
-  // Metric family, lifted so each clears contrast on dark glass.
-  mint: "#6FCF9B",
-  mintSoft: "rgba(111,207,155,0.16)",
-  peach: "#F2A76B",
-  peachSoft: "rgba(242,167,107,0.16)",
-  pink: "#F08DB2",
-  pinkSoft: "rgba(240,141,178,0.16)",
-  blue: "#7FB2F0",
-  blueSoft: "rgba(127,178,240,0.16)",
+  // Ink is the action colour. `accentText` is a link or selected label on light.
+  accent: "#15171A",
+  accentBright: "#15171A",
+  accentText: "#15171A",
+  accentSoft: "rgba(21,23,26,0.07)",
+  onAccent: "#FFFFFF",
 
-  success: "#6FCF9B",
-  successSoft: "rgba(111,207,155,0.16)",
-  warning: "#E0B169",
-  warningSoft: "rgba(224,177,105,0.16)",
-  danger: "#F09284",
-  dangerSoft: "rgba(240,146,132,0.16)",
-  info: "#7FB2F0",
-  infoSoft: "rgba(127,178,240,0.16)",
+  volt: "#C8F135",
+  voltSoft: "rgba(200,241,53,0.22)",
+  onVolt: "#15171A",
 
-  line: "rgba(255,255,255,0.1)",
-  lineStrong: "rgba(255,255,255,0.18)",
+  // Metric family: each fitness family owns one hue.
+  mint: "#187245",
+  mintSoft: "#E2F1E8",
+  peach: "#9C4C0C",
+  peachSoft: "#F8E9DC",
+  pink: "#B0306A",
+  pinkSoft: "#F7E1EB",
+  blue: "#2B57C9",
+  blueSoft: "#E3EAFA",
+  // The streak flame: bright on ink, readable on light.
+  flame: "#E8590C",
 
-  // Tab bar and login card tint. No live blur on Android, so it stays dark enough to read text scrolling under it.
-  glass: "rgba(18,20,23,0.92)",
-  glassBorder: "rgba(255,255,255,0.18)",
-  // The login card lets the photo read through it; the dock needs more cover.
-  glassCard: "rgba(18,20,23,0.5)",
+  success: "#187245",
+  successSoft: "#E2F1E8",
+  warning: "#975600",
+  warningSoft: "#FBEBD3",
+  danger: "#BF3328",
+  dangerSoft: "#F9E2DF",
+  info: "#2B57C9",
+  infoSoft: "#E3EAFA",
 
-  // Warm hairline for an earned-record badge: a lit edge, never a fill.
-  warningLine: "rgba(224,177,105,0.4)",
+  line: "#E6E2DB",
+  lineStrong: "#D3CEC5",
+
+  // Tab bar and sheets: solid white.
+  glass: "#FFFFFF",
+  glassBorder: "#E6E2DB",
+  glassCard: "#FFFFFF",
+
+  warningLine: "rgba(151,86,0,0.35)",
   // Google's mark keeps its own brand colour; it is never used as an accent.
   brandGoogle: "#4285F4",
 } as const;
@@ -87,30 +93,28 @@ export const space = {
 } as const;
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 24,
+  sm: 10,
+  md: 14,
+  lg: 22,
   xl: 20,
   xxl: 28,
   pill: 999,
 } as const;
 
 /**
- * Type ramp. Sizes are chosen for a 390pt phone and scale by role: display
- * for the one hero number per screen, then steadily down. Line heights are
- * ~1.35x for body copy and tighter for display, which is what makes headings
- * read as designed rather than default.
+ * Type ramp for a 390pt phone. Display is the one hero number per screen.
+ * Line heights are ~1.35x for body copy and tighter for display.
  */
 export const type = {
-  display: { fontSize: 46, lineHeight: 48, fontWeight: "700" as const, letterSpacing: -1.6 },
-  h1: { fontSize: 32, lineHeight: 37, fontWeight: "700" as const, letterSpacing: -1 },
-  h2: { fontSize: 23, lineHeight: 29, fontWeight: "600" as const, letterSpacing: -0.5 },
+  display: { fontSize: 44, lineHeight: 46, fontWeight: "700" as const, letterSpacing: -1.4 },
+  h1: { fontSize: 30, lineHeight: 35, fontWeight: "700" as const, letterSpacing: -0.9 },
+  h2: { fontSize: 22, lineHeight: 28, fontWeight: "700" as const, letterSpacing: -0.5 },
   h3: { fontSize: 17, lineHeight: 23, fontWeight: "600" as const, letterSpacing: -0.2 },
-  body: { fontSize: 15, lineHeight: 21, fontWeight: "400" as const },
-  bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: "600" as const },
-  small: { fontSize: 13, lineHeight: 18, fontWeight: "400" as const },
-  smallStrong: { fontSize: 13, lineHeight: 18, fontWeight: "600" as const },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: "500" as const, letterSpacing: 0 },
+  body: { fontSize: 16, lineHeight: 22, fontWeight: "400" as const },
+  bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: "600" as const },
+  small: { fontSize: 14, lineHeight: 19, fontWeight: "400" as const },
+  smallStrong: { fontSize: 14, lineHeight: 19, fontWeight: "600" as const },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: "500" as const, letterSpacing: 0.1 },
   mono: { fontSize: 13, lineHeight: 18, fontWeight: "600" as const, letterSpacing: 0 },
   /** Arm's-length numerals for the live run clock: the one text read while moving. */
   timer: { fontSize: 76, lineHeight: 84, fontWeight: "700" as const, letterSpacing: -2 },
@@ -118,8 +122,7 @@ export const type = {
 
 /**
  * Font families, one per weight. They live here rather than in `ui.tsx` so the
- * motion primitives can set type without importing the whole component kit
- * (which imports them back — an import cycle Metro resolves unpredictably).
+ * motion primitives can set type without importing the whole component kit.
  * Never pair a `fontWeight` with these: Android resolves the pair inconsistently.
  */
 export const font = {
@@ -138,56 +141,48 @@ export const motion = {
 /** Minimum tap target. 44pt is the iOS floor and comfortable on Android. */
 export const HIT = 44;
 
-/**
- * Standard screen padding. Screens use this rather than hardcoding 20 so the
- * gutters line up across every tab.
- */
+/** Standard screen padding, so gutters line up across every tab. */
 export const gutter = space.xl;
 
 /**
- * Liquid glass, drawn with styles. Android has no live backdrop blur here, so
- * each pane is a translucent tint over the already-blurred photo, plus a
- * diagonal sheen, a bright top rim (the light catching the edge) and a soft
- * drop. Every glass surface uses one of these four weights.
+ * Surface presets. The names are kept from the glass theme so every screen
+ * picked up the new look at once; each is now a solid surface.
  */
-const rim = "inset 0 1px 0.5px rgba(255,255,255,0.42), inset 0 -1px 0.5px rgba(255,255,255,0.08)";
-const sheen =
-  "linear-gradient(155deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,0.07) 100%)";
-
 export const glass = {
   // Cards, bands, empty states.
   pane: {
     backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
-    backgroundImage: sheen,
-    boxShadow: `0 10px 30px rgba(0,0,0,0.28), ${rim}`,
+    borderWidth: 0,
+    borderColor: "transparent",
+    boxShadow: color.depth,
   },
-  // Buttons, chips, segments: a brighter, smaller piece of glass.
+  // Secondary buttons, chips, segments: a quiet sunken pill.
   control: {
-    backgroundColor: "rgba(255,255,255,0.12)",
+    backgroundColor: color.surface,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-    backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 100%)",
-    boxShadow: `0 4px 14px rgba(0,0,0,0.22), ${rim}`,
+    borderColor: color.lineStrong,
   },
-  // The floating tab bar and the login card: darker tint, deeper shadow.
+  // The tab bar and sheets.
   bar: {
-    backgroundColor: color.glass,
+    backgroundColor: color.surface,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    backgroundImage: sheen,
-    boxShadow: `0 14px 40px rgba(0,0,0,0.45), ${rim}`,
+    borderColor: color.line,
+    boxShadow: "0 -1px 0 rgba(21,23,26,0.04), 0 8px 28px rgba(21,23,26,0.10)",
   },
-  // Primary action: a lit white capsule with a soft glow, the one bright thing.
+  // Primary action lift.
   glow: {
-    boxShadow: "0 8px 24px rgba(0,0,0,0.4), 0 0 28px rgba(255,255,255,0.22)",
+    boxShadow: "0 6px 16px rgba(21,23,26,0.18)",
   },
-  // Text fields: recessed into the glass rather than raised.
+  // Text fields: recessed.
   well: {
-    backgroundColor: "rgba(0,0,0,0.22)",
+    backgroundColor: color.field,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    boxShadow: "inset 0 1px 3px rgba(0,0,0,0.35)",
+    borderColor: color.line,
   },
+} as const;
+
+/** The ink hero surface (Today's workout, figures band). */
+export const inkCard = {
+  backgroundColor: color.ink,
+  boxShadow: "0 10px 30px rgba(21,23,26,0.22)",
 } as const;

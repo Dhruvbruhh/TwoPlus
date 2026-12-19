@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -60,7 +60,7 @@ import {
   T,
 } from "../../src/components/ui";
 import { VolumeBars } from "../../src/components/charts";
-import { color, glass, HIT, radius, space } from "../../src/lib/theme";
+import { color, glass, HIT, inkCard, radius, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
 type Pane = "membership" | "payments" | "visits" | "body";
@@ -126,6 +126,7 @@ export default function ProfileScreen() {
   }
 
   const currency = state.data?.org?.currency ?? "INR";
+  const activePlan = state.data?.memberships.find((m) => m.status === "active") ?? state.data?.memberships[0] ?? null;
   const openInvoices = (state.data?.invoices ?? []).filter((i) => i.status !== "void");
   const outstanding = openInvoices.reduce((sum, i) => sum + invoiceBalance(i), 0);
 
@@ -137,35 +138,58 @@ export default function ProfileScreen() {
       }}
       contentStyle={{ paddingBottom: tabBarSpace(insets.bottom) }}
     >
-      <View style={{ paddingTop: space.md }}>
-        <Row gap={space.md}>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: radius.pill,
-              backgroundColor: color.accentSoft,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <T variant="h2" tone="accent">
+      <T variant="h1" style={{ paddingTop: space.md }}>
+        You
+      </T>
+
+      {/* The member pass: who, which gym, which plan, valid until. Shown at the desk. */}
+      <View style={s.pass} accessible accessibilityLabel={`Member pass for ${member ? `${member.first_name} ${member.last_name ?? ""}`.trim() : "member"}`}>
+        <Row style={{ justifyContent: "space-between" }}>
+          <T variant="caption" tone="onInkMuted" numberOfLines={1} style={{ flex: 1 }}>
+            {state.data?.org?.name ?? "Your gym"}
+          </T>
+          {member && member.status !== "active" ? (
+            <Chip label={humanise(member.status)} tone="warning" />
+          ) : (
+            <View style={s.passBadge}>
+              <T variant="caption" style={{ color: color.onVolt }}>
+                Member
+              </T>
+            </View>
+          )}
+        </Row>
+        <Row gap={space.md} style={{ marginTop: space.lg }}>
+          <View style={s.passAvatar}>
+            <T variant="h3" style={{ color: color.onVolt }}>
               {initials(member?.first_name ?? null, member?.last_name ?? null)}
             </T>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <T variant="h2" numberOfLines={1}>
+            <T variant="h2" tone="onInk" numberOfLines={1}>
               {member ? `${member.first_name} ${member.last_name ?? ""}`.trim() : "Member"}
             </T>
-            <T variant="small" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
+            <T variant="small" tone="onInkMuted" numberOfLines={1}>
               {member?.email ?? session?.user.email ?? ""}
             </T>
-            <T variant="small" tone="faint" numberOfLines={1} style={{ marginTop: 2 }}>
-              {[state.data?.org?.name, member?.member_code].filter(Boolean).join(" · ")}
+          </View>
+        </Row>
+        <Row style={{ marginTop: space.lg, justifyContent: "space-between" }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T variant="caption" tone="onInkMuted">
+              Plan
+            </T>
+            <T variant="smallStrong" tone="onInk" numberOfLines={1}>
+              {activePlan?.plan_name ?? "None on file"}
             </T>
           </View>
-          {/* Status only earns a label when it needs attention. */}
-          {member && member.status !== "active" ? <Chip label={humanise(member.status)} tone="warning" /> : null}
+          <View style={{ alignItems: "flex-end" }}>
+            <T variant="caption" tone="onInkMuted">
+              {member?.member_code ? "Member code" : "Valid until"}
+            </T>
+            <T variant="smallStrong" tone="onInk" style={{ fontVariant: ["tabular-nums"] }}>
+              {member?.member_code ?? (activePlan ? shortDate(activePlan.end_date) : "—")}
+            </T>
+          </View>
         </Row>
       </View>
 
@@ -268,6 +292,8 @@ export default function ProfileScreen() {
                 </Card>
               );
             })}
+            {state.data?.payments.length ? (
+            <Card>
             {(state.data?.payments ?? []).map((p, i) => (
               <View key={p.id}>
                 {i > 0 ? <Divider /> : null}
@@ -288,6 +314,8 @@ export default function ProfileScreen() {
                 </Row>
               </View>
             ))}
+            </Card>
+            ) : null}
           </>
         ) : (
           <EmptyState
@@ -827,6 +855,8 @@ function BodyPane({
                 .reverse()
                 .map((m) => ({ label: shortDate(m.measured_on), value: Number(m.weight_kg) }))}
               unit="kg"
+              fromMin
+              summary={measurements[0]?.weight_kg != null ? `${Number(measurements[0].weight_kg)} kg now` : undefined}
             />
           </Card>
           <SectionHeader title="History" />
@@ -968,3 +998,26 @@ function ProgressPhotos({ organizationId, memberId }: { organizationId: string; 
     </>
   );
 }
+
+const s = StyleSheet.create({
+  pass: {
+    ...inkCard,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
+    padding: space.xl,
+  },
+  passBadge: {
+    backgroundColor: color.volt,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  passAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: color.volt,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

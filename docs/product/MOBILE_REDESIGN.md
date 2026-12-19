@@ -1,0 +1,89 @@
+# Member app redesign
+
+Owner's brief, 2026-12-19: rebuild the member app UI and UX so that members and gym owners love it.
+This page covers the research, palette, structure and rules. The data, offline and sync code in `mobile/src/lib` stays as it is, with its 90 tests.
+
+## What was wrong (the app as it stood at `c7c713a`)
+
+- **Everything looked the same.** Grey glass on a dark photo, white text, and one white accent. Today's workout, dues and a water tracker all had the same visual weight, so nothing told the member where to look first.
+- **Home did nine jobs.** It stacked workout, week, membership, a figures band, level, missions, water, a run link and the next class, in that order, on one long scroll.
+- **Classes were hidden.** Booking a class sat in the fourth pane of Train, behind a sideways segmented control. The diet plan was in the fifth pane, apart from Nutrition.
+- **The bar was icons only.** The dock had five icons and no labels, so "Community" and "Profile" had to be guessed.
+- **It was hard to read in a gym.** Light text on translucent glass over a photo loses contrast in daylight and on cheap screens.
+
+## What the strongest member apps do (from `COMPETITOR_RESEARCH.md`, section (b))
+
+| Pattern | Seen in | Use in TwoPlus |
+|---------|---------|----------------|
+| Last time's weight and reps shown on every set; rest timer starts by itself | Hevy, Strong, StrengthLog | Already in `workout.tsx` (`lastTimeSets`). Keep it and give it more room |
+| Works offline and syncs later | Hevy | Already built (outbox). Show the "waiting to sync" state plainly |
+| The coach publishes the week; the member presses one button to start | Ladder | Today's main card: one Start button |
+| Book a gym class or visit from the app | Cult.fit | Classes gets its own tab |
+| Member shows a code at the desk | Your Digital Lift | Not built (needs a check-in endpoint); listed under Later |
+| Log a meal from a photo | HealthifyMe | Already built (`scan.tsx`). One tap from Today and Food |
+| Clear cancel and data paths | Sweat | Export and delete stay one tap away in You |
+
+Limit: these apps' pages were read as text, not used hands-on, so their visual design is UNKNOWN (see `COMPETITOR_RESEARCH.md`). The palette below is chosen on its own merits and checked for contrast. It does not copy any app.
+
+## Palette: "Chalk and Volt"
+
+Light, warm and solid. Ink is the colour for actions. Volt is a highlight that only ever sits on ink, or behind ink text. Volt is never used as text on a light background.
+
+| Token | Hex | Use | Contrast |
+|-------|-----|-----|----------|
+| canvas | `#F4F2EE` | Screen background, warm chalk | |
+| surface | `#FFFFFF` | Cards | |
+| sunken | `#EAE7E1` | Wells, tracks, inactive chips | |
+| ink | `#15171A` | Text, primary buttons, hero cards | 16.1 on canvas |
+| textMuted | `#545A61` | Secondary text | 6.2 on canvas |
+| textFaint | `#646A71` | Captions | 4.9 on canvas |
+| volt | `#C8F135` | Highlights on ink: progress, the selected tab, the streak | 13.8 against ink |
+| success | `#187245` | Paid, done | 5.3 on canvas |
+| warning | `#975600` | Dues, ending soon | 5.2 on canvas |
+| danger | `#BF3328` | Errors, delete | 5.1 on canvas |
+| info / protein | `#2B57C9` | Info, protein | 5.7 on canvas |
+| carbs | `#9C4C0C` | Carbs | 5.4 on canvas |
+| fat | `#B0306A` | Fat | 5.4 on canvas |
+
+Contrast was computed with the WCAG formula. Every text colour is at least 4.5:1 on the canvas and on cards.
+
+## Structure
+
+The bar has five labelled tabs. Coach and Tools are pushed screens, not tabs.
+
+| Tab | Job | Content |
+|-----|-----|---------|
+| **Today** | "What do I do now?" | An ink hero card with today's workout, one Start button, and the week ring and streak. Then a membership card with days left, dues and Pay. Then the next class with Book. Then quick actions: water, log meal, run, coach. Then level and today's missions in one compact card. |
+| **Train** | Training record | Plan, History and Muscles. A Coach button in the header. Import is in History. |
+| **Classes** | Booking | Upcoming classes with Book, Cancel and Waitlist, and the offline-request states. Then gym notices, and the gym's address and phone. |
+| **Food** | Eating | Today's calories and macros, meals, scan or add a meal, and the coach's diet plan (moved here from Train). |
+| **You** | Own record | An ink member pass (gym, name, plan, member code). Then membership, payments, visits, measurements and photos, training setup, tools, export, delete and sign out. |
+
+## Rules
+
+- Each screen has one filled primary action. On Today it is Start workout.
+- Each screen that loads data handles loading, error and empty states. Empty never shows while the first load is still running.
+- Tap targets are at least 44pt. Numbers use tabular figures.
+- Status is always a word, never only a colour.
+- Cards are solid white with a soft shadow, with no borders stacked on top. There is no glass and no photo backdrop.
+- Text scales with the phone's setting, capped per role, as before.
+
+## What was built
+
+- Theme rewritten to Chalk and Volt (`mobile/src/lib/theme.ts`). Old token names kept, so screens that were not rewritten still pick up the new colours.
+- UI kit (`mobile/src/components/ui.tsx`): solid cards, an ink primary button, a volt button for ink cards, a sunken segmented control with a white sliding pill that fills the row, and an ink hero band.
+- A new labelled tab bar (`TabBar.tsx`) replaces the icon-only glass dock (`GlassDock.tsx` was deleted).
+- Today, Classes (new; it replaces Community) and You were rebuilt. Train lost classes and diet, which moved to Classes and Food.
+- Booking logic was moved verbatim from Train into `useClassBooking`. Its offline outbox and waitlist behaviour is unchanged. It is shared by Classes and the Today next-class card through `ClassCard`.
+- Workout: the rest timer is an ink bar with a volt fill.
+- Fixes found during the pass:
+  - the 90-second rest chip read "1.5:30" and now reads "1:30";
+  - the weight trend scaled bars from zero, so every bar looked the same, and called the highest weight "best". It now scales to the value range and captions the current weight.
+
+## How it was checked
+
+- `npx tsc --noEmit` in `mobile/` is clean.
+- `npm test` in `mobile/` passes 91 of 91 tests. The source-scan tests were updated for the new file names and the Today markers.
+- `oxlint` reports warnings only and no errors.
+- The Expo web build was checked at 375x812 with the sample membership. Today, Train, Classes, Food, You, Coach, Tools, Workout, Scan, Run and Login were opened. No screen scrolls sideways. Booking a class in the demo flips the card to Booked with Cancel booking.
+- NOT checked: a real Android or iOS device, haptics, the dark status bar on a device, VoiceOver or TalkBack, or large font sizes.

@@ -14,7 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/lib/auth";
-import { Backdrop, Button, Frost, T, ui } from "../src/components/ui";
+import { Backdrop, Button, T, ui } from "../src/components/ui";
 import { color, glass, gutter, radius, space, type } from "../src/lib/theme";
 
 /**
@@ -107,7 +107,6 @@ export default function LoginScreen() {
             </View>
 
             <View style={s.card}>
-              <Frost intensity={40} />
               <T variant="h2">Sign in</T>
               <T variant="small" tone="muted" style={{ marginTop: 4 }}>
                 Use the email your gym has on file.
@@ -128,7 +127,7 @@ export default function LoginScreen() {
                     returnKeyType="next"
                     onSubmitEditing={() => passwordRef.current?.focus()}
                     blurOnSubmit={false}
-                    selectionColor={color.accentBright}
+                    selectionColor={color.ink}
                     editable={!busy}
                     style={s.input}
                   />
@@ -148,7 +147,7 @@ export default function LoginScreen() {
                       textContentType="password"
                       returnKeyType="go"
                       autoCapitalize="none"
-                      selectionColor={color.accentBright}
+                      selectionColor={color.ink}
                       editable={!busy}
                       onSubmitEditing={submit}
                       style={[s.input, { flex: 1, borderWidth: 0, paddingRight: 0, backgroundColor: "transparent", boxShadow: "none" }]}
@@ -281,9 +280,7 @@ const s = StyleSheet.create({
     marginBottom: space.sm,
   },
   card: {
-    ...glass.bar,
-    backgroundColor: color.glassCard,
-    overflow: "hidden",
+    ...glass.pane,
     borderRadius: radius.xxl,
     borderCurve: "continuous",
     padding: space.xxl,

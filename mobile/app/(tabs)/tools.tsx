@@ -95,7 +95,7 @@ export default function ToolsScreen() {
   return (
     <Screen contentStyle={{ paddingBottom: tabBarSpace(insets.bottom) }}>
       <View style={{ paddingTop: space.sm }}>
-        <BackButton label="Profile" />
+        <BackButton label="You" />
         <T variant="h1">Tools</T>
         <T variant="small" tone="muted" style={{ marginTop: 2 }}>
           Published formulas, your numbers, nothing stored.

@@ -43,18 +43,18 @@ const BACK: Region[] = [
 ];
 
 function Figure({ regions, vol, max, label }: { regions: Region[]; vol: Map<MuscleGroup, number>; max: number; label: string }) {
-  // One accent, rising in opacity with the work done: the same white the rest
-  // of the app uses for "this is yours", never a second brand hue.
+  // One accent, rising in opacity with the work done: ink, the app's action
+  // colour, never a second brand hue.
   const fill = (g: MuscleGroup) => {
     const v = vol.get(g) ?? 0;
-    if (v <= 0 || max <= 0) return color.surfaceRaised;
+    if (v <= 0 || max <= 0) return color.sunken;
     const o = 0.24 + 0.76 * (v / max);
-    return `rgba(255,255,255,${o.toFixed(2)})`;
+    return `rgba(21,23,26,${o.toFixed(2)})`;
   };
   return (
     <View style={{ alignItems: "center", flex: 1 }}>
       <Svg width="100%" height={200} viewBox="0 0 100 190" accessibilityLabel={`${label} body muscle map`}>
-        <Circle cx={50} cy={14} r={10} fill={color.surfaceRaised} />
+        <Circle cx={50} cy={14} r={10} fill={color.sunken} />
         {regions.map((r, i) => (
           <Rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={4} fill={fill(r.g)} />
         ))}

@@ -148,7 +148,7 @@ export default function NutritionScreen() {
       contentStyle={{ paddingBottom: tabBarSpace(insets.bottom) }}
     >
       <View style={{ paddingTop: space.md }}>
-        <T variant="h1">Nutrition</T>
+        <T variant="h1">Food</T>
         <T variant="small" tone="muted" style={{ marginTop: 2 }}>
           Estimates you can correct. Nothing leaves this device.
         </T>
@@ -306,6 +306,72 @@ export default function NutritionScreen() {
               body="Scan a meal with the camera or add one manually. Everything stays on this device."
             />
           )}
+
+          {/* The coach's diet plan (moved here from Train): goals, then meals. */}
+          {state.data?.diet ? (
+            <>
+              <SectionHeader title="Coach's plan" />
+              <Card>
+                <T variant="h3">{state.data.diet.plan.name}</T>
+                {state.data.diet.plan.description ? (
+                  <T variant="small" tone="muted" style={{ marginTop: space.xs }}>
+                    {state.data.diet.plan.description}
+                  </T>
+                ) : null}
+                {state.data.diet.plan.target_calories ? (
+                  <Row gap={space.lg} style={{ marginTop: space.md }}>
+                    {[
+                      { label: "Kcal", v: state.data.diet.plan.target_calories, unit: "", hue: color.text },
+                      { label: "Protein", v: state.data.diet.plan.target_protein_g, unit: "g", hue: color.blue },
+                      { label: "Carbs", v: state.data.diet.plan.target_carbs_g, unit: "g", hue: color.peach },
+                      { label: "Fat", v: state.data.diet.plan.target_fat_g, unit: "g", hue: color.pink },
+                    ]
+                      .filter((x) => x.v)
+                      .map((x) => (
+                        <View key={x.label} style={{ flex: 1 }}>
+                          <T variant="caption" tone="faint">
+                            {x.label}
+                          </T>
+                          <T variant="bodyStrong" style={{ color: x.hue, fontVariant: ["tabular-nums"] }}>
+                            {x.v}
+                            {x.unit}
+                          </T>
+                        </View>
+                      ))}
+                  </Row>
+                ) : null}
+              </Card>
+              {state.data.diet.meals.map((meal) => (
+                <Card key={meal.id}>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <T variant="bodyStrong" style={{ flex: 1, paddingRight: space.sm }}>
+                      {meal.name}
+                    </T>
+                    {meal.timing ? <T variant="caption" tone="faint">{humanise(meal.timing)}</T> : null}
+                  </Row>
+                  <View style={{ marginTop: space.sm, gap: space.xs }}>
+                    {meal.diet_meal_items.map((item) => (
+                      <Row key={item.id} style={{ justifyContent: "space-between" }}>
+                        <T variant="small" style={{ flex: 1, paddingRight: space.sm }}>
+                          {item.food_item}
+                        </T>
+                        {item.portion ? (
+                          <T variant="small" tone="muted">
+                            {item.portion}
+                          </T>
+                        ) : null}
+                      </Row>
+                    ))}
+                  </View>
+                  {meal.coach_notes ? (
+                    <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
+                      {meal.coach_notes}
+                    </T>
+                  ) : null}
+                </Card>
+              ))}
+            </>
+          ) : null}
 
           {/* Meal history: every logged day except today, newest first. */}
           {state.data && state.data.history.filter((h) => h.day !== today).length > 0 ? (

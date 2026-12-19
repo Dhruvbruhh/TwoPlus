@@ -29,11 +29,14 @@ export function PressableScale({
   style,
   pressedScale = 0.97,
   disabled,
+  contentStyle,
   ...rest
 }: PressableProps & {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   pressedScale?: number;
+  /** Layout for the pressable itself, e.g. so a button's whole capsule is the tap target. */
+  contentStyle?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
   const held = useSharedValue(0);
@@ -62,7 +65,7 @@ export function PressableScale({
           onOut();
           rest.onPressOut?.(e);
         }}
-        style={({ pressed }) => [pressed && reduced ? { opacity: 0.7 } : null]}
+        style={({ pressed }) => [contentStyle, pressed && reduced ? { opacity: 0.7 } : null]}
       >
         {children}
       </Pressable>

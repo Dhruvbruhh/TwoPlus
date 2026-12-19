@@ -1,43 +1,20 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Alert, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../src/lib/auth";
 import { useAsync } from "../../src/lib/useAsync";
-import { haptic } from "../../src/lib/feedback";
-import {
-  bookClass,
-  cancelBooking,
-  getActiveDietPlan,
-  getActiveWorkoutPlan,
-  getClassSeats,
-  getMyWaitlist,
-  setWaiting,
-  getMyBookings,
-  getRecentSessions,
-  getRecentSets,
-  getUpcomingClasses,
-} from "../../src/lib/data";
+import { getActiveWorkoutPlan, getRecentSessions, getRecentSets } from "../../src/lib/data";
 import { musclesWorked } from "../../src/lib/muscles";
-import {
-  isNetworkError,
-  readOutbox,
-  withPendingBooking,
-  writeOutbox,
-  type OutboxItem,
-  type PendingBooking,
-} from "../../src/lib/outbox";
 import { MuscleBody } from "../../src/components/MuscleBody";
 import { VolumeBars } from "../../src/components/charts";
 import { kgToDisplay, roundWeight, topLifts, volumeOf } from "../../src/lib/fitness";
 import { usePrefs } from "../../src/lib/prefs";
-import { clockTime, humanise, shortDate } from "../../src/lib/format";
+import { humanise, shortDate } from "../../src/lib/format";
 import {
   Button,
   Card,
   Chip,
-  Divider,
   EmptyState,
   Row,
   Screen,
@@ -46,23 +23,20 @@ import {
   Skeleton,
   T,
 } from "../../src/components/ui";
-import { color, space } from "../../src/lib/theme";
+import { inkCard, radius, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
-type Pane = "plan" | "history" | "muscles" | "classes" | "diet";
+type Pane = "plan" | "history" | "muscles";
 
 const PANES: { key: Pane; label: string }[] = [
   { key: "plan", label: "Plan" },
   { key: "history", label: "History" },
   { key: "muscles", label: "Muscles" },
-  { key: "classes", label: "Classes" },
-  { key: "diet", label: "Diet" },
 ];
 
 /**
- * Train holds everything the coach has assigned plus the member's own record.
- * Four panes rather than four tabs: they are all "training", and a segmented
- * control keeps the bottom bar at five destinations.
+ * Train: the plan the coach assigned, the member's own record, and where the
+ * work went. Classes moved to their own tab and the diet plan to Food.
  */
 export default function TrainScreen() {
   const { member } = useAuth();
@@ -72,28 +46,15 @@ export default function TrainScreen() {
   const imperial = prefs?.units === "lb";
   const unit = imperial ? "lb" : "kg";
   const [pane, setPane] = useState<Pane>("plan");
-  const [busyClass, setBusyClass] = useState<string | null>(null);
-  // Booking and cancellation requests queued offline, per member.
-  const [pending, setPending] = useState<OutboxItem[]>([]);
-
-  useEffect(() => {
-    if (member) void readOutbox(member.id).then(setPending);
-  }, [member?.id]);
-
   const state = useAsync(
     async () => {
       if (!member) return null;
-      const [plan, diet, sessions, classes, bookings, seats, recentSets, waits] = await Promise.all([
+      const [plan, sessions, recentSets] = await Promise.all([
         getActiveWorkoutPlan(member.id),
-        getActiveDietPlan(member.id),
         getRecentSessions(member.id, 40),
-        getUpcomingClasses(member.organization_id),
-        getMyBookings(member.id),
-        getClassSeats(),
         getRecentSets(member.id, 20),
-        getMyWaitlist(),
       ]);
-      return { plan, diet, sessions, classes, bookings, seats, recentSets, waits };
+      return { plan, sessions, recentSets };
     },
     [member?.id, member?.organization_id],
     member ? `train:${member.id}` : undefined,
@@ -118,31 +79,6 @@ export default function TrainScreen() {
     return { points, lifts: topLifts(sets) };
   }, [state.data, imperial]);
 
-  const bookedIds = useMemo(
-    () => new Set((state.data?.bookings ?? []).filter((b) => b.status === "booked").map((b) => b.class_id)),
-    [state.data],
-  );
-
-  const requestedIds = useMemo(
-    () => new Set(pending.filter((p): p is PendingBooking => p.kind === "class-book").map((p) => p.classId)),
-    [pending],
-  );
-  const cancelRequestedIds = useMemo(
-    () => new Set(pending.filter((p): p is PendingBooking => p.kind === "class-cancel").map((p) => p.classId)),
-    [pending],
-  );
-
-  // One filled action on this pane: the next class that can actually be booked.
-  const firstBookableId = useMemo(
-    () =>
-      (state.data?.classes ?? []).find((c) => {
-        const taken = state.data?.seats[c.id] ?? 0;
-        const full = c.capacity != null && taken >= c.capacity;
-        return !full && !bookedIds.has(c.id) && !requestedIds.has(c.id) && !cancelRequestedIds.has(c.id);
-      })?.id,
-    [state.data, bookedIds, requestedIds, cancelRequestedIds],
-  );
-
   /** Days in the plan, in the order the coach wrote them. */
   const days = useMemo(() => {
     const list = state.data?.plan?.exercises ?? [];
@@ -156,72 +92,6 @@ export default function TrainScreen() {
     return [...map.entries()];
   }, [state.data]);
 
-  async function toggleClass(classId: string) {
-    if (!member) return;
-    const cls = state.data?.classes.find((c) => c.id === classId);
-    const booked = bookedIds.has(classId);
-
-    // A request still waiting to send is withdrawn locally: nothing has
-    // reached the gym yet, so there is nothing to cancel there.
-    if (requestedIds.has(classId)) {
-      const next = (await readOutbox(member.id)).filter((p) => !(p.kind === "class-book" && p.classId === classId));
-      await writeOutbox(member.id, next);
-      setPending(next);
-      haptic.selection();
-      return;
-    }
-
-    setBusyClass(classId);
-    try {
-      if (booked) await cancelBooking(classId);
-      else await bookClass(classId);
-      haptic.success();
-      await state.refresh();
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Try again in a moment.";
-      if (isNetworkError(message) && cls) {
-        const next = withPendingBooking(
-          await readOutbox(member.id),
-          { classId, className: cls.name, startsAt: cls.starts_at },
-          booked ? "class-cancel" : "class-book",
-        );
-        await writeOutbox(member.id, next);
-        setPending(next);
-        haptic.warning();
-        Alert.alert(
-          booked ? "Cancellation requested" : "Booking requested",
-          booked
-            ? "You are offline. The cancellation is saved on this phone and will be sent when you reconnect."
-            : "You are offline. The request is saved on this phone and will be sent when you reconnect. Your seat is not held until the gym confirms.",
-        );
-      } else {
-        haptic.warning();
-        Alert.alert(booked ? "Could not cancel" : "Could not book", message);
-      }
-    } finally {
-      setBusyClass(null);
-    }
-  }
-
-  // Never queued offline: a place in line is only real once the gym has it.
-  async function toggleWaiting(classId: string, join: boolean) {
-    setBusyClass(classId);
-    try {
-      await setWaiting(classId, join);
-      haptic.success();
-    } catch (e) {
-      haptic.warning();
-      const message = e instanceof Error ? e.message : "Try again in a moment.";
-      Alert.alert(
-        join ? "Could not join the waitlist" : "Could not leave the waitlist",
-        isNetworkError(message) ? "You are offline. Try again when you reconnect." : message,
-      );
-    }
-    // Refresh on failure too: "still has seats" means this list is out of date.
-    await state.refresh();
-    setBusyClass(null);
-  }
-
   return (
     <Screen
       refreshing={state.refreshing}
@@ -230,22 +100,10 @@ export default function TrainScreen() {
       }}
       contentStyle={{ paddingBottom: tabBarSpace(insets.bottom) }}
     >
-      <View style={{ paddingTop: space.md }}>
+      <Row style={{ paddingTop: space.md, justifyContent: "space-between" }}>
         <T variant="h1">Train</T>
-      </View>
-
-      <Card onPress={() => router.push("/coach")} accessibilityLabel="Open your coach">
-        <Row style={{ justifyContent: "space-between" }}>
-          <Row gap={space.sm} style={{ flex: 1 }}>
-            <Ionicons name="person-outline" size={20} color={color.accentText} />
-            <View style={{ flex: 1 }}>
-              <T variant="bodyStrong">Your coach</T>
-              <T variant="small" tone="muted">Trainer, contact and insights</T>
-            </View>
-          </Row>
-          <Ionicons name="chevron-forward" size={18} color={color.textFaint} />
-        </Row>
-      </Card>
+        <Button label="Coach" icon="person-outline" variant="secondary" compact onPress={() => router.push("/coach")} />
+      </Row>
 
       <Segmented items={PANES} value={pane} onChange={setPane} />
 
@@ -254,23 +112,22 @@ export default function TrainScreen() {
       ) : pane === "plan" ? (
         state.data?.plan ? (
           <>
-            <Card>
-              <T variant="h2">{state.data.plan.plan.name}</T>
-              {state.data.plan.plan.goal ? (
-                <Chip label={humanise(state.data.plan.plan.goal)} tone="accent" />
-              ) : null}
+            <View style={{ ...inkCard, borderRadius: radius.lg, borderCurve: "continuous", padding: space.xl, gap: space.xs }}>
+              <T variant="caption" tone="onInkMuted">
+                {[state.data.plan.plan.goal ? humanise(state.data.plan.plan.goal) : null, `${state.data.plan.exercises.length} exercises`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </T>
+              <T variant="h2" tone="onInk">
+                {state.data.plan.plan.name}
+              </T>
               {state.data.plan.plan.description ? (
-                <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
+                <T variant="small" tone="onInkMuted" style={{ marginTop: space.xs }}>
                   {state.data.plan.plan.description}
                 </T>
               ) : null}
-              <Button
-                label="Start workout"
-                icon="play"
-                onPress={() => router.push("/workout")}
-                style={{ marginTop: space.lg }}
-              />
-            </Card>
+              <Button label="Start workout" icon="play" variant="volt" onPress={() => router.push("/workout")} style={{ marginTop: space.lg }} />
+            </View>
 
             {days.map(([day, exercises]) => (
               <View key={day} style={{ gap: space.sm }}>
@@ -350,7 +207,7 @@ export default function TrainScreen() {
               </Card>
             ) : null}
 
-            <SectionHeader title="Sessions" />
+            <SectionHeader title="Sessions" action="Import" onAction={() => router.push("/import")} />
             {state.data.sessions.map((s) => {
               const sets = (state.data?.recentSets ?? []).filter((r) => r.session_id === s.id);
               const volume = volumeOf(sets);
@@ -393,12 +250,11 @@ export default function TrainScreen() {
             body="Your first logged workout will show up here with its duration, volume and notes."
           />
         )
-      ) : pane === "muscles" ? (
-        muscleVol.length ? (
+      ) : muscleVol.length ? (
           <Card>
             <T variant="h2">Last 20 sessions</T>
             <T variant="small" tone="muted" style={{ marginTop: 2 }}>
-              Where your training volume went. Brighter means more work.
+              Where your training volume went. Darker means more work.
             </T>
             <View style={{ marginTop: space.lg }}>
               <MuscleBody volumes={muscleVol} />
@@ -420,153 +276,6 @@ export default function TrainScreen() {
             title="No muscle data yet"
             body="Log some workouts and this maps which muscle groups you have trained."
           />
-        )
-      ) : pane === "classes" ? (
-        state.data?.classes.length ? (
-          state.data.classes.map((c) => {
-            const booked = bookedIds.has(c.id);
-            const requested = requestedIds.has(c.id);
-            const cancelRequested = cancelRequestedIds.has(c.id);
-            const taken = state.data?.seats[c.id] ?? 0;
-            const full = c.capacity != null && taken >= c.capacity && !booked && !requested;
-            const place = booked ? 0 : (state.data?.waits?.[c.id] ?? 0);
-            const canJoin = full && !place && !!state.data?.waits;
-            return (
-              <Card key={c.id}>
-                <Row style={{ justifyContent: "space-between" }}>
-                  <View style={{ flex: 1, paddingRight: space.sm }}>
-                    <T variant="bodyStrong">{c.name}</T>
-                    <T variant="small" tone="muted" style={{ marginTop: 2 }}>
-                      {shortDate(c.starts_at)} · {clockTime(c.starts_at)}
-                      {c.duration_minutes ? ` · ${c.duration_minutes} min` : ""}
-                    </T>
-                    {c.capacity != null ? (
-                      <T variant="caption" tone="faint" style={{ marginTop: 4 }}>
-                        {taken} of {c.capacity} booked
-                        {place ? ` · you are number ${place} on the waitlist` : ""}
-                      </T>
-                    ) : null}
-                  </View>
-                  {booked ? (
-                    <Chip label="Booked" tone="success" />
-                  ) : requested ? (
-                    <Chip label="Requested" tone="warning" />
-                  ) : cancelRequested ? (
-                    <Chip label="Cancelling" tone="warning" />
-                  ) : null}
-                </Row>
-                <Button
-                  label={
-                    requested
-                      ? "Cancel request"
-                      : booked
-                        ? "Cancel booking"
-                        : place
-                          ? "Leave waitlist"
-                          : canJoin
-                            ? "Join waitlist"
-                            : full
-                              ? "Class full"
-                              : "Book a spot"
-                  }
-                  variant={c.id === firstBookableId ? "primary" : "secondary"}
-                  compact
-                  disabled={full && !place && !canJoin}
-                  loading={busyClass === c.id}
-                  onPress={() => (place || canJoin ? toggleWaiting(c.id, !place) : toggleClass(c.id))}
-                  style={{ marginTop: space.md }}
-                />
-                {requested ? (
-                  <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
-                    Waiting to send. Your seat is not held until the gym confirms.
-                  </T>
-                ) : cancelRequested ? (
-                  <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>
-                    Waiting to send. The seat stays yours until your gym confirms the cancellation.
-                  </T>
-                ) : null}
-              </Card>
-            );
-          })
-        ) : (
-          <EmptyState
-            icon="calendar-outline"
-            title="No upcoming classes"
-            body="When your gym schedules a class it will appear here, and you can book it in one tap."
-          />
-        )
-      ) : state.data?.diet ? (
-        <>
-          <Card>
-            <Row style={{ justifyContent: "space-between" }}>
-              <T variant="h2" style={{ flex: 1 }}>
-                {state.data.diet.plan.name}
-              </T>
-              <Ionicons name="nutrition-outline" size={20} color={color.accentText} />
-            </Row>
-            {state.data.diet.plan.description ? (
-              <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
-                {state.data.diet.plan.description}
-              </T>
-            ) : null}
-            {state.data.diet.plan.target_calories ? (
-              <Row gap={space.lg} style={{ marginTop: space.lg }}>
-                {[
-                  { label: "Kcal", v: state.data.diet.plan.target_calories, unit: "" },
-                  { label: "Protein", v: state.data.diet.plan.target_protein_g, unit: "g" },
-                  { label: "Carbs", v: state.data.diet.plan.target_carbs_g, unit: "g" },
-                  { label: "Fat", v: state.data.diet.plan.target_fat_g, unit: "g" },
-                ]
-                  .filter((x) => x.v)
-                  .map((x) => (
-                    <View key={x.label} style={{ flex: 1 }}>
-                      <T variant="caption" tone="faint">
-                        {x.label}
-                      </T>
-                      <T variant="bodyStrong">{x.v}{x.unit}</T>
-                    </View>
-                  ))}
-              </Row>
-            ) : null}
-          </Card>
-
-          {state.data.diet.meals.map((meal) => (
-            <Card key={meal.id}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <T variant="bodyStrong">{meal.name}</T>
-                {meal.timing ? <Chip label={humanise(meal.timing)} tone="surface" /> : null}
-              </Row>
-              <View style={{ marginTop: space.md, gap: space.sm }}>
-                {meal.diet_meal_items.map((item, i) => (
-                  <View key={item.id}>
-                    {i > 0 ? <Divider /> : null}
-                    <Row style={{ justifyContent: "space-between", paddingTop: i > 0 ? space.sm : 0 }}>
-                      <T variant="small" style={{ flex: 1, paddingRight: space.sm }}>
-                        {item.food_item}
-                      </T>
-                      {item.portion ? (
-                        <T variant="small" tone="muted">
-                          {item.portion}
-                        </T>
-                      ) : null}
-                    </Row>
-                  </View>
-                ))}
-              </View>
-              {meal.coach_notes ? (
-                <T variant="caption" tone="faint" style={{ marginTop: space.md }}>
-                  {meal.coach_notes}
-                </T>
-              ) : null}
-            </Card>
-          ))}
-        </>
-      ) : (
-        <EmptyState
-          icon="nutrition-outline"
-          title="No diet plan yet"
-          body="A nutrition plan from your coach will show up here with goals and meals."
-        />
       )}
 
       {state.error ? (

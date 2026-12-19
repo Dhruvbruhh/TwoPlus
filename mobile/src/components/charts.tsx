@@ -52,7 +52,7 @@ export function Ring({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
     >
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={color.line} strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={color.sunken} strokeWidth={stroke} fill="none" />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -83,23 +83,32 @@ export function VolumeBars({
   points,
   height = 96,
   unit = "kg",
+  fromMin = false,
+  summary,
 }: {
   points: VolumePoint[];
   height?: number;
   unit?: string;
+  /** Scale bars across the values' own range, for figures like body weight that never start at 0. */
+  fromMin?: boolean;
+  /** Middle caption; defaults to the best value. */
+  summary?: string;
 }) {
   const width = 300;
   if (points.length < 2) return null;
   const max = Math.max(...points.map((p) => p.value), 1);
-  const gap = 6;
-  const barW = Math.max(6, (width - gap * (points.length - 1)) / points.length);
+  const min = Math.min(...points.map((p) => p.value));
+  const lo = fromMin ? min - Math.max(max - min, 1) * 0.5 : 0;
+  // Bars stay slim when there are few points, spread across the full width.
+  const barW = Math.min(32, Math.max(6, (width - 6 * (points.length - 1)) / points.length));
+  const gap = (width - barW * points.length) / (points.length - 1);
 
   return (
-    <View accessible accessibilityLabel={`Volume across ${points.length} sessions, highest ${Math.round(max)} ${unit}`}>
+    <View accessible accessibilityLabel={summary ? `${points.length} entries. ${summary}` : `Volume across ${points.length} sessions, highest ${Math.round(max)} ${unit}`}>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
         <Line x1={0} y1={height - 1} x2={width} y2={height - 1} stroke={color.line} strokeWidth={1} />
         {points.map((p, i) => {
-          const h = Math.max(3, (p.value / max) * (height - 8));
+          const h = Math.max(3, ((p.value - lo) / (max - lo || 1)) * (height - 8));
           return (
             <Rect
               key={`${p.label}-${i}`}
@@ -118,7 +127,7 @@ export function VolumeBars({
           {points[0].label}
         </T>
         <T variant="caption" tone="faint">
-          {Math.round(max).toLocaleString()} {unit} best
+          {summary ?? `${Math.round(max).toLocaleString()} ${unit} best`}
         </T>
         <T variant="caption" tone="faint">
           {points[points.length - 1].label}

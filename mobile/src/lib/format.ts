@@ -198,3 +198,16 @@ export function isMinor(dob: string | null | undefined, today: string) {
   if (tm < m || (tm === m && td < d)) age--;
   return age < 18;
 }
+
+/** "Today", "Tomorrow" or "Sat 21 Dec" for a timestamp, in device-local days. */
+export function dayLabel(value: string | null | undefined, now = new Date()) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  const key = dayKey(d);
+  if (key === dayKey(now)) return "Today";
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (key === dayKey(tomorrow)) return "Tomorrow";
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
