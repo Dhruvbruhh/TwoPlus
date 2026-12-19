@@ -313,7 +313,7 @@ const s = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(21,23,26,0.92)",
+    backgroundColor: "rgba(19,33,60,0.92)",
     boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
   },
 });

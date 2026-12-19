@@ -162,3 +162,17 @@ What each role sees:
 The reads and the check-in insert use the same tables and row-level security as the web desk: `attendance`, `payments`, `member_memberships`, `members`, `staff`. No migration and no new database function. Payment totals add up today's `paid` rows; `day_close_summary` is not used because 0039 is not live.
 
 Checked against the live database with a receptionist account: the tab appears, the numbers load, and search returns members. Check-in was NOT pressed, because it writes a real attendance row. NOT checked: the owner, manager, trainer and finance views, and a phone.
+
+## Palette change: navy, orange and cream
+
+At the owner's request, the member app moved from Chalk and Volt (near-black, lime, grey-white) to a brighter, warmer set. The token names are unchanged, so no screen code changed; only values in `mobile/src/lib/theme.ts` did.
+
+| Token | Solid light | Solid dark |
+|-------|-------------|------------|
+| canvas | cream `#FBF4E8` | deep navy `#0B1324` |
+| surface | warm white `#FFFDF8` | navy `#14203A` |
+| text, ink, hero | navy `#13213C` | cream text `#F6EFE3`, hero `#1A2846` |
+| volt (bright action, tab pill, streak) | orange `#FF6B1A`, navy label | same |
+| soft tints | peach `#FDE7D6`, sky `#E2EAFB`, sage `#DFF1E6` | translucent versions |
+
+Glass light uses orange, blue and apricot glows over cream; glass dark uses dim orange and blue over `#070D1A`. All four themes pass `tests/theme-contrast.test.mjs`. Glass light's faint text was darkened to `#4D566C` and its orange glow softened to 22%, because 30% left faint text at 3.97:1.
