@@ -550,7 +550,7 @@ export function EmptyState({
   onSecondary?: () => void;
 }) {
   // A small centred moment: icon in a lit tile with soft rings, what is missing, and the one thing that fills it.
-  const ring = theme.dark ? "rgba(246,239,227,0.07)" : "rgba(19,33,60,0.06)";
+  const ring = theme.dark ? "rgba(244,238,228,0.07)" : "rgba(14,43,58,0.06)";
   if (compact) {
     return (
       <View style={[s.empty, s.emptyCompact]}>
@@ -859,7 +859,7 @@ const s = themed(() => StyleSheet.create({
     height: 36,
     borderRadius: radius.pill,
     backgroundColor: theme.dark ? color.inkRaised : color.surface,
-    boxShadow: "0 1px 3px rgba(19,33,60,0.12)",
+    boxShadow: "0 1px 3px rgba(14,43,58,0.12)",
   },
   empty: {
     ...glass.pane,
@@ -891,7 +891,7 @@ const s = themed(() => StyleSheet.create({
     backgroundColor: theme.dark ? color.volt : color.heroFill,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
-    boxShadow: "0 8px 20px rgba(19,33,60,0.18)",
+    boxShadow: "0 8px 20px rgba(14,43,58,0.18)",
   },
 }));
 

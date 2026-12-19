@@ -163,16 +163,22 @@ The reads and the check-in insert use the same tables and row-level security as 
 
 Checked against the live database with a receptionist account: the tab appears, the numbers load, and search returns members. Check-in was NOT pressed, because it writes a real attendance row. NOT checked: the owner, manager, trainer and finance views, and a phone.
 
-## Palette change: navy, orange and cream
+## Palette: petrol, apricot and sand
 
-At the owner's request, the member app moved from Chalk and Volt (near-black, lime, grey-white) to a brighter, warmer set. The token names are unchanged, so no screen code changed; only values in `mobile/src/lib/theme.ts` did.
+The member app moved from Chalk and Volt (near-black, lime, grey-white) to a warmer, brighter set. The owner first asked for dark blue, orange and cream. A plain navy and safety-orange version was tried and then refined to the set below. The token names are unchanged, so no screen code changed; only values in `mobile/src/lib/theme.ts` did.
 
 | Token | Solid light | Solid dark |
 |-------|-------------|------------|
-| canvas | cream `#FBF4E8` | deep navy `#0B1324` |
-| surface | warm white `#FFFDF8` | navy `#14203A` |
-| text, ink, hero | navy `#13213C` | cream text `#F6EFE3`, hero `#1A2846` |
-| volt (bright action, tab pill, streak) | orange `#FF6B1A`, navy label | same |
-| soft tints | peach `#FDE7D6`, sky `#E2EAFB`, sage `#DFF1E6` | translucent versions |
+| canvas | sand `#F5EFE6` | deep petrol `#08171F` |
+| surface | warm white `#FFFCF8` | `#0F2330` |
+| text, ink, hero | deep petrol blue `#0E2B3A` | cream text `#F4EEE4`, hero `#15303F` |
+| volt (bright action, tab pill, streak) | apricot `#FF7A3D`, petrol label (5.7:1) | same |
+| success | sea glass `#1F7A6C` | `#5CC7B2` |
+| soft tints | apricot `#FFE6D8`, sea `#DCEFEA`, sky `#E0EBF6`, butter `#FFF0D2` | translucent versions |
 
-Glass light uses orange, blue and apricot glows over cream; glass dark uses dim orange and blue over `#070D1A`. All four themes pass `tests/theme-contrast.test.mjs`. Glass light's faint text was darkened to `#4D566C` and its orange glow softened to 22%, because 30% left faint text at 3.97:1.
+Why these:
+- Petrol has more depth than flat navy, and the hint of teal ties it to the sea-glass green.
+- Apricot is warmer and less like a warning sign than safety orange, and petrol text on it still reads at 5.7:1.
+- Sand makes the white cards look like paper rather than grey boxes.
+
+Glass light uses apricot, sea-glass and butter glows over sand; glass dark uses dim apricot, teal and blue over `#06121A`. All four themes pass `tests/theme-contrast.test.mjs`. In glass light, faint text is `#4A5B66` and success is `#196C5F`, so both keep 4.5:1 over the brightest glow.

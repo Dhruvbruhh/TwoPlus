@@ -49,7 +49,7 @@ function Figure({ regions, vol, max, label }: { regions: Region[]; vol: Map<Musc
     const v = vol.get(g) ?? 0;
     if (v <= 0 || max <= 0) return color.sunken;
     const o = 0.24 + 0.76 * (v / max);
-    return theme.dark ? `rgba(246,239,227,${o.toFixed(2)})` : `rgba(19,33,60,${o.toFixed(2)})`;
+    return theme.dark ? `rgba(244,238,228,${o.toFixed(2)})` : `rgba(14,43,58,${o.toFixed(2)})`;
   };
   return (
     <View style={{ alignItems: "center", flex: 1 }}>
