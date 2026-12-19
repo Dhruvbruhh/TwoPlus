@@ -24,7 +24,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
   const insets = useSafeAreaInsets();
   const routes = state.routes.filter((r) => descriptors[r.key]?.options.tabBarIcon);
   const activeKey = state.routes[state.index]?.key;
-  const activeIndex = Math.max(0, routes.findIndex((r) => r.key === activeKey));
+  // -1 on hidden routes (Coach, Tools): no tab is selected, so no pill.
+  const found = routes.findIndex((r) => r.key === activeKey);
+  const activeIndex = Math.max(0, found);
   const floating = theme.style === "glass";
   const padH = floating ? 4 : 6;
 
@@ -54,7 +56,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
-      {itemW ? <Animated.View pointerEvents="none" style={[s.indicator, pill]} /> : null}
+      {itemW && found >= 0 ? <Animated.View pointerEvents="none" style={[s.indicator, pill]} /> : null}
       {routes.map((route) => {
         const { options } = descriptors[route.key];
         const focused = route.key === activeKey;
