@@ -17,6 +17,7 @@ import { dayKey, dayLabel, humanise, shortDate } from "../../src/lib/format";
 import { haptic } from "../../src/lib/feedback";
 import { useClassBooking } from "../../src/lib/use-class-booking";
 import { ClassCard } from "../../src/components/class-card";
+import { Reveal } from "../../src/components/Motion";
 import { Button, Card, Chip, EmptyState, Row, Screen, SectionHeader, Skeleton, T } from "../../src/components/ui";
 import { color, radius, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
@@ -100,8 +101,10 @@ export default function ClassesScreen() {
             days.map((list) => (
               <View key={list[0].id} style={{ gap: space.sm }}>
                 <SectionHeader title={dayLabel(list[0].starts_at)} />
-                {list.map((c) => (
-                  <ClassCard key={c.id} c={c} booking={booking} primary={c.id === firstBookableId} />
+                {list.map((c, i) => (
+                  <Reveal key={c.id} index={i}>
+                    <ClassCard c={c} booking={booking} primary={c.id === firstBookableId} />
+                  </Reveal>
                 ))}
               </View>
             ))

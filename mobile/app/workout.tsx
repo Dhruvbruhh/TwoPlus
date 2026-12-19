@@ -41,6 +41,7 @@ import {
 } from "../src/lib/outbox";
 import { Backdrop, Button, Card, Chip, EmptyState, ProgressBar, Row, Skeleton, T } from "../src/components/ui";
 import { PressableScale, Reveal, SwipeToComplete } from "../src/components/Motion";
+import { celebrate } from "../src/components/effects";
 import { color, glass, radius, space, themed, type } from "../src/lib/theme";
 import { ui } from "../src/components/ui";
 
@@ -267,6 +268,7 @@ export default function WorkoutScreen() {
       const mine = all;
       await finishSession(sessionId, minutes);
       haptic.success();
+      celebrate();
       setSummary({
         sets: mine.length,
         volume: volumeOf(mine),

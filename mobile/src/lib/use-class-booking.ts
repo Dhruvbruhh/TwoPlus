@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
+import { toast } from "../components/effects";
 import { bookClass, cancelBooking, setWaiting } from "./data";
 import { haptic } from "./feedback";
 import { isNetworkError, readOutbox, withPendingBooking, writeOutbox, type OutboxItem, type PendingBooking } from "./outbox";
@@ -79,6 +80,7 @@ export function useClassBooking(
       if (booked) await cancelBooking(c.id);
       else await bookClass(c.id);
       haptic.success();
+      toast(booked ? `Cancelled ${c.name}` : `Booked ${c.name}`);
       await refresh();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Try again in a moment.";
@@ -111,6 +113,7 @@ export function useClassBooking(
     try {
       await setWaiting(classId, join);
       haptic.success();
+      toast(join ? "On the waitlist" : "Left the waitlist", "info");
     } catch (e) {
       haptic.warning();
       const message = e instanceof Error ? e.message : "Try again in a moment.";

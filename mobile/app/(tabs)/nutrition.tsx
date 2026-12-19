@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { useAsync } from "../../src/lib/useAsync";
 import { addWater, getActiveDietPlan, getWaterLog, getRecentSessions, getMeasurements } from "../../src/lib/data";
+import { NumberTicker, toast } from "../../src/components/effects";
 import { waterTargetMl } from "../../src/lib/fitness";
 import {
   addMeal,
@@ -226,6 +227,7 @@ export default function NutritionScreen() {
                   onPress={async () => {
                     haptic.tap();
                     await addWater(ml);
+                    toast(`+${ml} ml water`);
                     await state.refresh();
                   }}
                   style={{ flex: 1 }}
@@ -485,7 +487,7 @@ function CalorieRing({
         />
       </Svg>
       <View style={{ alignItems: "center" }}>
-        <T variant="display">{value.toLocaleString()}</T>
+        <NumberTicker value={value} variant="display" />
         <T variant="caption" tone="faint">
           of {target.toLocaleString()} kcal
         </T>

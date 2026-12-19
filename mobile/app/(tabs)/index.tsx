@@ -29,6 +29,7 @@ import { waterTargetMl, weekProgress } from "../../src/lib/fitness";
 import { usePrefs } from "../../src/lib/prefs";
 import { useClassBooking } from "../../src/lib/use-class-booking";
 import { ClassCard } from "../../src/components/class-card";
+import { NumberTicker, toast } from "../../src/components/effects";
 import { Button, Card, Chip, EmptyState, ProgressBar, Row, Screen, SectionHeader, Skeleton, T } from "../../src/components/ui";
 import { color, font, glass, HIT, inkCard, radius, space, themed } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
@@ -243,6 +244,7 @@ export default function TodayScreen() {
                   label={view?.trainedToday ? "Train again" : "Start workout"}
                   icon="play"
                   variant="volt"
+                  shine={!view?.trainedToday}
                   onPress={() => router.push("/workout")}
                   style={{ marginTop: space.lg }}
                 />
@@ -315,9 +317,7 @@ export default function TodayScreen() {
                 </View>
                 {view.left != null && view.left >= 0 ? (
                   <View style={{ alignItems: "flex-end" }}>
-                    <T variant="h1" tone={view.left < 7 ? "warning" : "text"} style={{ fontVariant: ["tabular-nums"] }}>
-                      {view.left}
-                    </T>
+                    <NumberTicker value={view.left} variant="h1" tone={view.left < 7 ? "warning" : "text"} />
                     <T variant="caption" tone="faint">
                       {view.left === 1 ? "day left" : "days left"}
                     </T>
@@ -385,6 +385,7 @@ export default function TodayScreen() {
               onPress={async () => {
                 haptic.tap();
                 await addWater(250);
+                toast("+250 ml water");
                 await state.refresh();
               }}
             >
@@ -404,9 +405,7 @@ export default function TodayScreen() {
                   <T variant="bodyStrong">
                     Level {view.progression.levelIndex + 1} · {view.progression.levelName}
                   </T>
-                  <T variant="small" tone="muted" style={{ fontVariant: ["tabular-nums"] }}>
-                    {view.progression.xp.toLocaleString()} XP
-                  </T>
+                  <NumberTicker value={view.progression.xp} format={(n) => `${Math.round(n).toLocaleString()} XP`} variant="small" tone="muted" />
                 </Row>
                 <ProgressBar progress={view.progression.levelProgress} style={{ marginTop: space.md }} />
                 <T variant="caption" tone="faint" style={{ marginTop: space.sm }}>

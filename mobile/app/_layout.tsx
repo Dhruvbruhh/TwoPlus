@@ -13,6 +13,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { AuthProvider, useAuth, type SwitchConflict } from "../src/lib/auth";
 import { Button, T } from "../src/components/ui";
+import { ConfettiHost, ToastHost } from "../src/components/effects";
 import { color, space, subscribeTheme, theme } from "../src/lib/theme";
 
 /**
@@ -83,6 +84,8 @@ export default function RootLayout() {
           <StatusBar style={theme.dark ? "light" : "dark"} />
           {/* A theme change swaps every token, so the screens remount once to pick them up. */}
           <Gate key={version} />
+          <ToastHost />
+          <ConfettiHost />
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

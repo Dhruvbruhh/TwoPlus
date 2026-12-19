@@ -122,3 +122,24 @@ On the resource library: its component kits (React Bits, shadcn/ui, Magic UI, Ac
 The same library lists glass and nested cards as an "AI-slop tell". That is why glass is an option and Solid stays the default.
 
 Checked in the Expo web build at 375x812: all four themes; switching live from You; the choice surviving a reload; Today, Train, Classes, Food and You in dark; no sideways overflow. NOT checked on a real phone, including how the glass looks without native blur.
+
+## Motion components from the resource library
+
+The library's free kits (Magic UI, React Bits, Aceternity, Sonner and others) are web React and Tailwind, so their code cannot run here. The patterns worth having were rewritten natively in `mobile/src/components/effects.tsx` (Reanimated and SVG, no new packages). Each one steps aside under Reduce motion.
+
+| Pattern (source kit) | Where it is used |
+|----------------------|------------------|
+| Number Ticker (Magic UI) | Calories ring on Food, days left on the membership, XP on Today. |
+| Shimmer Button (Magic UI) | "Start workout" on Today (`Button shine`), only before the day's workout. |
+| Skeleton shimmer | Every `Skeleton`: a light band sweeps across instead of the block pulsing. |
+| Border Beam (Magic UI) | Member pass on You, only while the membership is active: the "valid" signal at the desk. |
+| Toast (Sonner) | Booking, cancelling, waitlist, and water logged on Today and Food. Errors still use dialogs, because they need a decision. |
+| Confetti (Magic UI) | Finishing a workout. |
+| Animated tab indicator | The volt pill springs between tabs. |
+| Blur Fade (Magic UI) | The existing `Reveal`, now on the class list too. |
+
+Left out on purpose:
+- 3D cards, spotlight, meteors, aurora text and particles add noise on a phone and cost frames in lists.
+- Marquee and globe have no job in a member app.
+
+Checked in the Expo web build at 375x812: the tab pill slides, the screens render, and there are no console errors and no sideways scroll. NOT checked: toast and confetti on screen (both need a real booking or workout, and the pane is signed in to a real account), and anything on a real phone.

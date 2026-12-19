@@ -60,6 +60,7 @@ import {
   T,
 } from "../../src/components/ui";
 import { VolumeBars } from "../../src/components/charts";
+import { BorderBeam } from "../../src/components/effects";
 import { applyTheme, color, glass, HIT, inkCard, radius, space, theme, themed, type ThemeMode, type ThemeStyle } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
@@ -144,6 +145,8 @@ export default function ProfileScreen() {
 
       {/* The member pass: who, which gym, which plan, valid until. Shown at the desk. */}
       <View style={s.pass} accessible accessibilityLabel={`Member pass for ${member ? `${member.first_name} ${member.last_name ?? ""}`.trim() : "member"}`}>
+        {/* A light runs round the pass while the membership is active: the "valid" signal at the desk. */}
+        {member?.status === "active" && activePlan?.status === "active" ? <BorderBeam rounded={radius.lg} /> : null}
         <Row style={{ justifyContent: "space-between" }}>
           <T variant="caption" tone="onInkMuted" numberOfLines={1} style={{ flex: 1 }}>
             {state.data?.org?.name ?? "Your gym"}

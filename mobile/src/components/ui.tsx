@@ -24,6 +24,7 @@ import { useRouter } from "expo-router";
 import { color, font, glass, gutter, HIT, inkCard, motion, radius, space, theme, themed, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
 import { PressableScale } from "./Motion";
+import { Shine } from "./effects";
 
 /**
  * Shared primitives. Every screen composes these rather than styling raw
@@ -260,9 +261,12 @@ export function Button({
   icon,
   style,
   compact,
+  shine,
 }: {
   label: string;
   onPress: () => void;
+  /** A light sweep every few seconds: only for the one main action on a screen. */
+  shine?: boolean;
   variant?: "primary" | "secondary" | "ghost" | "danger" | "volt" | "onInk";
   loading?: boolean;
   disabled?: boolean;
@@ -310,10 +314,11 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inert, busy: !!loading }}
       android_ripple={{ color: color.lineStrong }}
-      style={[s.button, look, { minHeight: compact ? HIT : 52, opacity: inert ? 0.5 : 1 }, style]}
+      style={[s.button, look, { minHeight: compact ? HIT : 52, opacity: inert ? 0.5 : 1 }, shine ? { overflow: "hidden" } : null, style]}
       // The whole capsule is the tap target, with icon and label on one line.
       contentStyle={{ flexGrow: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg }}
     >
+      {shine && !inert ? <Shine /> : null}
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
@@ -544,27 +549,17 @@ export function EmptyState({
 }
 
 export function Skeleton({ height = 16, width = "100%" as const, style }: { height?: number; width?: number | `${number}%`; style?: StyleProp<ViewStyle> }) {
-  const reduced = useReducedMotion();
-  const [pulse] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    if (reduced) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.55, duration: 700, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, pulse]);
+  // A light band sweeps across the placeholder (shimmer), instead of the whole block pulsing.
   return (
-    <Animated.View
+    <View
       accessibilityLabel="Loading"
       style={[
-        { height, width, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: color.sunken, opacity: pulse },
+        { height, width, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: color.sunken, overflow: "hidden" },
         style,
       ]}
-    />
+    >
+      <Shine every={150} duration={1100} strength={theme.dark ? 0.06 : 0.6} />
+    </View>
   );
 }
 
