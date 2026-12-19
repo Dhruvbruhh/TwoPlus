@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,6 +7,8 @@ import Svg, { Circle } from "react-native-svg";
 import { useAsync } from "../../src/lib/useAsync";
 import { addWater, getActiveDietPlan, getWaterLog, getRecentSessions, getMeasurements } from "../../src/lib/data";
 import { NumberTicker, toast } from "../../src/components/effects";
+import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 import { waterTargetMl } from "../../src/lib/fitness";
 import {
   addMeal,
@@ -34,7 +36,7 @@ import {
   T,
 } from "../../src/components/ui";
 import { color, HIT, radius, space, themed, type } from "../../src/lib/theme";
-import { haptic } from "../../src/lib/feedback";
+import { haptic, useReducedMotion } from "../../src/lib/feedback";
 import { tabBarSpace } from "./_layout";
 import { GooeySearch } from "../../src/components/GooeySearch";
 
@@ -469,12 +471,19 @@ function CalorieRing({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(1, progress));
+  // The ring sweeps to its value (and between values) instead of snapping.
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(reduced ? clamped : 0);
+  useEffect(() => {
+    fill.value = reduced ? clamped : withTiming(clamped, { duration: 900, easing: Easing.out(Easing.cubic) });
+  }, [clamped, reduced, fill]);
+  const sweep = useAnimatedProps(() => ({ strokeDashoffset: c * (1 - fill.value) }));
 
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={color.line} strokeWidth={stroke} fill="none" />
-        <Circle
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -482,7 +491,8 @@ function CalorieRing({
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
-          strokeDasharray={`${c * clamped} ${c}`}
+          strokeDasharray={[c, c]}
+          animatedProps={sweep}
           // SVG y-axis points down; flip so the ring fills from the top.
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />

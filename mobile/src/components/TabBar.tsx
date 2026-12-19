@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Tabs } from "expo-router";
@@ -34,9 +34,13 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
   const itemW = width ? (width - padH * 2) / routes.length : 0;
   const target = padH + activeIndex * itemW + (itemW - PILL_W) / 2;
   const x = useSharedValue(target);
+  const placed = useRef(false);
   useEffect(() => {
     if (!itemW) return;
-    x.value = reduced ? target : withSpring(target, { damping: 18, stiffness: 220, mass: 0.7 });
+    // First measured position: place it, do not slide in from the edge.
+    if (!placed.current || reduced) x.value = target;
+    else x.value = withSpring(target, { damping: 18, stiffness: 220, mass: 0.7 });
+    placed.current = true;
   }, [target, itemW, reduced, x]);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 

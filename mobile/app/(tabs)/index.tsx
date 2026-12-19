@@ -2,10 +2,11 @@ import React, { useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import Animated, { ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../src/lib/auth";
 import { useAsync } from "../../src/lib/useAsync";
-import { haptic } from "../../src/lib/feedback";
+import { haptic, useReducedMotion } from "../../src/lib/feedback";
 import {
   addWater,
   getActiveWorkoutPlan,
@@ -44,6 +45,7 @@ export default function TodayScreen() {
   const { member, unclaimed, signOut, error: authError, refreshMember } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
   const { prefs } = usePrefs(member?.id);
 
   const state = useAsync(
@@ -274,8 +276,8 @@ export default function TodayScreen() {
                   accessible
                   accessibilityLabel={`This week: ${view.week.filter((w) => w.trained).length} workouts, ${view.week.filter((w) => w.visited && !w.trained).length} other gym visits`}
                 >
-                  {view.week.map((w) => (
-                    <View key={w.day} style={s.weekDay}>
+                  {view.week.map((w, i) => (
+                    <Animated.View key={w.day} style={s.weekDay} entering={reduced ? undefined : ZoomIn.delay(120 + i * 45).springify().damping(14)}>
                       <T variant="caption" tone={w.isToday ? "onInk" : "onInkMuted"} style={w.isToday ? { fontFamily: font.semi } : null}>
                         {w.letter}
                       </T>
@@ -289,7 +291,7 @@ export default function TodayScreen() {
                       >
                         {w.trained ? <Ionicons name="checkmark" size={15} color={color.onVolt} /> : null}
                       </View>
-                    </View>
+                    </Animated.View>
                   ))}
                 </View>
               </View>

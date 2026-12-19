@@ -23,7 +23,8 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { useRouter } from "expo-router";
 import { color, font, glass, gutter, HIT, inkCard, motion, radius, space, theme, themed, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
-import { PressableScale } from "./Motion";
+import { PressableScale, Stagger } from "./Motion";
+import { useIsFocused } from "expo-router";
 import { Shine } from "./effects";
 
 /**
@@ -209,8 +210,20 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
   edges?: ("top" | "bottom")[];
 }) {
+  // Every screen's sections rise in, staggered, each time the screen comes into focus.
+  const focused = useIsFocused();
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    if (focused) setVisit((v) => v + 1);
+  }, [focused]);
   const body = (
-    <View style={[{ padding: gutter, gap: space.lg }, contentStyle]}>{children}</View>
+    <View style={[{ padding: gutter, gap: space.lg }, contentStyle]}>
+      {React.Children.toArray(children).map((child, i) => (
+        <Stagger key={(child as { key?: React.Key }).key ?? i} index={i} visit={visit}>
+          {child}
+        </Stagger>
+      ))}
+    </View>
   );
   const Container = Platform.OS === "web" ? View : SafeAreaView;
   return (

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
-import Animated, { useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedProps, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { color, space } from "../lib/theme";
 import { useReducedMotion } from "../lib/feedback";
 import { T } from "./ui";
@@ -110,13 +110,13 @@ export function VolumeBars({
         {points.map((p, i) => {
           const h = Math.max(3, ((p.value - lo) / (max - lo || 1)) * (height - 8));
           return (
-            <Rect
+            <GrowBar
               key={`${p.label}-${i}`}
+              index={i}
               x={i * (barW + gap)}
-              y={height - h}
+              base={height}
+              h={h}
               width={barW}
-              height={h}
-              rx={3}
               fill={p.muted ? color.line : color.accent}
             />
           );
@@ -147,4 +147,17 @@ export function Trend({ from, to, unit }: { from: number; to: number; unit: stri
       {pct}% {unit} since your first
     </T>
   );
+}
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
+/** A bar that grows up from the baseline, staggered left to right. */
+function GrowBar({ index, x, base, h, width, fill }: { index: number; x: number; base: number; h: number; width: number; fill: string }) {
+  const reduced = useReducedMotion();
+  const g = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    g.value = reduced ? 1 : withDelay(Math.min(index, 12) * 35, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
+  }, [h, index, reduced, g]);
+  const props = useAnimatedProps(() => ({ y: base - h * g.value, height: h * g.value }));
+  return <AnimatedRect x={x} width={width} rx={3} fill={fill} animatedProps={props} />;
 }

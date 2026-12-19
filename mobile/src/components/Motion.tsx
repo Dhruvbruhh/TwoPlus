@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import { Pressable, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  Easing,
   FadeInDown,
   runOnJS,
   useAnimatedStyle,
@@ -189,3 +190,34 @@ export function Reveal({
   );
 }
 
+
+/**
+ * Screen section entrance: fades and rises 10pt, staggered, and replays each
+ * time `visit` changes (Screen bumps it when the tab comes into focus). It
+ * animates in place instead of remounting, so nothing inside reloads.
+ */
+export function Stagger({
+  children,
+  index,
+  visit,
+}: {
+  children: React.ReactNode;
+  index: number;
+  visit: number;
+}) {
+  const reduced = useReducedMotion();
+  const p = useSharedValue(reduced ? 1 : 0);
+  React.useEffect(() => {
+    if (reduced) {
+      p.value = 1;
+      return;
+    }
+    p.value = 0;
+    p.value = withDelay(Math.min(index, 7) * 45, withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) }));
+  }, [visit, index, reduced, p]);
+  const anim = useAnimatedStyle(() => ({
+    opacity: p.value,
+    transform: [{ translateY: (1 - p.value) * 10 }, { scale: 0.985 + p.value * 0.015 }],
+  }));
+  return <Animated.View style={anim}>{children}</Animated.View>;
+}
