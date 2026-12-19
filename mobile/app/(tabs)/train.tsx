@@ -163,7 +163,11 @@ export default function TrainScreen() {
           <EmptyState
             icon="barbell-outline"
             title="No plan yet"
-            body="Your coach has not assigned a workout plan. Pull down to check again."
+            body="Your coach has not assigned a workout plan yet. Until then, a class or a run still counts toward your week."
+            action="Book a class"
+            onAction={() => router.push("/classes")}
+            secondary="Log a run"
+            onSecondary={() => router.push("/run")}
           />
         )
       ) : pane === "history" ? (

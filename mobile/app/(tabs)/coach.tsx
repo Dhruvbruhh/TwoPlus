@@ -255,6 +255,7 @@ export default function CoachScreen() {
             </>
           ) : (
             <EmptyState
+              compact
               icon="body-outline"
               title="No measurements yet"
               body="Your coach records measurements at check-ins. They will show up here as trend data."

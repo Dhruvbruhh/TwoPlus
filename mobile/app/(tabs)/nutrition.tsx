@@ -303,6 +303,7 @@ export default function NutritionScreen() {
             </View>
           ) : (
             <EmptyState
+              compact
               icon="restaurant-outline"
               title="Nothing logged yet"
               body="Scan a meal with the camera or add one manually. Everything stays on this device."

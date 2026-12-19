@@ -522,27 +522,71 @@ export function EmptyState({
   body,
   action,
   onAction,
+  secondary,
+  onSecondary,
+  compact,
 }: {
+  /** A row for a secondary section; the full centred version is for a screen's main content. */
+  compact?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
   title: string;
   body: string;
   action?: string;
   onAction?: () => void;
+  secondary?: string;
+  onSecondary?: () => void;
 }) {
-  // Says what is missing and the one thing that fills it; left-aligned like the rest of the screen.
+  // A small centred moment: icon in a lit tile with soft rings, what is missing, and the one thing that fills it.
+  const ring = theme.dark ? "rgba(241,242,243,0.07)" : "rgba(21,23,26,0.06)";
+  if (compact) {
+    return (
+      <View style={[s.empty, s.emptyCompact]}>
+        <Row gap={space.md} style={{ alignItems: "flex-start" }}>
+          <View style={s.emptyIconSmall}>
+            <Ionicons name={icon} size={18} color={color.text} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="bodyStrong">{title}</T>
+            <T variant="small" tone="muted">
+              {body}
+            </T>
+          </View>
+        </Row>
+        {action && onAction ? (
+          <Button label={action} onPress={onAction} variant="secondary" compact style={{ marginTop: space.sm, alignSelf: "stretch" }} />
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={s.empty}>
-      <Row gap={space.sm}>
-        <Ionicons name={icon} size={18} color={color.textFaint} />
-        <T variant="bodyStrong" style={{ flex: 1 }}>
-          {title}
-        </T>
-      </Row>
-      <T variant="small" tone="muted">
+      <View style={s.emptyArt}>
+        <Svg width={168} height={104} viewBox="0 0 168 104" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <RadialGradient id="emptyGlow" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={color.volt} stopOpacity={theme.dark ? 0.22 : 0.45} />
+              <Stop offset="1" stopColor={color.volt} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={84} cy={52} r={52} fill="url(#emptyGlow)" />
+          <Circle cx={84} cy={52} r={44} fill="none" stroke={ring} strokeWidth={1} />
+          <Circle cx={84} cy={52} r={34} fill="none" stroke={ring} strokeWidth={1} />
+        </Svg>
+        <View style={s.emptyIcon}>
+          <Ionicons name={icon} size={24} color={theme.dark ? color.onVolt : color.onInk} />
+        </View>
+      </View>
+      <T variant="h3" style={{ textAlign: "center" }}>
+        {title}
+      </T>
+      <T variant="small" tone="muted" style={{ textAlign: "center", maxWidth: 300 }}>
         {body}
       </T>
       {action && onAction ? (
-        <Button label={action} onPress={onAction} variant="secondary" compact style={{ marginTop: space.sm, alignSelf: "flex-start" }} />
+        <Button label={action} onPress={onAction} compact style={{ marginTop: space.md, alignSelf: "stretch" }} />
+      ) : null}
+      {secondary && onSecondary ? (
+        <Button label={secondary} onPress={onSecondary} variant="ghost" compact style={{ alignSelf: "stretch" }} />
       ) : null}
     </View>
   );
@@ -807,9 +851,34 @@ const s = themed(() => StyleSheet.create({
   empty: {
     ...glass.pane,
     gap: space.sm,
-    padding: space.lg,
+    padding: space.xl,
+    paddingTop: space.lg,
     borderRadius: radius.lg,
     borderCurve: "continuous",
+    alignItems: "center",
+  },
+  emptyCompact: { alignItems: "stretch", padding: space.lg, paddingTop: space.lg },
+  emptyIconSmall: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.sunken,
+  },
+  emptyArt: { width: 168, height: 104, alignItems: "center", justifyContent: "center", marginBottom: space.xs },
+  emptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.dark ? color.volt : color.heroFill,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    boxShadow: "0 8px 20px rgba(21,23,26,0.18)",
   },
 }));
 

@@ -177,10 +177,10 @@ export default function TodayScreen() {
       <Row style={{ paddingTop: space.md, justifyContent: "space-between", alignItems: "flex-start" }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <T variant="caption" tone="faint" numberOfLines={1}>
-            {state.data?.org?.name ?? " "}
+            {`${greeting()} · ${todayLabel()}`}
           </T>
           <T variant="h1" numberOfLines={1}>
-            {member ? `Hi, ${member.first_name}` : "Today"}
+            {member ? member.first_name : "Today"}
           </T>
         </View>
         {member ? (
@@ -327,9 +327,17 @@ export default function TodayScreen() {
                 ) : null}
               </Row>
             ) : (
-              <T variant="small" tone="muted">
-                No membership on file. See the front desk to start one.
-              </T>
+              <Row gap={space.md}>
+                <View style={s.noPlanIcon}>
+                  <Ionicons name="card-outline" size={18} color={color.text} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T variant="bodyStrong">No membership yet</T>
+                  <T variant="small" tone="muted">
+                    The front desk starts one; it shows here with its dates.
+                  </T>
+                </View>
+              </Row>
             )}
             {view && view.billedCount > 0 ? (
               <View style={s.dues}>
@@ -524,6 +532,15 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
 }
 
 const s = themed(() => StyleSheet.create({
+  noPlanIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.sunken,
+  },
   avatar: {
     width: HIT,
     height: HIT,
@@ -593,3 +610,12 @@ const s = themed(() => StyleSheet.create({
     backgroundColor: color.sunken,
   },
 }));
+
+function greeting(now = new Date()) {
+  const h = now.getHours();
+  return h < 5 ? "Hi" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+function todayLabel(now = new Date()) {
+  return now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" });
+}

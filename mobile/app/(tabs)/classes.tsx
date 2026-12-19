@@ -164,6 +164,7 @@ export default function ClassesScreen() {
             ))
           ) : (
             <EmptyState
+              compact
               icon="megaphone-outline"
               title="Nothing from the gym yet"
               body="Announcements, plan updates and payment reminders will appear here."

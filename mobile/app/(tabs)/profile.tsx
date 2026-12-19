@@ -250,6 +250,7 @@ export default function ProfileScreen() {
           ))
         ) : (
           <EmptyState
+            compact
             icon="card-outline"
             title="No membership on file"
             body="Once the desk starts a membership it will appear here with its dates and price."
@@ -322,6 +323,7 @@ export default function ProfileScreen() {
           </>
         ) : (
           <EmptyState
+            compact
             icon="receipt-outline"
             title="No payments yet"
             body="Every fee the desk records against your membership will show up here as a receipt."
@@ -354,6 +356,7 @@ export default function ProfileScreen() {
           </>
         ) : (
           <EmptyState
+            compact
             icon="calendar-outline"
             title="No visits recorded"
             body="Check in at the desk and your visits will build up here."
@@ -907,6 +910,7 @@ function BodyPane({
       ) : null}
       {measurements.length === 0 ? (
         <EmptyState
+          compact
           icon="body-outline"
           title="No measurements yet"
           body="Log your first weight above; anything your coach records will appear here too."
@@ -990,7 +994,7 @@ function ProgressPhotos({ organizationId, memberId }: { organizationId: string; 
       {photos.loading ? (
         <Skeleton height={120} />
       ) : photos.error ? (
-        <EmptyState icon="cloud-offline-outline" title="Photos unavailable" body={photos.error} action="Try again" onAction={photos.reload} />
+        <EmptyState compact icon="cloud-offline-outline" title="Photos unavailable" body={photos.error} action="Try again" onAction={photos.reload} />
       ) : photos.data?.length ? (
         <Row gap={space.sm} style={{ flexWrap: "wrap" }}>
           {photos.data.map((p) => (
