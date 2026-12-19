@@ -87,3 +87,38 @@ The bar has five labelled tabs. Coach and Tools are pushed screens, not tabs.
 - `oxlint` reports warnings only and no errors.
 - The Expo web build was checked at 375x812 with the sample membership. Today, Train, Classes, Food, You, Coach, Tools, Workout, Scan, Run and Login were opened. No screen scrolls sideways. Booking a class in the demo flips the card to Booked with Cancel booking.
 - NOT checked: a real Android or iOS device, haptics, the dark status bar on a device, VoiceOver or TalkBack, or large font sizes.
+
+## Themes: Solid and Glass, light and dark
+
+Requested after the first rebuild. The member picks under You > Appearance:
+- **Look:** Solid or Glass.
+- **Mode:** Light, Dark or Match phone.
+
+The choice is saved on the device and applied before the first screen draws, so there is no flash on launch.
+
+| Theme | Surfaces |
+|-------|----------|
+| Solid light | The Chalk and Volt palette above. |
+| Solid dark | Near-black canvas `#0E1012`, charcoal cards `#181B1F`, light text. Status hues are lifted so they read on dark. |
+| Glass light | Frosted white panes (62% white, bright 1px edge, inner highlight) over a fixed field of three soft blobs (volt, sky, pink). The tab bar becomes a floating frosted pill. |
+| Glass dark | Smoked panes over a dim volt, blue and magenta field. |
+
+How it works:
+- All tokens live in one mutable object.
+- Module-level styles are wrapped in `themed()`, which rebuilds them on the first read after a change.
+- A change remounts the screen stack once and returns to the same route.
+- Web gets a real backdrop blur. Native uses the translucent fill over the fixed field.
+- Shortcut: native has no per-card blur, because a BlurView per card costs frames in long lists.
+
+Contrast in all four themes is checked by `tests/theme-contrast.test.mjs`. Glass panes are composited over the brightest blob. Every text colour, the status colours, muted text on the hero card and button labels must clear 4.5:1.
+
+On the resource library: its component kits (React Bits, shadcn/ui, Magic UI, Aceternity and the others) are web React and Tailwind. They cannot run in this React Native app. Its design advice was applied instead:
+- skeletons and loading, empty and error states;
+- confirmation on destructive actions;
+- tap feedback;
+- tabular numbers and touch targets of at least 44pt;
+- one obvious next action per screen.
+
+The same library lists glass and nested cards as an "AI-slop tell". That is why glass is an option and Solid stays the default.
+
+Checked in the Expo web build at 375x812: all four themes; switching live from You; the choice surviving a reload; Today, Train, Classes, Food and You in dark; no sideways overflow. NOT checked on a real phone, including how the glass looks without native blur.

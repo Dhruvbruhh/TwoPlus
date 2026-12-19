@@ -1,16 +1,23 @@
+import { Appearance, Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
 /**
  * TwoPlus member app design tokens: "Chalk and Volt".
  *
- * One source of truth for colour, spacing, radius, type and motion. Screens
- * import from here so a token change moves every surface at once.
+ * One source of truth for colour, spacing, radius, type and motion. Four
+ * palettes: Solid and Glass, each in light and dark. The member picks one under
+ * You > Appearance; it is saved on the device and applied before first render.
  *
- * Light, warm and solid: chalk canvas, white cards, ink text. Ink is the action
- * colour. Volt is a highlight that only ever sits on ink (or behind ink text);
- * it is never text on a light surface (1.3:1). Every text colour below clears
- * 4.5:1 on canvas and on cards (docs/product/MOBILE_REDESIGN.md).
+ * Solid: chalk canvas, opaque cards. Glass: translucent panes with a bright
+ * edge over a fixed colour field (Backdrop). Ink is the action colour in light,
+ * near-white in dark. Volt is a highlight that only sits on the dark hero
+ * surface or behind dark text; never text on a light surface. Every text
+ * colour clears 4.5:1 in all four themes (tests/theme-contrast.test.mjs).
+ *
+ * `color`, `glass` and `inkCard` are mutated in place on a theme change. Read
+ * them at render time, or wrap module-level styles in themed().
  */
 
-export const color = {
+const solidLight = {
   canvas: "#F4F2EE",
   surface: "#FFFFFF",
   // Kept names from the glass theme: a raised step is now a quiet tint.
@@ -21,9 +28,25 @@ export const color = {
   scrim: "rgba(21,23,26,0.42)",
   sheetScrim: "rgba(21,23,26,0.5)",
   highlight: "inset 0 0 0 0 transparent",
-  // Soft two-layer lift: cards read as paper on a table, not glass.
+  // Soft two-layer lift: cards read as paper on a table.
   depth: "0 1px 2px rgba(21,23,26,0.06), 0 6px 20px rgba(21,23,26,0.06)",
   field: "#F4F2EE",
+  // Surface recipes. Solid themes use opaque fills; glass themes swap these.
+  paneFill: "#FFFFFF",
+  paneEdge: "transparent",
+  controlFill: "#FFFFFF",
+  controlEdge: "#D3CEC5",
+  barFill: "#FFFFFF",
+  barEdge: "#E6E2DB",
+  barShadow: "0 -1px 0 rgba(21,23,26,0.04), 0 8px 28px rgba(21,23,26,0.10)",
+  heroFill: "#15171A",
+  heroEdge: "transparent",
+  heroShadow: "0 10px 30px rgba(21,23,26,0.22)",
+  ring: "rgba(21,23,26,0.10)",
+  // Backdrop colour field: three soft blobs. "transparent" draws nothing.
+  blobA: "transparent",
+  blobB: "transparent",
+  blobC: "transparent",
   ink: "#15171A",
   inkRaised: "#22252A",
 
@@ -78,7 +101,133 @@ export const color = {
   warningLine: "rgba(151,86,0,0.35)",
   // Google's mark keeps its own brand colour; it is never used as an accent.
   brandGoogle: "#4285F4",
-} as const;
+};
+
+
+export type Palette = { [K in keyof typeof solidLight]: string };
+
+/** Dark solid: near-black canvas, raised charcoal cards, light text; status hues lifted to read on dark. */
+const solidDark: Palette = {
+  ...solidLight,
+  canvas: "#0E1012",
+  surface: "#181B1F",
+  surfaceRaised: "#1F2328",
+  surfaceOverlay: "#1F2328",
+  surfaceSolid: "#181B1F",
+  sunken: "#23272D",
+  scrim: "rgba(0,0,0,0.6)",
+  sheetScrim: "rgba(0,0,0,0.66)",
+  depth: "0 1px 2px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.35)",
+  field: "#121417",
+  ink: "#24282E",
+  inkRaised: "#2C3138",
+  text: "#F1F2F3",
+  textMuted: "#B0B7BE",
+  textFaint: "#959DA5",
+  accent: "#F1F2F3",
+  accentBright: "#F1F2F3",
+  accentText: "#F1F2F3",
+  accentSoft: "rgba(255,255,255,0.08)",
+  onAccent: "#111316",
+  voltSoft: "rgba(200,241,53,0.16)",
+  mint: "#4CC38A",
+  mintSoft: "rgba(76,195,138,0.16)",
+  peach: "#F0A060",
+  peachSoft: "rgba(240,160,96,0.16)",
+  pink: "#F27AB2",
+  pinkSoft: "rgba(242,122,178,0.16)",
+  blue: "#8AAEFF",
+  blueSoft: "rgba(138,174,255,0.16)",
+  flame: "#FF7A33",
+  success: "#4CC38A",
+  successSoft: "rgba(76,195,138,0.16)",
+  warning: "#F2A541",
+  warningSoft: "rgba(242,165,65,0.16)",
+  danger: "#FF7A6E",
+  dangerSoft: "rgba(255,122,110,0.16)",
+  info: "#8AAEFF",
+  infoSoft: "rgba(138,174,255,0.16)",
+  line: "#2A2E34",
+  lineStrong: "#3A3F46",
+  glass: "#181B1F",
+  glassBorder: "#2A2E34",
+  glassCard: "#181B1F",
+  warningLine: "rgba(242,165,65,0.4)",
+  paneFill: "#181B1F",
+  paneEdge: "rgba(255,255,255,0.04)",
+  controlFill: "#1F2328",
+  controlEdge: "#3A3F46",
+  barFill: "#15181B",
+  barEdge: "#2A2E34",
+  barShadow: "0 -1px 0 rgba(0,0,0,0.3), 0 8px 28px rgba(0,0,0,0.4)",
+  heroFill: "#24282E",
+  heroEdge: "rgba(255,255,255,0.08)",
+  heroShadow: "0 10px 30px rgba(0,0,0,0.45)",
+  ring: "rgba(255,255,255,0.14)",
+};
+
+/**
+ * Light glass: frosted white panes over a fixed colour field. Panes stay at
+ * least 62% white so text keeps 4.5:1 over the brightest blob.
+ */
+const glassLight: Palette = {
+  ...solidLight,
+  canvas: "#EEF0EC",
+  sunken: "rgba(21,23,26,0.06)",
+  depth: "0 8px 28px rgba(40,48,70,0.10), inset 0 1px 0 rgba(255,255,255,0.9)",
+  field: "rgba(255,255,255,0.7)",
+  paneFill: "rgba(255,255,255,0.62)",
+  paneEdge: "rgba(255,255,255,0.85)",
+  controlFill: "rgba(255,255,255,0.55)",
+  controlEdge: "rgba(255,255,255,0.9)",
+  barFill: "rgba(255,255,255,0.72)",
+  barEdge: "rgba(255,255,255,0.9)",
+  barShadow: "0 10px 34px rgba(40,48,70,0.16), inset 0 1px 0 rgba(255,255,255,0.9)",
+  heroFill: "rgba(21,23,26,0.86)",
+  heroEdge: "rgba(255,255,255,0.14)",
+  heroShadow: "0 14px 36px rgba(21,23,26,0.28), inset 0 1px 0 rgba(255,255,255,0.12)",
+  line: "rgba(21,23,26,0.08)",
+  blobA: "rgba(200,241,53,0.50)",
+  blobB: "rgba(120,170,255,0.34)",
+  textFaint: "#575D64",
+  blobC: "rgba(255,150,195,0.34)",
+};
+
+/** Dark glass: smoked panes over a deep, dim colour field. */
+const glassDark: Palette = {
+  ...solidDark,
+  canvas: "#0A0C0F",
+  sunken: "rgba(255,255,255,0.07)",
+  depth: "0 10px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08)",
+  field: "rgba(255,255,255,0.06)",
+  paneFill: "rgba(30,34,40,0.55)",
+  paneEdge: "rgba(255,255,255,0.10)",
+  controlFill: "rgba(255,255,255,0.06)",
+  controlEdge: "rgba(255,255,255,0.12)",
+  barFill: "rgba(22,25,30,0.66)",
+  barEdge: "rgba(255,255,255,0.10)",
+  barShadow: "0 10px 34px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08)",
+  heroFill: "rgba(8,10,12,0.62)",
+  heroEdge: "rgba(255,255,255,0.12)",
+  heroShadow: "0 14px 36px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.10)",
+  line: "rgba(255,255,255,0.08)",
+  blobA: "rgba(200,241,53,0.16)",
+  textFaint: "#A3ABB3",
+  blobB: "rgba(70,110,255,0.34)",
+  blobC: "rgba(190,60,160,0.26)",
+};
+
+export type ThemeStyle = "solid" | "glass";
+export type ThemeMode = "light" | "dark" | "system";
+const palettes: Record<`${ThemeStyle}-${"light" | "dark"}`, Palette> = {
+  "solid-light": solidLight,
+  "solid-dark": solidDark,
+  "glass-light": glassLight,
+  "glass-dark": glassDark,
+};
+
+/** Live tokens. Mutated in place by applyTheme; read them at render time or inside themed(). */
+export const color: Palette = { ...solidLight };
 
 export const space = {
   xxs: 2,
@@ -148,41 +297,129 @@ export const gutter = space.xl;
  * Surface presets. The names are kept from the glass theme so every screen
  * picked up the new look at once; each is now a solid surface.
  */
-export const glass = {
-  // Cards, bands, empty states.
-  pane: {
-    backgroundColor: color.surface,
-    borderWidth: 0,
-    borderColor: "transparent",
-    boxShadow: color.depth,
-  },
-  // Secondary buttons, chips, segments: a quiet sunken pill.
-  control: {
-    backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-  },
-  // The tab bar and sheets.
-  bar: {
-    backgroundColor: color.surface,
-    borderWidth: 1,
-    borderColor: color.line,
-    boxShadow: "0 -1px 0 rgba(21,23,26,0.04), 0 8px 28px rgba(21,23,26,0.10)",
-  },
-  // Primary action lift.
-  glow: {
-    boxShadow: "0 6px 16px rgba(21,23,26,0.18)",
-  },
-  // Text fields: recessed.
-  well: {
-    backgroundColor: color.field,
-    borderWidth: 1,
-    borderColor: color.line,
-  },
-} as const;
+/**
+ * Background blur for glass surfaces. Web gets a real backdrop blur; native
+ * relies on the translucent fill over the fixed Backdrop.
+ * shortcut: no per-card native blur (one BlurView per card costs frames in long lists); add it on iOS if devices show headroom.
+ */
+const frost = (px: number) =>
+  (theme.style === "glass" && Platform.OS === "web" ? { backdropFilter: `blur(${px}px) saturate(170%)` } : {}) as object;
 
-/** The ink hero surface (Today's workout, figures band). */
-export const inkCard = {
-  backgroundColor: color.ink,
-  boxShadow: "0 10px 30px rgba(21,23,26,0.22)",
-} as const;
+function makeGlass() {
+  return {
+    // Cards, bands, empty states.
+    pane: { backgroundColor: color.paneFill, borderWidth: 1, borderColor: color.paneEdge, boxShadow: color.depth, ...frost(22) },
+    // Secondary buttons, chips, segments.
+    control: { backgroundColor: color.controlFill, borderWidth: 1, borderColor: color.controlEdge, ...frost(14) },
+    // The tab bar and sheets.
+    bar: { backgroundColor: color.barFill, borderWidth: 1, borderColor: color.barEdge, boxShadow: color.barShadow, ...frost(26) },
+    // Primary action lift.
+    glow: { boxShadow: "0 6px 16px rgba(21,23,26,0.18)" },
+    // Text fields: recessed.
+    well: { backgroundColor: color.field, borderWidth: 1, borderColor: color.line },
+  };
+}
+
+function makeInkCard() {
+  return {
+    backgroundColor: color.heroFill,
+    borderWidth: 1,
+    borderColor: color.heroEdge,
+    boxShadow: color.heroShadow,
+    ...frost(24),
+  };
+}
+
+/** Current theme. `dark` is the resolved mode; `version` bumps on every change. */
+export const theme = {
+  style: "solid" as ThemeStyle,
+  mode: "light" as ThemeMode,
+  dark: false,
+  version: 0,
+};
+
+export const glass = makeGlass();
+/** The hero surface (Today's workout, member pass, figures band). Dark in every theme. */
+export const inkCard = makeInkCard();
+
+const STORE_KEY = "twoplus.theme";
+const listeners = new Set<() => void>();
+
+function readSaved(): { style: ThemeStyle; mode: ThemeMode } {
+  try {
+    const raw =
+      Platform.OS === "web"
+        ? globalThis.localStorage?.getItem(STORE_KEY)
+        : SecureStore.getItem(STORE_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    if (v && (v.style === "solid" || v.style === "glass") && ["light", "dark", "system"].includes(v.mode)) return v;
+  } catch {
+    // Unreadable or missing: fall back to the default.
+  }
+  return { style: "solid", mode: "light" };
+}
+
+function save(style: ThemeStyle, mode: ThemeMode) {
+  const raw = JSON.stringify({ style, mode });
+  try {
+    if (Platform.OS === "web") globalThis.localStorage?.setItem(STORE_KEY, raw);
+    else SecureStore.setItem(STORE_KEY, raw);
+  } catch {
+    // Not fatal: the theme still applies for this session.
+  }
+}
+
+function resolve(style: ThemeStyle, mode: ThemeMode) {
+  const dark = mode === "system" ? Appearance.getColorScheme() === "dark" : mode === "dark";
+  theme.style = style;
+  theme.mode = mode;
+  theme.dark = dark;
+  Object.assign(color, palettes[`${style}-${dark ? "dark" : "light"}`]);
+  Object.assign(glass, makeGlass());
+  Object.assign(inkCard, makeInkCard());
+  theme.version += 1;
+}
+
+/** Switch theme, save it on this device, and tell subscribers (the root layout remounts the screens). */
+export function applyTheme(style: ThemeStyle, mode: ThemeMode) {
+  resolve(style, mode);
+  save(style, mode);
+  listeners.forEach((l) => l());
+}
+
+export function subscribeTheme(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Module-level styles that read tokens. The factory re-runs on first read after
+ * a theme change, so `s.card` always matches the live theme.
+ */
+export function themed<T extends object>(make: () => T): T {
+  let seen = -1;
+  let cache = {} as T;
+  return new Proxy({} as T, {
+    get(_, key) {
+      if (seen !== theme.version) {
+        cache = make();
+        seen = theme.version;
+      }
+      return (cache as Record<string | symbol, unknown>)[key];
+    },
+  });
+}
+
+// Apply the saved choice before any screen renders, and follow the phone's
+// setting while the mode is "system".
+{
+  const saved = readSaved();
+  resolve(saved.style, saved.mode);
+  Appearance.addChangeListener(() => {
+    if (theme.mode !== "system") return;
+    resolve(theme.style, theme.mode);
+    listeners.forEach((l) => l());
+  });
+}

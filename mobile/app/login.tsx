@@ -15,7 +15,7 @@ import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/lib/auth";
 import { Backdrop, Button, T, ui } from "../src/components/ui";
-import { color, glass, gutter, radius, space, type } from "../src/lib/theme";
+import { color, glass, gutter, radius, space, themed, type } from "../src/lib/theme";
 
 /**
  * Sign in.
@@ -127,7 +127,7 @@ export default function LoginScreen() {
                     returnKeyType="next"
                     onSubmitEditing={() => passwordRef.current?.focus()}
                     blurOnSubmit={false}
-                    selectionColor={color.ink}
+                    selectionColor={color.text}
                     editable={!busy}
                     style={s.input}
                   />
@@ -147,7 +147,7 @@ export default function LoginScreen() {
                       textContentType="password"
                       returnKeyType="go"
                       autoCapitalize="none"
-                      selectionColor={color.ink}
+                      selectionColor={color.text}
                       editable={!busy}
                       onSubmitEditing={submit}
                       style={[s.input, { flex: 1, borderWidth: 0, paddingRight: 0, backgroundColor: "transparent", boxShadow: "none" }]}
@@ -264,7 +264,7 @@ export default function LoginScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: color.canvas },
   scroll: {
     flexGrow: 1,
@@ -323,4 +323,4 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: space.md,
   },
-});
+}));

@@ -3,11 +3,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, font } from "../lib/theme";
+import { color, font, glass, theme, themed } from "../lib/theme";
 import { haptic } from "../lib/feedback";
 
 /**
- * Bottom tab bar: solid white, five labelled destinations. The selected tab's
+ * Bottom tab bar: five labelled destinations. Solid themes dock it; glass
+ * themes float it as a frosted pill. The selected tab's
  * icon sits on a volt pill (ink on volt, 13.8:1) and its label turns ink; the
  * rest are muted. Labels are always on screen: icons alone made members guess.
  * The bar sits in the layout flow, so screens never scroll underneath it.
@@ -22,7 +23,14 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
   const activeKey = state.routes[state.index]?.key;
 
   return (
-    <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
+    <View
+      style={
+        theme.style === "glass"
+          ? [s.floating, { bottom: Math.max(insets.bottom, 10) }]
+          : [s.bar, { paddingBottom: Math.max(insets.bottom, 8) }]
+      }
+      accessibilityRole="tablist"
+    >
       {routes.map((route) => {
         const { options } = descriptors[route.key];
         const focused = route.key === activeKey;
@@ -58,17 +66,29 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   bar: {
     flexDirection: "row",
-    backgroundColor: color.surface,
+    backgroundColor: color.barFill,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.lineStrong,
+    borderTopColor: color.barEdge,
     paddingTop: 8,
     paddingHorizontal: 6,
+  },
+  // Glass themes: a frosted pill floating over the content.
+  floating: {
+    ...glass.bar,
+    position: "absolute",
+    left: 12,
+    right: 12,
+    flexDirection: "row",
+    borderRadius: 30,
+    borderCurve: "continuous",
+    paddingVertical: 8,
+    paddingHorizontal: 4,
   },
   item: { flex: 1, alignItems: "center", gap: 3, minHeight: 52 },
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   pillOn: { backgroundColor: color.volt },
   label: { fontSize: 11.5, lineHeight: 14 },
-});
+}));

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
-import { Stack, useRouter, useSegments, type ErrorBoundaryProps } from "expo-router";
+import { Stack, router as appRouter, usePathname, useRouter, useSegments, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -13,7 +13,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { AuthProvider, useAuth, type SwitchConflict } from "../src/lib/auth";
 import { Button, T } from "../src/components/ui";
-import { color, space } from "../src/lib/theme";
+import { color, space, subscribeTheme, theme } from "../src/lib/theme";
 
 /**
  * Root layout: fonts, safe area, auth, and the redirect that decides whether
@@ -49,6 +49,24 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const version = useSyncExternalStore(subscribeTheme, () => theme.version);
+  // Remounting resets the navigator, so return to the screen the member was on.
+  const pathname = usePathname();
+  const lastPath = useRef(pathname);
+  const lastVersion = useRef(version);
+  useEffect(() => {
+    if (version === lastVersion.current) {
+      lastPath.current = pathname;
+      return;
+    }
+    lastVersion.current = version;
+    const back = lastPath.current;
+    // shortcut: restores the path only, not scroll position or the open pane; keep per-screen state outside the tree if members notice.
+    const id = setTimeout(() => {
+      if (back && back !== "/") appRouter.replace(back as never);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [version, pathname]);
 
   if (!fontsLoaded) {
     return (
@@ -62,8 +80,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.canvas }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <Gate />
+          <StatusBar style={theme.dark ? "light" : "dark"} />
+          {/* A theme change swaps every token, so the screens remount once to pick them up. */}
+          <Gate key={version} />
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

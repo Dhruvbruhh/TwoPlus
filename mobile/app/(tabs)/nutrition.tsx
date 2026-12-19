@@ -32,7 +32,7 @@ import {
   Skeleton,
   T,
 } from "../../src/components/ui";
-import { color, HIT, radius, space, type } from "../../src/lib/theme";
+import { color, HIT, radius, space, themed, type } from "../../src/lib/theme";
 import { haptic } from "../../src/lib/feedback";
 import { tabBarSpace } from "./_layout";
 import { GooeySearch } from "../../src/components/GooeySearch";
@@ -665,7 +665,7 @@ function Field({ label, value, onChangeText }: { label: string; value: string; o
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   stepBtn: {
     width: 44,
     height: 44,
@@ -696,4 +696,4 @@ const st = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: color.surfaceRaised,
   },
-});
+}));

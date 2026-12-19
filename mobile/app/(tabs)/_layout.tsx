@@ -3,7 +3,7 @@ import { Linking, Pressable, View } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../../src/lib/supabase";
-import { color, space } from "../../src/lib/theme";
+import { color, space, theme } from "../../src/lib/theme";
 import { TabBar, type TabIcon } from "../../src/components/TabBar";
 import { useAuth } from "../../src/lib/auth";
 import { dayKey, isMinor } from "../../src/lib/format";
@@ -80,9 +80,13 @@ function tabIcon(on: TabIcon, off: TabIcon) {
   );
 }
 
-/** Bottom padding for tab screens. The bar is in the layout flow, so this is breathing room only. */
-export function tabBarSpace(_insetBottom: number) {
-  return space.xxxl;
+/**
+ * Bottom padding for tab screens. Solid themes dock the bar in the layout
+ * flow, so this is breathing room only; glass themes float it over content,
+ * so the last card must clear the pill too.
+ */
+export function tabBarSpace(insetBottom: number) {
+  return theme.style === "glass" ? space.xxxl + 76 + Math.max(insetBottom, 10) : space.xxxl;
 }
 
 export function Spacer() {

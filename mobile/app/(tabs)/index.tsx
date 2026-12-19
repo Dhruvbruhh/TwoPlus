@@ -30,7 +30,7 @@ import { usePrefs } from "../../src/lib/prefs";
 import { useClassBooking } from "../../src/lib/use-class-booking";
 import { ClassCard } from "../../src/components/class-card";
 import { Button, Card, Chip, EmptyState, ProgressBar, Row, Screen, SectionHeader, Skeleton, T } from "../../src/components/ui";
-import { color, font, HIT, inkCard, radius, space } from "../../src/lib/theme";
+import { color, font, glass, HIT, inkCard, radius, space, themed } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
 /**
@@ -189,7 +189,7 @@ export default function TodayScreen() {
             accessibilityLabel="Open your profile"
             style={({ pressed }) => [s.avatar, pressed ? { opacity: 0.7 } : null]}
           >
-            <T variant="smallStrong" tone="onInk">
+            <T variant="smallStrong" style={{ color: color.onAccent }}>
               {initials(member.first_name, member.last_name)}
             </T>
           </Pressable>
@@ -493,7 +493,7 @@ function Tile({
       style={({ pressed }) => [s.tile, pressed ? { transform: [{ scale: 0.98 }], opacity: 0.85 } : null]}
     >
       <View style={s.tileIcon}>
-        <Ionicons name={icon} size={20} color={color.ink} />
+        <Ionicons name={icon} size={20} color={color.text} />
       </View>
       <View style={{ gap: 2 }}>
         <T variant="bodyStrong">{title}</T>
@@ -524,12 +524,12 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   avatar: {
     width: HIT,
     height: HIT,
     borderRadius: HIT / 2,
-    backgroundColor: color.ink,
+    backgroundColor: color.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -571,8 +571,7 @@ const s = StyleSheet.create({
     flexGrow: 1,
     flexBasis: "45%",
     minHeight: 120,
-    backgroundColor: color.surface,
-    boxShadow: color.depth,
+    ...glass.pane,
     borderRadius: radius.lg,
     borderCurve: "continuous",
     padding: space.lg,
@@ -592,6 +591,6 @@ const s = StyleSheet.create({
     gap: 2,
     padding: space.md,
     borderRadius: radius.md,
-    backgroundColor: color.canvas,
+    backgroundColor: color.sunken,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { color } from "../lib/theme";
+import { color, theme, themed } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
 import { ui } from "./ui";
 
@@ -94,7 +94,7 @@ export function GooeySearch({
               if (!text.trim()) close();
             }}
             placeholder={placeholder}
-            placeholderTextColor="rgba(11,15,17,0.5)"
+            placeholderTextColor={theme.dark ? "#5B6168" : color.onInkMuted}
             selectionColor={color.onAccent}
             returnKeyType="search"
             accessibilityLabel={placeholder}
@@ -171,7 +171,7 @@ function ResultPill({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   wrap: { position: "relative", zIndex: 10 },
   button: {
     height: BUBBLE,
@@ -205,6 +205,6 @@ const s = StyleSheet.create({
   },
   resultHit: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18 },
   resultLabel: { flexShrink: 1, color: color.onAccent, fontSize: 14, fontFamily: ui.family.semi },
-  resultDetail: { marginLeft: "auto", color: color.onInkMuted, fontSize: 12, fontFamily: ui.family.medium },
+  resultDetail: { marginLeft: "auto", color: color.onAccent, opacity: 0.7, fontSize: 12, fontFamily: ui.family.medium },
   none: { position: "absolute", top: BUBBLE + 10, left: 4, color: color.textMuted, fontSize: 13, fontFamily: ui.family.regular },
-});
+}));

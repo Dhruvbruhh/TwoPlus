@@ -71,7 +71,7 @@ export function ClassCard({
                 style={{
                   width: `${Math.min(100, Math.round((st.taken / c.capacity) * 100))}%`,
                   height: "100%",
-                  backgroundColor: seatsLeft === 0 ? color.warning : seatsLeft != null && seatsLeft <= 3 ? color.flame : color.ink,
+                  backgroundColor: seatsLeft === 0 ? color.warning : seatsLeft != null && seatsLeft <= 3 ? color.flame : color.text,
                 }}
               />
             </View>

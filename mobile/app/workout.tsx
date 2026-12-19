@@ -41,7 +41,7 @@ import {
 } from "../src/lib/outbox";
 import { Backdrop, Button, Card, Chip, EmptyState, ProgressBar, Row, Skeleton, T } from "../src/components/ui";
 import { PressableScale, Reveal, SwipeToComplete } from "../src/components/Motion";
-import { color, glass, radius, space, type } from "../src/lib/theme";
+import { color, glass, radius, space, themed, type } from "../src/lib/theme";
 import { ui } from "../src/components/ui";
 
 type LoggedSet = {
@@ -780,7 +780,7 @@ function RestBar({ rest, setRest }: { rest: Rest; setRest: React.Dispatch<React.
   );
 }
 
-const s_ = {
+const s_ = themed(() => ({
   num: {
     ...glass.well,
     minHeight: 48,
@@ -799,7 +799,7 @@ const s_ = {
     borderRadius: radius.md,
     backgroundColor: color.surfaceRaised,
   },
-  setRowOn: { borderWidth: 1.5, borderColor: color.ink },
+  setRowOn: { borderWidth: 1.5, borderColor: color.text },
   logRow: {
     ...glass.glow,
     minHeight: 56,
@@ -856,4 +856,4 @@ const s_ = {
     padding: space.xl,
     paddingBottom: space.xxl,
   },
-} as const;
+}) as const);

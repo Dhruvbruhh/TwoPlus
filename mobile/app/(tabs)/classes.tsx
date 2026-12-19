@@ -122,7 +122,7 @@ export default function ClassesScreen() {
                     {!n.read_at ? (
                       <View
                         accessibilityLabel="New"
-                        style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: color.ink, marginTop: 7 }}
+                        style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: color.text, marginTop: 7 }}
                       />
                     ) : null}
                     <T variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
@@ -171,7 +171,7 @@ export default function ClassesScreen() {
             <Card>
               <Row gap={space.md}>
                 <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: color.sunken, alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="location-outline" size={20} color={color.ink} />
+                  <Ionicons name="location-outline" size={20} color={color.text} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T variant="bodyStrong" numberOfLines={1}>

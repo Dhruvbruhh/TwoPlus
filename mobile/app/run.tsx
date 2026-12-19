@@ -8,7 +8,7 @@ import { useAuth } from "../src/lib/auth";
 import { saveRun } from "../src/lib/data";
 import { formatClock, formatPaceShort, runNote, totalKm, type Point } from "../src/lib/run";
 import { Backdrop, Button, Row, T } from "../src/components/ui";
-import { color, font, radius, space, type } from "../src/lib/theme";
+import { color, font, radius, space, themed, type } from "../src/lib/theme";
 
 /**
  * GPS run tracker.
@@ -258,7 +258,7 @@ export default function RunScreen() {
   );
 }
 
-const s = {
+const s = themed(() => ({
   wrap: {
     flex: 1,
     backgroundColor: color.canvas,
@@ -303,4 +303,4 @@ const s = {
     alignSelf: "stretch" as const,
   },
   action: { alignSelf: "stretch" as const, marginTop: space.xl },
-};
+}));

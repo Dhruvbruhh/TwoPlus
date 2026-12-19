@@ -14,7 +14,7 @@ import {
 import { aiConfigured, type AiItem } from "../src/lib/ai";
 import { Button, Card, Row, Screen, T } from "../src/components/ui";
 import { haptic } from "../src/lib/feedback";
-import { color, HIT, radius, space } from "../src/lib/theme";
+import { color, HIT, radius, space, themed } from "../src/lib/theme";
 import { humanise } from "../src/lib/format";
 
 /**
@@ -343,7 +343,7 @@ function ManualEntry({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   stage: {
     flex: 1,
     alignItems: "center",
@@ -379,4 +379,4 @@ const s = StyleSheet.create({
   },
   fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   fieldCell: { width: "48%", gap: space.xs },
-});
+}));

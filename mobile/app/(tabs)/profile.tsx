@@ -60,7 +60,7 @@ import {
   T,
 } from "../../src/components/ui";
 import { VolumeBars } from "../../src/components/charts";
-import { color, glass, HIT, inkCard, radius, space } from "../../src/lib/theme";
+import { applyTheme, color, glass, HIT, inkCard, radius, space, theme, themed, type ThemeMode, type ThemeStyle } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
 type Pane = "membership" | "payments" | "visits" | "body";
@@ -378,6 +378,9 @@ export default function ProfileScreen() {
         <PendingWrites memberId={member.id} organizationId={member.organization_id} tick={pendingTick} />
       ) : null}
 
+      <SectionHeader title="Appearance" />
+      <AppearanceCard />
+
       <SectionHeader title="Account" />
       <Account onTools={() => router.push("/tools")} onSignOut={() => void confirmSignOut()} />
       <T variant="caption" tone="faint" align="center">
@@ -431,6 +434,33 @@ function Choice<K extends string>({
         })}
       </View>
     </View>
+  );
+}
+
+/** Theme picker: look (solid or glass) and light, dark or match the phone. Saved on this device only. */
+function AppearanceCard() {
+  return (
+    <Card style={{ gap: space.lg }}>
+      <Choice<ThemeStyle>
+        label="Look"
+        options={[
+          { key: "solid", label: "Solid" },
+          { key: "glass", label: "Glass" },
+        ]}
+        value={theme.style}
+        onChange={(next) => applyTheme(next, theme.mode)}
+      />
+      <Choice<ThemeMode>
+        label="Mode"
+        options={[
+          { key: "light", label: "Light" },
+          { key: "dark", label: "Dark" },
+          { key: "system", label: "Match phone" },
+        ]}
+        value={theme.mode}
+        onChange={(next) => applyTheme(theme.style, next)}
+      />
+    </Card>
   );
 }
 
@@ -999,7 +1029,7 @@ function ProgressPhotos({ organizationId, memberId }: { organizationId: string; 
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   pass: {
     ...inkCard,
     borderRadius: radius.lg,
@@ -1020,4 +1050,4 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));

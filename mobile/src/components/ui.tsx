@@ -19,8 +19,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
+import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { useRouter } from "expo-router";
-import { color, font, glass, gutter, HIT, inkCard, motion, radius, space, type } from "../lib/theme";
+import { color, font, glass, gutter, HIT, inkCard, motion, radius, space, theme, themed, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
 import { PressableScale } from "./Motion";
 
@@ -122,9 +123,38 @@ export function T({
   );
 }
 
-/** Plain chalk canvas. Kept as a component so screens that mount it still compile. */
+/**
+ * Screen background. Solid themes: the plain canvas. Glass themes: three soft
+ * colour blobs that stay fixed while content scrolls over them, which is what
+ * gives the frosted panes something to frost.
+ */
+const BLOBS = [
+  { key: "blobA", cx: 8, cy: 22, r: 62 },
+  { key: "blobB", cx: 96, cy: 92, r: 58 },
+  { key: "blobC", cx: 14, cy: 176, r: 64 },
+] as const;
+
 export function Backdrop() {
-  return <View style={[StyleSheet.absoluteFill, { backgroundColor: color.canvas }]} pointerEvents="none" />;
+  const field = color.blobA !== "transparent";
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: color.canvas }]} pointerEvents="none">
+      {field ? (
+        <Svg width="100%" height="100%" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice">
+          <Defs>
+            {BLOBS.map((b) => (
+              <RadialGradient key={b.key} id={b.key} cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={color[b.key]} stopOpacity={1} />
+                <Stop offset="1" stopColor={color[b.key]} stopOpacity={0} />
+              </RadialGradient>
+            ))}
+          </Defs>
+          {BLOBS.map((b) => (
+            <Circle key={b.key} cx={b.cx} cy={b.cy} r={b.r} fill={`url(#${b.key})`} />
+          ))}
+        </Svg>
+      ) : null}
+    </View>
+  );
 }
 
 /**
@@ -253,7 +283,7 @@ export function Button({
           : variant === "secondary"
             ? glass.control
             : variant === "danger"
-              ? { backgroundColor: color.dangerSoft, borderWidth: 1, borderColor: "rgba(191,51,40,0.25)" }
+              ? { backgroundColor: color.dangerSoft, borderWidth: 1, borderColor: color.dangerSoft }
               : { backgroundColor: "transparent" };
   const fg =
     variant === "primary"
@@ -340,7 +370,7 @@ export function Field({
         style={[
           s.input,
           // Focus: the rim lights up, plus a soft white halo.
-          focused ? { borderColor: color.ink, backgroundColor: color.surface, boxShadow: "0 0 0 3px rgba(21,23,26,0.10)" } : null,
+          focused ? { borderColor: color.text, backgroundColor: color.surface, boxShadow: `0 0 0 3px ${color.ring}` } : null,
           error ? { borderColor: color.danger } : null,
         ]}
       />
@@ -598,7 +628,7 @@ export function ProgressBar({
           width: "100%",
           height: "100%",
           borderRadius: radius.pill,
-          backgroundColor: onInk ? color.volt : color.ink,
+          backgroundColor: onInk ? color.volt : color.accent,
           transformOrigin: "left",
           transform: [{ scaleX: fill }],
         }}
@@ -700,7 +730,7 @@ export function Row({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: {
     ...glass.pane,
     borderRadius: radius.lg,
@@ -776,7 +806,7 @@ const s = StyleSheet.create({
     width: SPOT_GLOW,
     height: 36,
     borderRadius: radius.pill,
-    backgroundColor: color.surface,
+    backgroundColor: theme.dark ? color.inkRaised : color.surface,
     boxShadow: "0 1px 3px rgba(21,23,26,0.12)",
   },
   empty: {
@@ -786,6 +816,6 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     borderCurve: "continuous",
   },
-});
+}));
 
 export const ui = { family, motion, styles: s };
