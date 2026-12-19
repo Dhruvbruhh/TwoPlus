@@ -309,7 +309,7 @@ export function Button({
   // onInk is a quiet outline on an ink card.
   const look: ViewStyle =
     variant === "primary"
-      ? { ...s.buttonPrimary, ...glass.glow }
+      ? { ...s.buttonPrimary, ...(theme.style === "glass" ? s.buttonPrimaryGlass : glass.glow) }
       : variant === "volt"
         ? { backgroundColor: color.volt }
         : variant === "onInk"
@@ -634,9 +634,23 @@ export function Skeleton({ height = 16, width = "100%" as const, style }: { heig
  */
 export function BackButton({ label = "Back" }: { label?: string }) {
   const router = useRouter();
+  const go = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  if (theme.style === "glass") {
+    return (
+      <Pressable
+        onPress={go}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={8}
+        style={({ pressed }) => [s.backCircle, pressed ? { opacity: 0.7 } : null]}
+      >
+        <Ionicons name="chevron-back" size={22} color={color.text} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onPress={go}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={12}
@@ -793,7 +807,7 @@ export function Row({
 const s = themed(() => StyleSheet.create({
   card: {
     ...glass.pane,
-    borderRadius: radius.lg,
+    borderRadius: theme.style === "glass" ? 26 : radius.lg,
     borderCurve: "continuous",
     padding: space.lg,
     gap: space.xs,
@@ -807,6 +821,19 @@ const s = themed(() => StyleSheet.create({
   },
   buttonPrimary: {
     backgroundColor: color.accent,
+  },
+  buttonPrimaryGlass: {
+    boxShadow: "0 8px 20px rgba(0,0,0,0.30)",
+  },
+  backCircle: {
+    ...glass.control,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0 6px 18px rgba(0,0,0,0.20)",
   },
   input: {
     ...glass.well,
@@ -836,7 +863,7 @@ const s = themed(() => StyleSheet.create({
   band: {
     ...inkCard,
     flexDirection: "row",
-    borderRadius: radius.lg,
+    borderRadius: theme.style === "glass" ? 26 : radius.lg,
     borderCurve: "continuous",
     overflow: "hidden",
   },
@@ -874,7 +901,7 @@ const s = themed(() => StyleSheet.create({
     gap: space.sm,
     padding: space.xl,
     paddingTop: space.lg,
-    borderRadius: radius.lg,
+    borderRadius: theme.style === "glass" ? 26 : radius.lg,
     borderCurve: "continuous",
     alignItems: "center",
   },

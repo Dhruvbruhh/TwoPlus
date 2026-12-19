@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, font, glass, theme, themed } from "../lib/theme";
+import { color, font, glass, motion, theme, themed } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
 
 /**
@@ -46,13 +46,56 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
   }, [target, itemW, reduced, x]);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
+  if (floating) {
+    return (
+      <View
+        style={[s.floating, { bottom: Math.max(insets.bottom, 10) }]}
+        accessibilityRole="tablist"
+      >
+        {routes.map((route) => {
+          const { options } = descriptors[route.key];
+          // found < 0 means the current route is not a tab: draw none active.
+          const focused = found >= 0 && route.key === activeKey;
+          const label = options.title ?? route.name;
+          return (
+            <Animated.View
+              key={route.key}
+              layout={reduced ? undefined : LinearTransition.duration(motion.base)}
+              style={s.glassSlot}
+            >
+              <Pressable
+                onPress={() => {
+                  const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+                  haptic.selection();
+                  if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                }}
+                onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: focused }}
+                style={({ pressed }) => [s.glassItem, pressed && !focused ? { opacity: 0.7 } : null]}
+              >
+                <View style={[s.glassPill, focused ? s.glassPillOn : s.glassPillOff]}>
+                  {focused ? (
+                    <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.glassLabel}>
+                      {label}
+                    </Text>
+                  ) : null}
+                  <View style={[s.glassCircle, focused ? s.glassCircleOn : null]}>
+                    {options.tabBarIcon!({ focused, color: focused ? color.accent : color.text, size: 22 })}
+                  </View>
+                </View>
+              </Pressable>
+            </Animated.View>
+          );
+        })}
+      </View>
+    );
+  }
+
   return (
     <View
-      style={
-        floating
-          ? [s.floating, { bottom: Math.max(insets.bottom, 10) }]
-          : [s.bar, { paddingBottom: Math.max(insets.bottom, 8) }]
-      }
+      style={[s.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
@@ -108,11 +151,42 @@ const s = themed(() => StyleSheet.create({
     left: 12,
     right: 12,
     flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderRadius: 30,
     borderCurve: "continuous",
     paddingVertical: 8,
     paddingHorizontal: 4,
   },
+  glassSlot: { flexShrink: 1, minWidth: 48, alignItems: "center", justifyContent: "center" },
+  glassItem: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
+  glassPill: {
+    height: 48,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  glassPillOn: {
+    backgroundColor: color.accent,
+    borderWidth: 1,
+    borderColor: color.accent,
+    paddingLeft: 12,
+    paddingRight: 4,
+    gap: 6,
+    boxShadow: "0 6px 18px rgba(0,0,0,0.28)",
+  },
+  glassPillOff: {
+    width: 48,
+    backgroundColor: color.controlFill,
+    borderWidth: 1,
+    borderColor: color.controlEdge,
+  },
+  glassCircle: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  glassCircleOn: { backgroundColor: color.onAccent },
+  glassLabel: { color: color.onAccent, fontFamily: font.semi, fontSize: 12.5, lineHeight: 16, flexShrink: 1 },
   item: { flex: 1, alignItems: "center", gap: 3, minHeight: 52 },
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   pillOn: { backgroundColor: color.volt },

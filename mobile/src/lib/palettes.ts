@@ -157,56 +157,141 @@ const baseSolidDark: Palette = {
 };
 
 /**
- * Light glass: frosted white panes over a fixed colour field. Panes stay at
- * least 62% white so text keeps 4.5:1 over the brightest blob.
+ * Light glass: neutral "smoke". A graphite canvas with soft grey blobs and
+ * translucent white panes. Every palette shares this neutral field; only the
+ * volt accent (rings, streak, checks) carries the palette colour.
+ *
+ * The canvas is darker than the reference grey on purpose: white text has to
+ * clear 4.5:1 on the panes as well as on the backdrop, and a 12% white pane
+ * over a lighter canvas would not. Values are checked by
+ * tests/theme-contrast.test.mjs.
  */
 const baseGlassLight: Palette = {
   ...baseSolidLight,
-  canvas: "#F3ECE2",
-  sunken: "rgba(14,43,58,0.06)",
-  depth: "0 8px 28px rgba(40,48,70,0.10), inset 0 1px 0 rgba(255,255,255,0.9)",
-  field: "rgba(255,255,255,0.7)",
-  paneFill: "rgba(255,255,255,0.62)",
-  paneEdge: "rgba(255,255,255,0.85)",
-  controlFill: "rgba(255,255,255,0.55)",
-  controlEdge: "rgba(255,255,255,0.9)",
-  barFill: "rgba(255,255,255,0.72)",
-  barEdge: "rgba(255,255,255,0.9)",
-  barShadow: "0 10px 34px rgba(40,48,70,0.16), inset 0 1px 0 rgba(255,255,255,0.9)",
-  heroFill: "rgba(14,43,58,0.88)",
-  heroEdge: "rgba(255,255,255,0.14)",
-  heroShadow: "0 14px 36px rgba(14,43,58,0.28), inset 0 1px 0 rgba(255,255,255,0.12)",
-  line: "rgba(14,43,58,0.08)",
-  blobA: "rgba(255,122,61,0.22)",
-  blobB: "rgba(46,140,126,0.22)",
-  textFaint: "#4A5B66",
-  blobC: "rgba(255,200,120,0.38)",
-  success: "#196C5F",
-  mint: "#196C5F",
+  canvas: "#43464A",
+  surface: "rgba(255,255,255,0.14)",
+  surfaceRaised: "rgba(255,255,255,0.10)",
+  surfaceOverlay: "rgba(255,255,255,0.16)",
+  surfaceSolid: "#43464A",
+  sunken: "rgba(255,255,255,0.07)",
+  scrim: "rgba(10,11,13,0.55)",
+  sheetScrim: "rgba(10,11,13,0.62)",
+  highlight: "inset 0 1px 0 rgba(255,255,255,0.24)",
+  depth: "0 10px 30px rgba(0,0,0,0.26), inset 0 1px 0 rgba(255,255,255,0.22)",
+  field: "rgba(255,255,255,0.08)",
+  paneFill: "rgba(255,255,255,0.12)",
+  paneEdge: "rgba(255,255,255,0.26)",
+  controlFill: "rgba(255,255,255,0.10)",
+  controlEdge: "rgba(255,255,255,0.24)",
+  barFill: "rgba(58,61,66,0.95)",
+  barEdge: "rgba(255,255,255,0.26)",
+  barShadow: "0 10px 34px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.22)",
+  heroFill: "rgba(28,30,34,0.72)",
+  heroEdge: "rgba(255,255,255,0.18)",
+  heroShadow: "0 14px 36px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16)",
+  ring: "rgba(255,255,255,0.22)",
+  blobA: "rgba(255,255,255,0.05)",
+  blobB: "rgba(20,22,26,0.32)",
+  blobC: "rgba(255,255,255,0.03)",
+  ink: "#1C1D21",
+  inkRaised: "#2A2D31",
+  text: "#FFFFFF",
+  textMuted: "#F2F3F5",
+  textFaint: "#E2E4E8",
+  onInk: "#FFFFFF",
+  onInkMuted: "#D8DBDF",
+  accent: "#1C1D21",
+  accentBright: "#1C1D21",
+  accentText: "#FFFFFF",
+  accentSoft: "rgba(255,255,255,0.10)",
+  onAccent: "#FFFFFF",
+  mint: "#9BE7D5",
+  mintSoft: "rgba(155,231,213,0.14)",
+  peach: "#FFC49A",
+  peachSoft: "rgba(255,196,154,0.14)",
+  pink: "#FFA8CC",
+  pinkSoft: "rgba(255,168,204,0.14)",
+  blue: "#A8C8FF",
+  blueSoft: "rgba(168,200,255,0.14)",
+  success: "#A8F5D4",
+  successSoft: "rgba(168,245,212,0.14)",
+  warning: "#FFE0A8",
+  warningSoft: "rgba(255,224,168,0.14)",
+  danger: "#FFE0E0",
+  dangerSoft: "rgba(255,224,224,0.14)",
+  info: "#A8C8FF",
+  infoSoft: "rgba(168,200,255,0.14)",
+  line: "rgba(255,255,255,0.14)",
+  lineStrong: "rgba(255,255,255,0.22)",
+  glass: "rgba(255,255,255,0.12)",
+  glassBorder: "rgba(255,255,255,0.26)",
+  glassCard: "rgba(255,255,255,0.12)",
+  warningLine: "rgba(255,224,168,0.40)",
 };
 
-/** Dark glass: smoked panes over a deep, dim colour field. */
+/** Dark glass: the same smoke on a deep graphite canvas, thinner panes. */
 const baseGlassDark: Palette = {
   ...baseSolidDark,
-  canvas: "#06121A",
-  sunken: "rgba(255,255,255,0.07)",
-  depth: "0 10px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08)",
-  field: "rgba(255,255,255,0.06)",
-  paneFill: "rgba(18,44,58,0.55)",
-  paneEdge: "rgba(255,255,255,0.10)",
+  canvas: "#1F2125",
+  surface: "rgba(255,255,255,0.10)",
+  surfaceRaised: "rgba(255,255,255,0.07)",
+  surfaceOverlay: "rgba(255,255,255,0.12)",
+  surfaceSolid: "#232529",
+  sunken: "rgba(255,255,255,0.06)",
+  scrim: "rgba(0,0,0,0.66)",
+  sheetScrim: "rgba(0,0,0,0.72)",
+  highlight: "inset 0 1px 0 rgba(255,255,255,0.14)",
+  depth: "0 10px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.10)",
+  field: "rgba(255,255,255,0.05)",
+  paneFill: "rgba(255,255,255,0.08)",
+  paneEdge: "rgba(255,255,255,0.16)",
   controlFill: "rgba(255,255,255,0.06)",
-  controlEdge: "rgba(255,255,255,0.12)",
-  barFill: "rgba(10,28,38,0.66)",
-  barEdge: "rgba(255,255,255,0.10)",
-  barShadow: "0 10px 34px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08)",
-  heroFill: "rgba(4,12,18,0.62)",
+  controlEdge: "rgba(255,255,255,0.14)",
+  barFill: "rgba(26,28,31,0.95)",
+  barEdge: "rgba(255,255,255,0.16)",
+  barShadow: "0 10px 34px rgba(0,0,0,0.50), inset 0 1px 0 rgba(255,255,255,0.10)",
+  heroFill: "rgba(10,11,13,0.66)",
   heroEdge: "rgba(255,255,255,0.12)",
-  heroShadow: "0 14px 36px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.10)",
-  line: "rgba(255,255,255,0.08)",
-  blobA: "rgba(255,122,61,0.16)",
-  textFaint: "#A3ABB3",
-  blobB: "rgba(46,160,140,0.26)",
-  blobC: "rgba(70,120,220,0.22)",
+  heroShadow: "0 14px 36px rgba(0,0,0,0.50), inset 0 1px 0 rgba(255,255,255,0.10)",
+  ring: "rgba(255,255,255,0.18)",
+  blobA: "rgba(255,255,255,0.06)",
+  blobB: "rgba(0,0,0,0.35)",
+  blobC: "rgba(255,255,255,0.04)",
+  ink: "#1C1D21",
+  inkRaised: "#2A2D31",
+  text: "#FFFFFF",
+  textMuted: "#E2E4E8",
+  textFaint: "#C9CDD3",
+  onInk: "#FFFFFF",
+  onInkMuted: "#C9CDD3",
+  accent: "#1C1D21",
+  accentBright: "#1C1D21",
+  accentText: "#FFFFFF",
+  accentSoft: "rgba(255,255,255,0.10)",
+  onAccent: "#FFFFFF",
+  voltSoft: "rgba(255,255,255,0.14)",
+  mint: "#9BE7D5",
+  mintSoft: "rgba(155,231,213,0.14)",
+  peach: "#FFC49A",
+  peachSoft: "rgba(255,196,154,0.14)",
+  pink: "#FFA8CC",
+  pinkSoft: "rgba(255,168,204,0.14)",
+  blue: "#A8C8FF",
+  blueSoft: "rgba(168,200,255,0.14)",
+  success: "#A8F5D4",
+  successSoft: "rgba(168,245,212,0.14)",
+  warning: "#FFE0A8",
+  warningSoft: "rgba(255,224,168,0.14)",
+  danger: "#FFE0E0",
+  dangerSoft: "rgba(255,224,224,0.14)",
+  info: "#A8C8FF",
+  infoSoft: "rgba(168,200,255,0.14)",
+  line: "rgba(255,255,255,0.10)",
+  lineStrong: "rgba(255,255,255,0.18)",
+  glass: "rgba(255,255,255,0.08)",
+  glassBorder: "rgba(255,255,255,0.16)",
+  glassCard: "rgba(255,255,255,0.08)",
+  warningLine: "rgba(255,224,168,0.40)",
 };
 
 export type ThemeColor = "indigo" | "plum" | "forest" | "graphite";
@@ -285,6 +370,10 @@ const darkSeed = (s: Record<string, string>) => {
   } as Partial<Palette>;
 };
 
+// Behaviour of the accent keys: only these keep the palette's own colour in
+// glass; every surface and text token comes from the neutral smoke template.
+const ACCENT_KEYS = new Set(["volt", "voltSoft", "onVolt", "flame"]);
+
 function build(
   rgb: string,
   light: Record<string, string>,
@@ -297,12 +386,16 @@ function build(
     Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.replaceAll("14,43,58", rgb)])) as Palette;
   const forGlass = (seed: Partial<Palette>) =>
     Object.fromEntries(Object.entries(seed).filter(([k]) => !GLASS_KEEP.has(k))) as Partial<Palette>;
+  const accents = (seed: Partial<Palette>) =>
+    Object.fromEntries(Object.entries(seed).filter(([k]) => ACCENT_KEYS.has(k))) as Partial<Palette>;
   const solidLightSeed = lightSeed(light);
   const solidDarkSeed = darkSeed(dark);
   const solidLight = retint({ ...baseSolidLight, ...solidLightSeed } as Palette);
   const solidDark = retint({ ...baseSolidDark, ...solidDarkSeed } as Palette);
-  const glassLightP = retint({ ...baseGlassLight, ...forGlass(solidLightSeed), ...glassLight } as Palette);
-  const glassDarkP = retint({ ...baseGlassDark, ...forGlass(solidDarkSeed), ...glassDark } as Palette);
+  // Glass: neutral smoke template wins over the solid seed; only accents
+  // (volt, its soft wash, and the streak flame) keep the palette colour.
+  const glassLightP = retint({ ...forGlass(solidLightSeed), ...baseGlassLight, ...accents(solidLightSeed), ...glassLight } as Palette);
+  const glassDarkP = retint({ ...forGlass(solidDarkSeed), ...baseGlassDark, ...accents(solidDarkSeed), ...glassDark } as Palette);
   return { solidLight, solidDark, glassLight: glassLightP, glassDark: glassDarkP, swatch };
 }
 
@@ -339,23 +432,8 @@ const indigo = build(
     volt: "#4FE3C1",
     onVolt: "#1E1B4B",
   },
-  {
-    canvas: "#EEEDF8",
-    textFaint: "#58567B",
-    heroFill: "rgba(30,27,75,0.88)",
-    blobA: "rgba(79,227,193,0.30)",
-    blobB: "rgba(130,110,255,0.26)",
-    blobC: "rgba(255,150,210,0.26)",
-  },
-  {
-    canvas: "#07061A",
-    paneFill: "rgba(30,28,80,0.55)",
-    barFill: "rgba(16,14,44,0.66)",
-    heroFill: "rgba(6,5,20,0.62)",
-    blobA: "rgba(79,227,193,0.16)",
-    blobB: "rgba(130,110,255,0.32)",
-    blobC: "rgba(230,80,200,0.18)",
-  },
+  {},
+  {},
   ["#1E1B4B", "#4FE3C1", "#F5F4FB"],
 );
 
@@ -392,23 +470,8 @@ const plum = build(
     volt: "#FF4F8B",
     onVolt: "#2A1533",
   },
-  {
-    canvas: "#F8EEF2",
-    textFaint: "#67566E",
-    heroFill: "rgba(42,21,51,0.88)",
-    blobA: "rgba(255,79,139,0.24)",
-    blobB: "rgba(255,180,140,0.30)",
-    blobC: "rgba(170,130,255,0.24)",
-  },
-  {
-    canvas: "#0E0612",
-    paneFill: "rgba(50,24,60,0.55)",
-    barFill: "rgba(26,12,32,0.66)",
-    heroFill: "rgba(14,6,18,0.62)",
-    blobA: "rgba(255,79,139,0.18)",
-    blobB: "rgba(140,80,255,0.26)",
-    blobC: "rgba(255,170,80,0.12)",
-  },
+  {},
+  {},
   ["#2A1533", "#FF4F8B", "#FBF3F5"],
 );
 
@@ -445,23 +508,8 @@ const forest = build(
     volt: "#FFC23D",
     onVolt: "#10291E",
   },
-  {
-    canvas: "#EDF2E8",
-    textFaint: "#536559",
-    heroFill: "rgba(16,41,30,0.88)",
-    blobA: "rgba(255,194,61,0.30)",
-    blobB: "rgba(110,190,140,0.28)",
-    blobC: "rgba(120,180,230,0.22)",
-  },
-  {
-    canvas: "#050E09",
-    paneFill: "rgba(20,48,34,0.55)",
-    barFill: "rgba(10,26,18,0.66)",
-    heroFill: "rgba(4,12,8,0.62)",
-    blobA: "rgba(255,194,61,0.14)",
-    blobB: "rgba(60,180,110,0.24)",
-    blobC: "rgba(40,160,170,0.18)",
-  },
+  {},
+  {},
   ["#10291E", "#FFC23D", "#F2F5EE"],
 );
 
@@ -498,23 +546,8 @@ const graphite = build(
     volt: "#5C76FF",
     onVolt: "#FFFFFF",
   },
-  {
-    canvas: "#EEF1F7",
-    textFaint: "#545A66",
-    heroFill: "rgba(28,31,36,0.88)",
-    blobA: "rgba(63,91,245,0.22)",
-    blobB: "rgba(80,200,255,0.22)",
-    blobC: "rgba(150,110,255,0.18)",
-  },
-  {
-    canvas: "#07080C",
-    paneFill: "rgba(30,34,42,0.55)",
-    barFill: "rgba(16,18,22,0.66)",
-    heroFill: "rgba(6,7,10,0.62)",
-    blobA: "rgba(63,91,245,0.26)",
-    blobB: "rgba(80,200,255,0.14)",
-    blobC: "rgba(150,110,255,0.16)",
-  },
+  {},
+  {},
   ["#1C1F24", "#3F5BF5", "#F3F5F9"],
 );
 
