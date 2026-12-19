@@ -15,7 +15,8 @@ import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/lib/auth";
 import { Backdrop, Button, T, ui } from "../src/components/ui";
-import { color, glass, gutter, radius, space, themed, type } from "../src/lib/theme";
+import { AsciiField } from "../src/components/Ascii";
+import { color, glass, gutter, inkCard, radius, space, themed, type } from "../src/lib/theme";
 
 /**
  * Sign in.
@@ -101,6 +102,10 @@ export default function LoginScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <View style={s.hero}>
+              <AsciiField variant="dumbbell" width={30} height={11} size={12} color={color.onInkMuted} accent={color.volt} />
+            </View>
+
             <View style={s.brand}>
               <Image source={require("../assets/icon.png")} style={s.mark} contentFit="contain" />
               <T variant="h1">TwoPlus</T>
@@ -271,6 +276,15 @@ const s = themed(() => StyleSheet.create({
     justifyContent: "center",
     padding: gutter,
     gap: space.xxxl,
+  },
+  hero: {
+    ...inkCard,
+    borderRadius: radius.xxl,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: space.sm,
+    overflow: "hidden",
   },
   brand: { gap: space.sm, alignItems: "flex-start" },
   mark: {

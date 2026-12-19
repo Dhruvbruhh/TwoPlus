@@ -26,6 +26,7 @@ import { haptic, useReducedMotion } from "../lib/feedback";
 import { PressableScale, Stagger } from "./Motion";
 import { useIsFocused } from "expo-router";
 import { Shine } from "./effects";
+import { AsciiField } from "./Ascii";
 
 /**
  * Shared primitives. Every screen composes these rather than styling raw
@@ -67,6 +68,18 @@ const maxScale: Record<Variant, number> = {
 };
 const headings = new Set<Variant>(["display", "h1", "h2", "h3", "timer"]);
 
+// Headings and the hero number: Space Grotesk. Numbers, monospace and captions:
+// JetBrains Mono. Everything else keeps the weight-matched Inter family.
+const variantFamily: Partial<Record<Variant, string>> = {
+  display: family.display,
+  h1: family.display,
+  h2: family.display,
+  h3: family.displaySemi,
+  mono: family.monoBold,
+  timer: family.monoBold,
+  caption: family.mono,
+};
+
 export function T({
   variant = "body",
   tone = "text",
@@ -107,6 +120,8 @@ export function T({
                 ? color.danger
                 : color.warning;
 
+  const face = variantFamily[variant];
+
   return (
     <Text
       numberOfLines={numberOfLines}
@@ -115,7 +130,9 @@ export function T({
       accessibilityRole={headings.has(variant) ? "header" : undefined}
       style={[
         base,
-        { fontFamily: weightFamily[String(base.fontWeight)] ?? family.regular, color: toneColor },
+        { fontFamily: face ?? weightFamily[String(base.fontWeight)] ?? family.regular, color: toneColor },
+        // The named families are single-weight: drop the ramp's fontWeight.
+        face ? { fontWeight: undefined } : null,
         align ? { textAlign: align } : null,
         style,
       ]}
@@ -549,8 +566,7 @@ export function EmptyState({
   secondary?: string;
   onSecondary?: () => void;
 }) {
-  // A small centred moment: icon in a lit tile with soft rings, what is missing, and the one thing that fills it.
-  const ring = theme.dark ? "rgba(244,238,228,0.07)" : "rgba(14,43,58,0.06)";
+  // A small centred moment: icon in a lit tile over a quiet ASCII pulse, what is missing, and the one thing that fills it.
   if (compact) {
     return (
       <View style={[s.empty, s.emptyCompact]}>
@@ -574,17 +590,9 @@ export function EmptyState({
   return (
     <View style={s.empty}>
       <View style={s.emptyArt}>
-        <Svg width={168} height={104} viewBox="0 0 168 104" style={StyleSheet.absoluteFill}>
-          <Defs>
-            <RadialGradient id="emptyGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={color.volt} stopOpacity={theme.dark ? 0.22 : 0.45} />
-              <Stop offset="1" stopColor={color.volt} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx={84} cy={52} r={52} fill="url(#emptyGlow)" />
-          <Circle cx={84} cy={52} r={44} fill="none" stroke={ring} strokeWidth={1} />
-          <Circle cx={84} cy={52} r={34} fill="none" stroke={ring} strokeWidth={1} />
-        </Svg>
+        <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", opacity: 0.6 }]} pointerEvents="none">
+          <AsciiField variant="pulse" width={26} height={6} />
+        </View>
         <View style={s.emptyIcon}>
           <Ionicons name={icon} size={24} color={theme.dark ? color.onVolt : color.onInk} />
         </View>

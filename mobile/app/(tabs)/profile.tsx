@@ -61,7 +61,7 @@ import {
 } from "../../src/components/ui";
 import { VolumeBars } from "../../src/components/charts";
 import { BorderBeam } from "../../src/components/effects";
-import { applyTheme, color, glass, HIT, inkCard, radius, space, theme, themed, type ThemeMode, type ThemeStyle } from "../../src/lib/theme";
+import { applyTheme, color, glass, HIT, inkCard, PALETTE_NAMES, PALETTE_ORDER, PALETTES, radius, space, theme, themed, type ThemeMode, type ThemeStyle } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
 type Pane = "membership" | "payments" | "visits" | "body";
@@ -447,6 +447,55 @@ function Choice<K extends string>({
 function AppearanceCard() {
   return (
     <Card style={{ gap: space.lg }}>
+      <View style={{ gap: space.sm }} accessible={false}>
+        <T variant="caption" tone="faint">Colour</T>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+          {PALETTE_ORDER.map((key) => {
+            const on = key === theme.palette;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => {
+                  haptic.selection();
+                  applyTheme(theme.style, theme.mode, key);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Colour: ${PALETTE_NAMES[key]}`}
+                style={{
+                  minHeight: HIT,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.xs,
+                  paddingHorizontal: space.md,
+                  borderRadius: radius.pill,
+                  borderWidth: 2,
+                  borderColor: on ? color.text : color.line,
+                  backgroundColor: color.surface,
+                }}
+              >
+                <View style={{ flexDirection: "row" }}>
+                  {PALETTES[key].swatch.map((c, i) => (
+                    <View
+                      key={c}
+                      style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: radius.pill,
+                        backgroundColor: c,
+                        borderWidth: 1,
+                        borderColor: color.line,
+                        marginLeft: i === 0 ? 0 : -6,
+                      }}
+                    />
+                  ))}
+                </View>
+                <T variant="smallStrong" tone={on ? "text" : "muted"}>{PALETTE_NAMES[key]}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       <Choice<ThemeStyle>
         label="Look"
         options={[
