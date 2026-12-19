@@ -219,7 +219,7 @@ export function Screen({
   const body = (
     <View style={[{ padding: gutter, gap: space.lg }, contentStyle]}>
       {React.Children.toArray(children).map((child, i) => (
-        <Stagger key={(child as { key?: React.Key }).key ?? i} index={i} visit={visit}>
+        <Stagger key={(child as { key?: React.Key }).key ?? i} index={i} visit={visit} style={{ gap: space.lg }}>
           {child}
         </Stagger>
       ))}

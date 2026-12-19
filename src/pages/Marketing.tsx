@@ -336,8 +336,8 @@ export default function Marketing() {
               />
               <Android
                 className="mk-phone"
-                src="/panel-checkin.webp"
-                alt="The TwoPlus check-in screen for a sample gym, showing eight members in the gym now."
+                src="/app-today.webp"
+                alt="The TwoPlus member app on a phone: today's workout, a two-day streak, membership days left and dues for a sample member."
               />
               <ul className="mk-events" aria-label="Examples of what the desk records">
                 {DESK_EVENTS.map((event, i) => (

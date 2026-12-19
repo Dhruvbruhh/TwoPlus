@@ -200,10 +200,13 @@ export function Stagger({
   children,
   index,
   visit,
+  style,
 }: {
   children: React.ReactNode;
   index: number;
   visit: number;
+  /** A fragment child arrives as several sections in one wrapper; pass the screen's gap. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
   const p = useSharedValue(reduced ? 1 : 0);
@@ -219,5 +222,5 @@ export function Stagger({
     opacity: p.value,
     transform: [{ translateY: (1 - p.value) * 10 }, { scale: 0.985 + p.value * 0.015 }],
   }));
-  return <Animated.View style={anim}>{children}</Animated.View>;
+  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
 }
