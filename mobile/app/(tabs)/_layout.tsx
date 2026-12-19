@@ -6,6 +6,7 @@ import { supabase } from "../../src/lib/supabase";
 import { color, space, theme } from "../../src/lib/theme";
 import { TabBar, type TabIcon } from "../../src/components/TabBar";
 import { useAuth } from "../../src/lib/auth";
+import { useStaffAccess } from "../../src/lib/staff";
 import { dayKey, isMinor } from "../../src/lib/format";
 import { usePrefs } from "../../src/lib/prefs";
 import { Button, Card, EmptyState, Screen, T } from "../../src/components/ui";
@@ -23,7 +24,8 @@ import { Onboarding } from "../../src/components/Onboarding";
  * or 0021 the columns are unknown (undefined) and the gates stay open.
  */
 export default function TabsLayout() {
-  const { member, signOut, refreshMember } = useAuth();
+  const { member, session, signOut, refreshMember } = useAuth();
+  const staff = useStaffAccess(session?.user.id);
   const { prefs, ready } = usePrefs(member?.id);
   const [onboardedNow, setOnboardedNow] = useState(false);
   if (member && member.guardian_consent_at === null && isMinor(member.date_of_birth, dayKey())) {
@@ -66,6 +68,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="classes" options={{ title: "Classes", tabBarIcon: tabIcon("calendar", "calendar-outline") }} />
       <Tabs.Screen name="nutrition" options={{ title: "Food", tabBarIcon: tabIcon("restaurant", "restaurant-outline") }} />
       <Tabs.Screen name="profile" options={{ title: "You", tabBarIcon: tabIcon("person-circle", "person-circle-outline") }} />
+      {/* Staff only: a tab without an icon is not drawn, so members never see it. */}
+      <Tabs.Screen name="gym" options={{ title: "Gym", tabBarIcon: staff ? tabIcon("business", "business-outline") : undefined }} />
       {/* Pushed screens, not tabs: no icon keeps them out of the bar. */}
       <Tabs.Screen name="coach" options={{ title: "Coach" }} />
       <Tabs.Screen name="tools" options={{ title: "Tools" }} />

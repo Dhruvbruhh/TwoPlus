@@ -127,7 +127,9 @@ test("navigation: at most five visible tabs; Coach and Tools are hidden routes w
   const layout = readFileSync(new URL("../app/(tabs)/_layout.tsx", import.meta.url), "utf8");
   const screens = layout.match(/<Tabs\.Screen[\s\S]*?\/>/g) ?? [];
   // TabBar draws only routes with an icon; Coach and Tools have none.
-  const visible = screens.filter((s) => s.includes("tabBarIcon"));
+  // Gym's icon is set only for staff (`staff ? tabIcon(...) : undefined`), so members still see five.
+  const visible = screens.filter((s) => s.includes("tabBarIcon") && !/tabBarIcon: staff \?/.test(s));
+  assert.ok(screens.some((s) => /name="gym"[\s\S]*tabBarIcon: staff \?/.test(s)), "Gym tab is staff-only");
   const tabBar = readFileSync(new URL("../src/components/TabBar.tsx", import.meta.url), "utf8");
   assert.match(tabBar, /tabBarIcon/);
   assert.ok(visible.length <= 5, `${visible.length} visible tabs`);

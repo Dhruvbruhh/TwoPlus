@@ -143,3 +143,22 @@ Left out on purpose:
 - Marquee and globe have no job in a member app.
 
 Checked in the Expo web build at 375x812: the tab pill slides, the screens render, and there are no console errors and no sideways scroll. NOT checked: toast and confetti on screen (both need a real booking or workout, and the pane is signed in to a real account), and anything on a real phone.
+
+## Gym tab for staff
+
+The app is for members. When the signed-in account is also in `organization_members` (owner, manager, trainer, receptionist or finance), a sixth tab, Gym, appears. Members never see it, because the tab's icon is only set for staff (`tests/localdata.test.mjs` checks this).
+
+What each role sees:
+
+| Section | Roles |
+|---------|-------|
+| Today at the gym: check-ins, in now | All staff |
+| Payments collected today | Owner, manager, finance |
+| Check in a member (search by name, phone or code; archived members hidden) | Everyone except finance |
+| Ending this week (call button) | All staff |
+| Your members (assigned via `members.trainer_id`) | Owner, manager, trainer |
+| Open the full desk (twoplus.fit) | All staff |
+
+The reads and the check-in insert use the same tables and row-level security as the web desk: `attendance`, `payments`, `member_memberships`, `members`, `staff`. No migration and no new database function. Payment totals add up today's `paid` rows; `day_close_summary` is not used because 0039 is not live.
+
+Checked against the live database with a receptionist account: the tab appears, the numbers load, and search returns members. Check-in was NOT pressed, because it writes a real attendance row. NOT checked: the owner, manager, trainer and finance views, and a phone.
