@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { AsciiBackground } from "@/components/marketing/AsciiBackground";
+import { DecryptedText } from "@/components/marketing/DecryptedText";
+import { Marquee } from "@/components/marketing/Marquee";
+import { NumberTicker } from "@/components/marketing/NumberTicker";
+import { ShimmerButton } from "@/components/marketing/ShimmerButton";
+import { SpotlightCard } from "@/components/marketing/SpotlightCard";
 import { Android } from "@/components/ui/android";
 import { Icon, type IconName } from "@/icons";
 import { useAuth } from "@/lib/auth";
@@ -68,6 +74,17 @@ const PREVIEWS = {
     columns: ["Person", "Role", "Hours", "Status"],
   },
 } as const;
+
+const CHIPS = [
+  "UPI dues",
+  "Front desk check-in",
+  "Class bookings",
+  "Member app",
+  "Day close",
+  "Staff roles",
+  "GST invoices",
+  "Offline-safe",
+];
 
 const DESK_EVENTS: { icon: IconName; title: string; detail: string }[] = [
   { icon: "checkin", title: "Aarav checked in", detail: "Monthly plan, active" },
@@ -225,7 +242,7 @@ export default function Marketing() {
   if (session && !isDemo()) return <Navigate to="/home" replace />;
 
   return (
-    <div className="mk" id="top">
+    <div className="mk mk-neo" id="top">
       <a className="mk-skip" href="#main">
         Skip to content
       </a>
@@ -301,21 +318,20 @@ export default function Marketing() {
       <main id="main">
         {/* ---------- Masthead ---------- */}
         <section className="mk-masthead">
+          <AsciiBackground />
           <div className="mk-lead">
             <div className="mk-title-body">
-              <h1>
-                Your gym,
+              <h1 aria-label="Your gym, one workspace.">
+                <DecryptedText text="Your gym," />
                 <br />
-                one workspace.
+                <DecryptedText text="one workspace." delay={260} />
               </h1>
               <p className="mk-standfirst">
                 Check members in, record cash and UPI payments, and see who owes
                 what. All from the phone at your front desk.
               </p>
               <div className="mk-actions">
-                <Link to="/signup" className="mk-button mk-button--lg">
-                  Start free
-                </Link>
+                <ShimmerButton to="/signup">Start free</ShimmerButton>
                 {/* A full page load: demo mode is read from the URL at start-up. */}
                 <a href="/demo?role=owner" className="mk-link mk-link--lg mk-demo-link">
                   Try the live demo
@@ -354,6 +370,8 @@ export default function Marketing() {
           </div>
         </section>
 
+        <Marquee items={CHIPS} />
+
         {/* ---------- Features: fixed output, live controls ---------- */}
         <section className="mk-features" id="product">
           <div className="mk-features-output">
@@ -367,7 +385,9 @@ export default function Marketing() {
               <div className="mk-window-body">
                 <div className="mk-window-figure">
                   <span className="mk-window-label">{panel.label}</span>
-                  <strong>{panel.figure}</strong>
+                  <strong>
+                    <NumberTicker text={panel.figure} />
+                  </strong>
                   <span className="mk-window-caption">{panel.caption}</span>
                 </div>
                 <table className="mk-window-table">
@@ -396,22 +416,26 @@ export default function Marketing() {
           <div className="mk-features-read">
             <h2>What the desk checks first</h2>
 
-            <Reveal className="mk-feature-block">
-              <p className="mk-feature-line">Know who is on the floor.</p>
-              <p className="mk-feature-text">
-                Visits land on one screen as they happen, with the plan each
-                member is on, so a lapsed membership is caught at the door
-                rather than at renewal.
-              </p>
+            <Reveal>
+              <SpotlightCard className="mk-feature-block">
+                <p className="mk-feature-line">Know who is on the floor.</p>
+                <p className="mk-feature-text">
+                  Visits land on one screen as they happen, with the plan each
+                  member is on, so a lapsed membership is caught at the door
+                  rather than at renewal.
+                </p>
+              </SpotlightCard>
             </Reveal>
 
-            <Reveal className="mk-feature-block">
-              <p className="mk-feature-line">See the money before it is asked for.</p>
-              <p className="mk-feature-text">
-                Collections, dues and expenses share one ledger. The month's
-                figure is arithmetic over your records, not an estimate typed
-                into a spreadsheet.
-              </p>
+            <Reveal>
+              <SpotlightCard className="mk-feature-block">
+                <p className="mk-feature-line">See the money before it is asked for.</p>
+                <p className="mk-feature-text">
+                  Collections, dues and expenses share one ledger. The month's
+                  figure is arithmetic over your records, not an estimate typed
+                  into a spreadsheet.
+                </p>
+              </SpotlightCard>
             </Reveal>
 
             <div className="mk-control">
@@ -555,9 +579,7 @@ export default function Marketing() {
               when you are ready. Nothing is charged until you and we agree a
               price.
             </p>
-            <Link to="/signup" className="mk-button mk-button--lg">
-              Start free
-            </Link>
+            <ShimmerButton to="/signup">Start free</ShimmerButton>
           </div>
         </section>
 
