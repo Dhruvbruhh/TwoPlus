@@ -4,6 +4,8 @@ import { Stack, router as appRouter, usePathname, useRouter, useSegments, type E
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
+import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono";
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -49,6 +51,10 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+    JetBrainsMono_500Medium,
+    JetBrainsMono_700Bold,
   });
   const version = useSyncExternalStore(subscribeTheme, () => theme.version);
   // Remounting resets the navigator, so return to the screen the member was on.

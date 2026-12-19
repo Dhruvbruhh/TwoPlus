@@ -282,6 +282,11 @@ export const font = {
   medium: "Inter_500Medium",
   semi: "Inter_600SemiBold",
   bold: "Inter_700Bold",
+  // Headings and the hero number: Space Grotesk. Numbers, captions and ASCII art: JetBrains Mono.
+  display: "SpaceGrotesk_700Bold",
+  displaySemi: "SpaceGrotesk_600SemiBold",
+  mono: "JetBrainsMono_500Medium",
+  monoBold: "JetBrainsMono_700Bold",
 } as const;
 
 export const motion = {
