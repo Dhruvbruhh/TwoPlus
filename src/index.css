@@ -5501,3 +5501,44 @@ html[data-mode="dark"] .board-filter:focus-visible {
     animation: none;
   }
 }
+
+/* Desk ledger (docs/product/DESIGN_DIRECTIONS.md): larger type for a bright
+   lobby, and solid cards on phones, where blur over the photo costs frames
+   and contrast. Placed last so it wins over the per-component sizes above. */
+body {
+  font-size: 14px;
+}
+
+td,
+.btn,
+.input {
+  font-size: 13.5px;
+}
+
+td,
+.stat > strong {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .panel,
+  .board-chart-card,
+  .board-side,
+  .board-table,
+  .board-card,
+  .member-card,
+  .empty,
+  .stat,
+  .main-shell,
+  html[data-mode="light"] .main-shell {
+    background: var(--card-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* The segment thumb is card-coloured, so on a solid card it needs a tint
+     to show which tab is selected. */
+  .directory-tabs {
+    --rs-thumb: color-mix(in srgb, var(--text) 9%, var(--card-solid)) !important;
+  }
+}

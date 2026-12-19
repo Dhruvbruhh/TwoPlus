@@ -8,7 +8,8 @@ export type WorkspaceTheme = {
   mode: ThemeMode;
 };
 
-export const DEFAULT_THEME: WorkspaceTheme = { mode: "dark" };
+// Light matches the organizations.theme_mode default (0003); dark is one tap away.
+export const DEFAULT_THEME: WorkspaceTheme = { mode: "light" };
 
 const STORAGE_KEY = "twoplus.theme";
 

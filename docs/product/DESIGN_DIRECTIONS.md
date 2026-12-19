@@ -53,4 +53,10 @@ Build steps for B:
 4. Check every badge has a text label (most already do), and contrast is at least 4.5:1 in light mode.
 5. Before and after screenshots at 375px and 1280px of Overview, Members, Payments and Close day, saved under `docs/product/screens/`.
 
+## Built (2026-12-19)
+
+Steps 1, 2, 3 and 5 are done; screenshots are in `screens/` with an index in `screens/README.md`.
+- Step 1 needed almost nothing: `organizations.theme_mode` already defaults to `light` (0003). Only the pre-load default in `src/lib/theme.tsx` changed, so the sign-in pages now match.
+- Step 4: the badges on the four screens carry text (Paid, Open, Renewal). The colour tokens did not change. A full contrast run (`tests/contrast.spec.ts`) needs a signed-in account and was NOT RUN.
+
 Not decided here: the brand colour. White-only accent stays until the owner picks one.
