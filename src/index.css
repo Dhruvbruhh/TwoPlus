@@ -5562,6 +5562,9 @@ td,
 }
 
 @theme inline {
+  /* shadcn-style tokens for Magic UI components; the landing page sets them. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --animate-shiny-text: shiny-text 8s infinite;
   @keyframes shiny-text {
   0%, 90%, 100% {
@@ -5571,4 +5574,22 @@ td,
     background-position: calc(100% + var(--shiny-width)) 0;
     }
   }
-}
+  --animate-orbit: orbit calc(var(--duration)*1s) linear infinite;
+  --animate-ripple: ripple var(--duration,2s) ease calc(var(--i, 0)*.2s) infinite
+;
+  @keyframes orbit {
+  0% {
+    transform: rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--radius) * 1px)) rotate(calc(var(--angle) * -1deg));
+    }
+  100% {
+    transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(calc(var(--radius) * 1px)) rotate(calc((var(--angle) * -1deg) - 360deg));
+    }
+  }
+  @keyframes ripple {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    }
+  50% {
+    transform: translate(-50%, -50%) scale(0.9);
+    }
+  }}
