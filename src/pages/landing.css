@@ -2340,3 +2340,9 @@ html[data-mode="light"] .lp .lp-form-card {
 html[data-mode] .lp .lp-section:nth-of-type(n) .lp-serif {
   color: inherit;
 }
+/* -0.045em at 90px on the thin Fraunces cut closed the word gaps ("Yourwhole
+   gym"). Keep the display tightness, give the spaces back. */
+.lp .lp-h1.lp-h1--hero {
+  letter-spacing: -0.025em;
+  word-spacing: 0.08em;
+}
