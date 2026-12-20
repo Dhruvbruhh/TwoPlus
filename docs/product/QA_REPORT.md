@@ -45,3 +45,20 @@ This lists only checks that were actually run. Anything not run is marked NOT RU
 - Usability with real gym staff: NOT RUN. Script ready in `docs/product/USABILITY_SCRIPT.md`.
 - Load and performance testing: NOT RUN.
 - Screen reader pass: NOT RUN. Only checks for focus, Escape and labels were done.
+
+## QA pass on `feat/product-upgrade`, 2026-12-20 (after stages 0 to 6)
+
+Gates at `f3eaabd`: `npx tsc -b` 0, lint 0 errors, `npm run test:unit` 60/60, `npm run test:db` 110/110, `npx vite build` 0, mobile `tsc` clean, mobile `npm test` 110/110.
+
+Walked in demo mode on the dev server, 375x812 and 1280x720:
+
+| Journey | Result |
+|---|---|
+| Needs attention > Record payment > Mark as paid > Escape | Pass. Row leaves the list (17 to 16), receipt dialog closes on Escape |
+| Tab bar Home > scroll > Check-in | **Bug, fixed** (`b2b7c2b`): new section opened mid-list at the old scroll offset, hiding the search. Now starts at the top |
+| Check in member | **Bug, fixed** (`b2b7c2b`): any member with an unclosed past visit was refused ("already has an open check-in"), with the error off-screen below the list. Real database had the same rule (`attendance_open_checkin_idx`, one open visit per member, ever). Migration 0042 closes visits older than 3 hours on the next check-in; shown as "Not checked out". Picker marks members checked in within 3 hours and disables them; the error scrolls into view. 4 new PGlite tests |
+| Add member | **Friction, fixed** (`f3eaabd`): email was required (walk-ins often have none) and expiry had to be counted by hand. Email optional; picking a plan or changing the start date fills expiry with start + plan days. Unit test for month and year ends |
+| Payments page at 1280 | Pass: 98 records render. Screenshots taken mid-entrance look empty; computed opacity is 1 |
+
+Not run in this pass: live accounts, real devices, screen reader, the member app.
+Migration 0042 is not on the live database.
