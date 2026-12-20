@@ -73,6 +73,7 @@ export default function TabsLayout() {
       {/* Pushed screens, not tabs: no icon keeps them out of the bar. */}
       <Tabs.Screen name="coach" options={{ title: "Coach" }} />
       <Tabs.Screen name="tools" options={{ title: "Tools" }} />
+      <Tabs.Screen name="me" options={{ title: "You" }} />
     </Tabs>
   );
 }

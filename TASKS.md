@@ -23,8 +23,8 @@ Scope: members directory view and its CSS.
 
 ## Stage 4: Member app account hub (onboarding and account/settings)
 Scope: `mobile/app/(tabs)/profile.tsx`, `mobile/app/(tabs)/me.tsx`, `mobile/app/(tabs)/_layout.tsx`, `mobile/tests/localdata.test.mjs`.
-- [ ] Done when: every hub row opens its own page or the appearance sheet; back returns to the hub; sign out, export and typed DELETE flow unchanged; app tests pass.
-- Verification Proof:
+- [x] Done when: every hub row opens its own page or the appearance sheet; back returns to the hub; sign out, export and typed DELETE flow unchanged; app tests pass.
+- Verification Proof: `cd mobile && npx tsc --noEmit` 0, `npm test` 110/0 (the profile structure assertions in `localdata.test.mjs` were rewritten for the hub: they now check `pathname: "/me"` and `<BackButton label="You" />` instead of the old pane switcher; none were deleted). Web gate unchanged (tsc 0, lint 0, unit 59/0, build 0). Browser 375x812, Expo web on 127.0.0.1:8082 in sample mode (no real account): You tab shows the hub (stats 12 / 02 / 10, pass card, grouped rows with values); "Payments and invoices" goes to `/me?section=payments`, "< You" returns to `/profile`; Appearance opens the sheet (colour, Solid/Glass, mode), Done closes it; "Account settings" goes to `/me?section=account` with Export, Withdraw consent and Delete account (delete not exercised). Known console error, pre-existing and web-preview only: CORS block on `https://twoplus.fit/api/payments/config` from origin 127.0.0.1:8082; native builds do not apply CORS.
 
 ## Stage 5: Member app type and buttons (member app interface)
 Scope: `mobile/src/components/ui.tsx`, `mobile/src/lib/theme.ts`.

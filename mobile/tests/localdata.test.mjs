@@ -112,11 +112,13 @@ test("native feel: primitives carry haptics, bounded font scaling, heading roles
   assert.match(ui, /accessibilityRole=\{headings\.has\(variant\) \? "header" : undefined\}/);
   assert.match(ui, /haptic\.tap\(\)/);
   assert.match(ui, /useReducedMotion\(\)/);
-  for (const screen of ["train", "profile"]) {
-    const src = readFileSync(new URL(`../app/(tabs)/${screen}.tsx`, import.meta.url), "utf8");
-    assert.match(src, /<Segmented items=\{PANES\}/);
-    assert.doesNotMatch(src, /PANES\.map/);
-  }
+  const train = readFileSync(new URL("../app/(tabs)/train.tsx", import.meta.url), "utf8");
+  assert.match(train, /<Segmented items=\{PANES\}/);
+  assert.doesNotMatch(train, /PANES\.map/);
+  // Profile is a hub: each record opens on its own page (the "me" route) with a back button.
+  const profile = readFileSync(new URL("../app/(tabs)/profile.tsx", import.meta.url), "utf8");
+  assert.match(profile, /pathname: "\/me"/);
+  assert.match(profile, /<BackButton label="You" \/>/);
   const home = readFileSync(new URL("../app/(tabs)/index.tsx", import.meta.url), "utf8");
   const workoutAt = home.indexOf("The ink card: today's workout");
   assert.ok(workoutAt > -1 && workoutAt < home.indexOf("Progress: level"), "workout comes before XP on Today");
