@@ -123,6 +123,30 @@ function seed(): Record<string, Row[]> {
     notifications: [{ id: uid(), user_id: DEMO_UID, title: "Plan ends in 10 days", body: "Renew at the desk or ask Arjun about the annual plan.", read_at: null, created_at: at(-1, 9) }],
     member_progress_photos: [],
     member_health: [],
+    ...chatSeed(),
+  };
+}
+
+/** Sample gym chat: the three default channels with a morning's messages. */
+function chatSeed(): Record<string, Row[]> {
+  const ch = (name: string, topic: string, audience: string, posting: string) => ({ id: uid(), organization_id: ORG, name, topic, audience, posting, is_archived: false });
+  const general = ch("general", "Everyone at the gym", "everyone", "everyone");
+  const news = ch("announcements", "News from the gym", "everyone", "staff");
+  const staff = ch("staff", "Staff only", "staff", "everyone");
+  let n = 0;
+  const msg = (c: Row, who: string, isStaff: boolean, body: string, minsAgo: number) => ({
+    id: uid(), organization_id: ORG, channel_id: c.id, author_user_id: `sample-${n++}`, author_name: who, author_is_staff: isStaff, body,
+    created_at: new Date(Date.now() - minsAgo * 60_000).toISOString(), deleted_at: null,
+  });
+  return {
+    chat_channels: [general, news, staff],
+    chat_messages: [
+      msg(news, "Arjun (coach)", true, "Strength club moves to 7 pm from Monday. Same room.", 600),
+      msg(general, "Kabir Nair", false, "Anyone up for legs at 6:30 tomorrow?", 95),
+      msg(general, "Meera Joshi", false, "In. Saving the squat rack.", 80),
+      msg(general, "Arjun (coach)", true, "Warm up properly, the floor is cold in the morning.", 60),
+      msg(staff, "Front desk", true, "Two new trials booked for Saturday morning.", 30),
+    ],
   };
 }
 
@@ -157,6 +181,9 @@ function ownerSeed(t: Record<string, Row[]>): Record<string, Row[]> {
   const lapsed = uid();
   t.members.push({ id: lapsed, organization_id: ORG, user_id: null, first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456", member_code: "IH-0214", status: "active", trainer_id: TRAINER });
   t.member_memberships.push({ id: uid(), member_id: lapsed, organization_id: ORG, plan_id: null, plan_name: "Monthly floor", status: "active", start_date: day(-32), end_date: day(-2), price_minor: 250000, members: { first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456" } });
+  // Bookings on the first class, so the owner's roster has people to mark.
+  const firstClass = t.classes[0];
+  t.class_bookings = t.members.slice(1, 5).map((m, i) => ({ id: uid(), organization_id: ORG, class_id: firstClass.id, member_id: m.id, status: i === 0 ? "attended" : "booked" }));
   t.staff.forEach((s) => (s.user_id = null));
   return t;
 }
@@ -268,10 +295,39 @@ function rpc(name: string, args: Record<string, unknown> = {}) {
       all.push(row);
       return ok(row);
     }
+    case "day_close_summary":
+    case "close_day": {
+      const today = day(0);
+      const paid = (tables.payments ?? []).filter((p) => p.paid_on === today);
+      const by = (m: string) => paid.filter((p) => p.status === "paid" && p.method === m).reduce((s, p) => s + Number(p.amount_minor), 0);
+      const live = {
+        cash_minor: by("cash"), upi_minor: by("upi"), card_minor: by("card"), bank_minor: by("bank_transfer"), other_minor: by("other"),
+        pending_minor: (tables.payments ?? []).filter((p) => p.status === "pending").reduce((s, p) => s + Number(p.amount_minor), 0),
+        refunded_minor: 0,
+        expenses_minor: (tables.expenses ?? []).filter((e) => e.expense_date === today).reduce((s, e) => s + Number(e.amount_minor), 0),
+        payment_count: paid.filter((p) => p.status === "paid").length,
+      };
+      const closes = (tables.day_closes ??= []);
+      if (name === "close_day" && !closes.some((c) => c.business_date === today)) {
+        const counted = Number(args.p_counted_cash_minor);
+        closes.push({ id: uid(), ...live, business_date: today, counted_cash_minor: counted, cash_variance_minor: counted - live.cash_minor, note: args.p_note ?? null, closed_at: new Date().toISOString() });
+      }
+      const close = closes.find((c) => c.business_date === today) ?? null;
+      return ok(name === "close_day" ? close : { business_date: today, today, live, close });
+    }
     case "accept_privacy_notice":
       return ok(new Date().toISOString());
     case "erasable_files":
       return ok([]);
+    case "create_organization":
+      return Promise.resolve({ data: null, error: { message: "This is the sample gym. Sign up to set up your own.", code: "demo" } });
+    case "ensure_chat_channels":
+      return ok(null);
+    case "delete_chat_message": {
+      const m = (tables.chat_messages ?? []).find((r) => r.id === args.p_message_id);
+      if (m) Object.assign(m, { body: "[removed]", deleted_at: new Date().toISOString() });
+      return ok(null);
+    }
     case "delete_my_account":
       return Promise.resolve({ data: null, error: { message: "This is the demo. There is no account to delete.", code: "demo" } });
     default:

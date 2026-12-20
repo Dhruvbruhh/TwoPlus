@@ -23,6 +23,27 @@ export function canSee(role: StaffRole) {
 }
 
 let cached: { userId: string; access: StaffAccess | null } | null = null;
+const listeners = new Set<() => void>();
+
+/** After this login becomes staff (it set up a gym), every screen re-reads its role. */
+export function forgetStaffAccess() {
+  cached = null;
+  listeners.forEach((run) => run());
+}
+
+/** create_organization, the web onboarding's one call: the gym, its first branch, this login as owner. */
+export async function createGym(input: { name: string; phone: string; city: string }) {
+  const { data, error } = await supabase.rpc("create_organization", {
+    p_name: input.name.trim(),
+    p_phone: input.phone.trim() || null,
+    p_address: input.city.trim() || null,
+    p_timezone: "Asia/Kolkata",
+    p_branch_name: null,
+  });
+  if (error) throw new Error(error.message || "Could not set up the gym");
+  forgetStaffAccess();
+  return data as string;
+}
 
 export async function getStaffAccess(userId: string): Promise<StaffAccess | null> {
   // Both sample logins share one user id, so the sample never reads the cache.
@@ -65,11 +86,15 @@ export function useStaffAccess(userId: string | undefined) {
       return;
     }
     let live = true;
-    void getStaffAccess(userId).then((a) => {
-      if (live) setAccess(a);
-    });
+    const load = () =>
+      void getStaffAccess(userId).then((a) => {
+        if (live) setAccess(a);
+      });
+    load();
+    listeners.add(load);
     return () => {
       live = false;
+      listeners.delete(load);
     };
   }, [userId]);
   return access;

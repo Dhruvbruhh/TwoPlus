@@ -154,7 +154,13 @@ export default function TodayScreen() {
           action="Check again"
           onAction={() => void refreshMember()}
         />
-        <Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={() => void signOut()} />
+        <Button
+          label="I run a gym: set it up"
+          variant="secondary"
+          icon="business-outline"
+          onPress={() => router.push("/setup-gym")}
+        />
+        <Button label="Sign out" variant="ghost" icon="log-out-outline" onPress={() => void signOut()} />
       </Screen>
     );
   }
