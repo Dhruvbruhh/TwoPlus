@@ -5593,3 +5593,154 @@ td,
     transform: translate(-50%, -50%) scale(0.9);
     }
   }}
+/* ============================================================================
+   Stage 1 (SPEC.md d): front-desk instrument. Solid surfaces, no photo, no
+   frosted glass, square-ish controls, sentence-case labels. These win over the
+   glass rules above; the old token names are kept so no markup changes.
+   ========================================================================= */
+:root {
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 10px;
+  --radius-pill: 6px;
+  --rail-radius: 10px;
+  --topbar-radius: 10px;
+  --blur-card: 0px;
+  --blur-shell: 0px;
+  --focus: #3cc4ae;
+  --app-bg: #0e1214;
+  --topbar-bg: #161b1e;
+  --text: #f2f5f5;
+  --text-2: #b9c3c7;
+  --text-3: #8e9ca1;
+  --hairline: #2a3236;
+  --hairline-2: #37414a;
+  --card: #161b1e;
+  --card-solid: #161b1e;
+  --card-hover: #1d2427;
+  --card-shadow: none;
+  --inset-hi: none;
+  --field: #12171a;
+  --field-hover: #1d2427;
+  --lime: #3cc4ae;
+  --lavender: #3cc4ae;
+  --on-accent: #06201c;
+  --ok: #6fcf9b;
+  --warn: #e0b169;
+  --err: #f09284;
+  --rail-bg: #161b1e;
+  --shell-bg: transparent;
+  --hero-band: #161b1e;
+  --hero-image: none;
+  --ws-bg: none;
+}
+html[data-mode="light"] {
+  --focus: #0b6e62;
+  --app-bg: #edf0f2;
+  --topbar-bg: #ffffff;
+  --text: #14181b;
+  --text-2: #465056;
+  --text-3: #5f696f;
+  --hairline: #dde2e5;
+  --hairline-2: #c9d0d4;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --card-hover: #f6f8f9;
+  --card-shadow: none;
+  --inset-hi: none;
+  --field: #ffffff;
+  --field-hover: #f6f8f9;
+  --lime: #0b6e62;
+  --lavender: #0b6e62;
+  --on-accent: #ffffff;
+  --ok: #0f7b4d;
+  --warn: #8a5a00;
+  --err: #b42318;
+  --rail-bg: #ffffff;
+  --shell-bg: transparent;
+  --hero-band: #ffffff;
+  --hero-image: none;
+  --ws-bg: none;
+}
+body {
+  background-image: none;
+}
+body::after {
+  display: none;
+}
+/* No frosted glass anywhere in the workspace. */
+.app,
+.app *,
+.floating-rail,
+.mobile-tabbar,
+.modal,
+.modal-overlay,
+.demo-banner {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.main-shell,
+.panel,
+.stat,
+.board-card,
+.board-table,
+.modal,
+html[data-mode] .main-shell {
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  box-shadow: none;
+}
+.floating-rail,
+.topbar,
+.mobile-tabbar,
+.demo-banner {
+  background: var(--rail-bg);
+  border: 1px solid var(--hairline);
+  box-shadow: none;
+}
+.modal {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.modal-overlay {
+  background: rgba(10, 14, 16, 0.55);
+}
+/* Labels in sentence case; uppercase reads as shouting at a busy desk. */
+.app * {
+  text-transform: none !important;
+}
+/* Counts stay round; everything else is square-ish. */
+.bell-count {
+  border-radius: 999px;
+}
+.member-card-goal,
+.board-peak {
+  border-radius: var(--radius-sm);
+}
+.btn,
+.badge,
+.search-field,
+.account-trigger,
+.tabs button span {
+  border-radius: var(--radius-sm);
+}
+.btn,
+.app a,
+.app button {
+  transition-duration: 120ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.app a:focus-visible,
+.app button:focus-visible,
+.app input:focus-visible,
+.app select:focus-visible,
+.app textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

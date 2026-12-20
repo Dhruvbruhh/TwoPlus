@@ -8,8 +8,8 @@ One commit per stage. Gate for every stage: web `npx tsc -b`, `npm run lint`, `n
 
 ## Stage 1: CRM visual foundation (main app interface)
 Scope: `src/index.css` token block, glass/backdrop rules, pill radii, uppercase labels.
-- [ ] Done when: no element inside `.app` has a computed `backdrop-filter` other than `none`; body has no background image; buttons and badges have border-radius at most 10px; Overview heading contrast at least 4.5:1 in light and dark; focus ring visible on rail links.
-- Verification Proof:
+- [x] Done when: no element inside `.app` has a computed `backdrop-filter` other than `none`; body has no background image; buttons and badges have border-radius at most 10px; Overview heading contrast at least 4.5:1 in light and dark; focus ring visible on rail links.
+- Verification Proof: `npx tsc -b` 0, `npm run lint` 0, `npm run test:unit` 56/0, `npx vite build` 0. Browser, `/demo?role=owner` at 1280x720 and 375x812: 0 elements with backdrop-filter, body background-image `none`, max button/badge radius 6px, 0 uppercase-transformed elements, h1 contrast 17.85:1 light / 15.84:1 dark, rail link focus-visible outline 2px solid, no horizontal scroll at 375, 0 console errors, 0 resource responses >= 400. Note: the in-app browser throttles animation frames, so screenshots can catch the heading mid-fade; computed opacity reads 1 once frames run.
 
 ## Stage 2: Needs attention, one row per member (core user journey)
 Scope: `src/lib/attention.ts`, its renderer, new `tests/attention.test.mjs`.
