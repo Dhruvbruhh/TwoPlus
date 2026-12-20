@@ -147,6 +147,16 @@ function ownerSeed(t: Record<string, Row[]>): Record<string, Row[]> {
     t.attendance.push({ id: uid(), organization_id: ORG, member_id: id, check_in: at(0, 6 + i, 10), check_out: i < 2 ? at(0, 7 + i, 20) : null, method: "desk" });
     t.payments.push({ id: uid(), organization_id: ORG, member_id: id, amount_minor: 150000 + i * 50000, currency: "INR", method: i % 2 ? "cash" : "upi", status: "paid", paid_on: day(0), description: "Monthly floor" });
   });
+  t.membership_plans = [
+    { id: uid(), organization_id: ORG, name: "Monthly floor", duration_days: 30, price_minor: 250000, is_active: true },
+    { id: uid(), organization_id: ORG, name: "Quarterly floor + PT", duration_days: 90, price_minor: 1200000, is_active: true },
+    { id: uid(), organization_id: ORG, name: "Annual floor", duration_days: 365, price_minor: 2000000, is_active: true },
+  ];
+  const kabir = t.members.find((m) => m.first_name === "Kabir");
+  t.payments.push({ id: uid(), organization_id: ORG, member_id: kabir?.id, amount_minor: 1200000, currency: "INR", method: "upi", status: "pending", paid_on: null, description: "Annual plan, first instalment" });
+  const lapsed = uid();
+  t.members.push({ id: lapsed, organization_id: ORG, user_id: null, first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456", member_code: "IH-0214", status: "active", trainer_id: TRAINER });
+  t.member_memberships.push({ id: uid(), member_id: lapsed, organization_id: ORG, plan_id: null, plan_name: "Monthly floor", status: "active", start_date: day(-32), end_date: day(-2), price_minor: 250000, members: { first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456" } });
   t.staff.forEach((s) => (s.user_id = null));
   return t;
 }
@@ -230,6 +240,34 @@ function rpc(name: string, args: Record<string, unknown> = {}) {
     case "cancel_class_booking":
       bookings.forEach((b) => b.class_id === args.p_class_id && (b.status = "cancelled"));
       return ok(null);
+    // The desk's money and membership calls, with the server's own refusals.
+    case "record_payment": {
+      const pays = (tables.payments ??= []);
+      const seen = pays.find((p) => args.p_request_id && p.request_id === args.p_request_id);
+      if (seen) return ok(seen);
+      const row = { id: uid(), organization_id: args.p_organization_id, member_id: args.p_member_id, membership_id: args.p_membership_id, amount_minor: args.p_amount_minor, currency: "INR", method: args.p_method, status: args.p_status, paid_on: day(0), description: args.p_description, request_id: args.p_request_id, created_at: new Date().toISOString() };
+      pays.push(row);
+      return ok(row);
+    }
+    case "renew_membership": {
+      const ms = (tables.member_memberships ?? []).find((m) => m.id === args.p_membership_id);
+      if (!ms) return Promise.resolve({ data: null, error: { message: "That membership no longer exists", code: "demo" } });
+      if (String(args.p_new_end_date) <= String(ms.end_date)) {
+        if (ms.renewed_with === args.p_request_id) return ok(null);
+        return Promise.resolve({ data: null, error: { message: "The new end date must be after the current one", code: "demo" } });
+      }
+      Object.assign(ms, { end_date: args.p_new_end_date, status: "active", renewed_with: args.p_request_id });
+      return ok(null);
+    }
+    case "create_member": {
+      const all = (tables.members ??= []);
+      if (all.some((m) => m.phone === args.p_phone)) {
+        return Promise.resolve({ data: null, error: { message: "A member with this phone number already exists", code: "demo" } });
+      }
+      const row = { id: uid(), organization_id: args.p_organization_id, user_id: null, first_name: args.p_first_name, last_name: args.p_last_name, phone: args.p_phone, email: args.p_email, member_code: `IH-0${300 + all.length}`, status: "active", joined_on: args.p_joined_on ?? day(0) };
+      all.push(row);
+      return ok(row);
+    }
     case "accept_privacy_notice":
       return ok(new Date().toISOString());
     case "erasable_files":
