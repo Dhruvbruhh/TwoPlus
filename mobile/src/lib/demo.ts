@@ -166,7 +166,7 @@ function ownerSeed(t: Record<string, Row[]>): Record<string, Row[]> {
   ];
   people.forEach(([first, last, phone, ends], i) => {
     const id = uid();
-    t.members.push({ id, organization_id: ORG, user_id: null, first_name: first, last_name: last, phone, member_code: `IH-02${10 + i}`, status: "active", trainer_id: TRAINER });
+    t.members.push({ id, organization_id: ORG, user_id: null, first_name: first, last_name: last, phone, member_code: `IH-02${10 + i}`, status: "active", joined_on: day(i === 3 ? -3 : -60 - i * 25), trainer_id: TRAINER });
     t.member_memberships.push({ id: uid(), member_id: id, organization_id: ORG, plan_name: "Monthly floor", status: "active", start_date: day(ends - 30), end_date: day(ends), price_minor: 250000, members: { first_name: first, last_name: last, phone } });
     t.attendance.push({ id: uid(), organization_id: ORG, member_id: id, check_in: at(0, 6 + i, 10), check_out: i < 2 ? at(0, 7 + i, 20) : null, method: "desk" });
     t.payments.push({ id: uid(), organization_id: ORG, member_id: id, amount_minor: 150000 + i * 50000, currency: "INR", method: i % 2 ? "cash" : "upi", status: "paid", paid_on: day(0), description: "Monthly floor" });
@@ -179,7 +179,7 @@ function ownerSeed(t: Record<string, Row[]>): Record<string, Row[]> {
   const kabir = t.members.find((m) => m.first_name === "Kabir");
   t.payments.push({ id: uid(), organization_id: ORG, member_id: kabir?.id, amount_minor: 1200000, currency: "INR", method: "upi", status: "pending", paid_on: null, description: "Annual plan, first instalment" });
   const lapsed = uid();
-  t.members.push({ id: lapsed, organization_id: ORG, user_id: null, first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456", member_code: "IH-0214", status: "active", trainer_id: TRAINER });
+  t.members.push({ id: lapsed, organization_id: ORG, user_id: null, first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456", member_code: "IH-0214", status: "active", joined_on: day(-95), trainer_id: TRAINER });
   t.member_memberships.push({ id: uid(), member_id: lapsed, organization_id: ORG, plan_id: null, plan_name: "Monthly floor", status: "active", start_date: day(-32), end_date: day(-2), price_minor: 250000, members: { first_name: "Vihaan", last_name: "Gupta", phone: "+91 98111 20456" } });
   // Bookings on the first class, so the owner's roster has people to mark.
   const firstClass = t.classes[0];
