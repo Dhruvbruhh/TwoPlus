@@ -85,6 +85,7 @@ import {
   type StaffMember,
   type WorkoutPlanListRow,
   leftUnrecorded,
+  planEnd,
 } from "@/lib/types"
 import {
   DIET_PREFS,
@@ -450,6 +451,14 @@ export default function App() {
   const [convertible, setConvertible] = useState<{ id: string; name: string; phone: string }[]>([])
   const [notice, setNotice] = useState("")
   const [plans, setPlans] = useState<MembershipPlan[]>([])
+  // Add member: fill the expiry from the chosen plan and start date so the desk does not count days.
+  const fillExpiry = (form: HTMLFormElement | null) => {
+    const field = (name: string) => form?.elements.namedItem(name) as HTMLInputElement | null
+    const plan = plans.find((p) => p.name === field("plan")?.value)
+    const start = field("joined")?.value
+    const expires = field("expires")
+    if (plan && start && expires) expires.value = planEnd(start, plan.duration_days)
+  }
   const [allPlans, setAllPlans] = useState<MembershipPlan[]>([])
   const [editPlan, setEditPlan] = useState<MembershipPlan | null>(null)
   const [staffNames, setStaffNames] = useState<Record<string, string>>({})
@@ -4013,7 +4022,7 @@ const openRow = (row: string[]) => {
                       if (chosen) {
                         const start = String(data.get("joined") || "") ||
                           dayKey()
-                        const end = String(data.get("expires") || "") || start
+                        const end = String(data.get("expires") || "") || planEnd(start, chosen.duration_days)
                         await api.assignMembership(orgId, {
                           member_id: created.id,
                           plan_id: chosen.id,
@@ -4815,8 +4824,7 @@ const openRow = (row: string[]) => {
                         <Input
                           name="email"
                           type="email"
-                          required
-                          placeholder="member@email.com"
+                          placeholder="Optional"
                         />
                       </label>
                       <label>
@@ -4843,14 +4851,17 @@ const openRow = (row: string[]) => {
                     <GoalSafetyFields readsHealth={readsHealth} />
                     <label>
                       Membership plan
-                      <Select name="plan">
+                      <Select
+                        name="plan"
+                        onChange={(e) => fillExpiry(e.currentTarget.form)}
+                      >
                         <option>Unassigned</option>
                         {plans.map((p) => (
                           <option key={p.id}>{p.name}</option>
                         ))}
                       </Select>
                     </label>
-                    <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={dayKey()} /></label><label>Expiry date<Input type="date" name="expires" required /></label></div>
+                    <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={dayKey()} onChange={(e) => fillExpiry(e.currentTarget.form)} /></label><label>Expiry date<Input type="date" name="expires" /></label></div>
                     <label>
                       Profile photo URL (optional)
                       <Input

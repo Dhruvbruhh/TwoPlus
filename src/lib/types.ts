@@ -495,6 +495,12 @@ export function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Membership end date for a plan, the same rule as renew_membership: start + duration_days. */
+export function planEnd(start: string, durationDays: number): string {
+  const [y, m, d] = start.split("-").map(Number);
+  return dayKey(new Date(y, m - 1, d + durationDays));
+}
+
 export function daysUntil(isoDate: string): number {
   const target = new Date(`${isoDate}T00:00:00`);
   const today = new Date();
