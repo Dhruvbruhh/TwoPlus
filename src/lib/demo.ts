@@ -862,6 +862,12 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
     return gym().attendance.filter((a) => a.member_id === memberId).sort((a, b) => b.check_in.localeCompare(a.check_in)).slice(0, limit);
   },
   async checkInMember(_orgId: string, memberId: string) {
+    // Same rule as 0042: an open visit older than 3 hours closes at its own
+    // check-in time; a newer one still blocks a second check-in.
+    const cutoff = Date.now() - 3 * 3600_000;
+    for (const a of gym().attendance) {
+      if (a.member_id === memberId && !a.check_out && Date.parse(a.check_in) < cutoff) a.check_out = a.check_in;
+    }
     const open = gym().attendance.find((a) => a.member_id === memberId && !a.check_out);
     if (open) throw new Error("This member already has an open check-in");
     const row: AttendanceRecord = {

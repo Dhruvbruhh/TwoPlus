@@ -5020,6 +5020,11 @@ html[data-mode="dark"] .board-filter:focus-visible {
   box-shadow: inset 0 0 0 1px var(--text);
 }
 
+.member-option:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .member-option:has(input:focus-visible),
 .method-picker label:has(input:focus-visible) {
   outline: 2px solid var(--text);

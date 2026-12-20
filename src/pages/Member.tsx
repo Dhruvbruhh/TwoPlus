@@ -34,7 +34,7 @@ import {
   type WorkoutSession,
 } from "@/lib/member-api"
 import { onlinePaymentsEnabled, payInvoice } from "@/lib/pay-online"
-import { formatDate, formatMoney } from "@/lib/types"
+import { formatDate, formatMoney, leftUnrecorded } from "@/lib/types"
 import { Badge } from "@/components/kit"
 import { HoldButton } from "@/components/HoldButton"
 import { CACHE, cachedRead, memberOutbox, submitOrQueue, useOutbox } from "@/lib/member-sync"
@@ -541,7 +541,9 @@ export default function Member() {
                 <span>{formatDate(a.check_in)}</span>
                 <strong>
                   {new Date(a.check_in).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-                  {a.check_out
+                  {leftUnrecorded(a)
+                    ? " · not checked out"
+                    : a.check_out
                     ? ` – ${new Date(a.check_out).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
                     : " · still in"}
                 </strong>

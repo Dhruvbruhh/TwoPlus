@@ -84,6 +84,7 @@ import {
   type StaffInvite,
   type StaffMember,
   type WorkoutPlanListRow,
+  leftUnrecorded,
 } from "@/lib/types"
 import {
   DIET_PREFS,
@@ -403,6 +404,10 @@ export default function App() {
   const activeCat = activeItem
     ? (categoryOfLabel(activeItem.label) ?? DEFAULT_CATEGORY)
     : DEFAULT_CATEGORY
+  // A new section opens at its top; otherwise the tab bar lands mid-list and hides the search.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [moduleSlug])
   const [members, setMembers] = useState<Member[]>([])
   const [tab, setTab] = useState("All members")
   const [query, setQuery] = useState("")
@@ -441,7 +446,7 @@ export default function App() {
   }, [modal])
   const [page, setPage] = useState(1)
   const [moduleTick, setModuleTick] = useState(0)
-  const [openCheckins, setOpenCheckins] = useState<{ id: string; name: string; today: boolean }[]>([])
+  const [openCheckins, setOpenCheckins] = useState<{ id: string; memberId: string; name: string; today: boolean; recent: boolean }[]>([])
   const [convertible, setConvertible] = useState<{ id: string; name: string; phone: string }[]>([])
   const [notice, setNotice] = useState("")
   const [plans, setPlans] = useState<MembershipPlan[]>([])
@@ -1262,8 +1267,11 @@ export default function App() {
               .filter((r) => !r.check_out)
               .map((r) => ({
                 id: r.id,
+                memberId: r.member_id,
                 name: nameOf.get(r.member_id) ?? "Member",
                 today: dayKey(new Date(r.check_in)) === dayKey(),
+                // Only a visit under 3 hours old still blocks a new check-in (0042).
+                recent: Date.now() - Date.parse(r.check_in) < 3 * 3600_000,
               })),
           )
           const fmt = (iso: string) =>
@@ -1278,9 +1286,9 @@ export default function App() {
             Attendance: rows.map((r) => [
               nameOf.get(r.member_id) ?? "Member",
               fmt(r.check_in),
-              r.check_out ? fmt(r.check_out) : "—",
+              r.check_out && !leftUnrecorded(r) ? fmt(r.check_out) : "—",
               r.method === "manual" ? "Front desk" : r.method,
-              r.check_out ? "Completed" : "Open",
+              leftUnrecorded(r) ? "Not checked out" : r.check_out ? "Completed" : "Open",
             ]),
           }))
         } else if (active === "Classes & PT") {
@@ -3674,7 +3682,9 @@ const openRow = (row: string[]) => {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
-                      {v.check_out
+                      {leftUnrecorded(v)
+                        ? " · not checked out"
+                        : v.check_out
                         ? ` – ${new Date(v.check_out).toLocaleTimeString("en-IN", {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -4945,7 +4955,11 @@ const openRow = (row: string[]) => {
                     </div>
                   </>
                 ) : modal === "Check in member" ? (
-                  <MemberPicker members={members} showDues={!isCoach} />
+                  <MemberPicker
+                    members={members}
+                    showDues={!isCoach}
+                    checkedIn={new Set(openCheckins.filter((c) => c.recent).map((c) => c.memberId))}
+                  />
                 ) : modal === "Payment received" && receipt ? (
                   <div className="receipt">
                     <span className="receipt-mark">
@@ -6185,7 +6199,8 @@ const openRow = (row: string[]) => {
                   </>
                 )}
                 {modalError && (
-                  <div className="auth-alert" role="alert" style={{ margin: 0 }}>
+                  // A long form scrolls; bring the error to where the person just tapped.
+                  <div className="auth-alert" role="alert" style={{ margin: 0 }} ref={(el) => el?.scrollIntoView({ block: "nearest" })}>
                     {modalError}
                   </div>
                 )}

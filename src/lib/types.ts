@@ -471,6 +471,14 @@ export function formatMoney(minor: number, currency = "INR"): string {
   }
 }
 
+/**
+ * A visit closed by the member's next check-in (0042) keeps check_out equal to
+ * check_in: nobody recorded when they left, so say that instead of a time.
+ */
+export function leftUnrecorded(visit: { check_in: string; check_out: string | null }): boolean {
+  return !!visit.check_out && new Date(visit.check_out).getTime() === new Date(visit.check_in).getTime();
+}
+
 export function formatDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;

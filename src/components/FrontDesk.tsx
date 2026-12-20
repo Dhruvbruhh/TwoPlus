@@ -23,11 +23,14 @@ export function MemberPicker({
   defaultValue = "",
   showDues,
   onPick,
+  checkedIn,
 }: {
   members: PickerMember[];
   defaultValue?: string;
   showDues: boolean;
   onPick?: (memberId: string) => void;
+  /** Members with an open visit: the server refuses a second check-in, so say so up front. */
+  checkedIn?: Set<string>;
 }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(defaultValue);
@@ -59,6 +62,7 @@ export function MemberPicker({
             name="member"
             value={m.memberId}
             required
+            disabled={!!m.memberId && checkedIn?.has(m.memberId)}
             checked={picked === m.memberId}
             onChange={() => {
               setPicked(m.memberId ?? "");
@@ -72,6 +76,7 @@ export function MemberPicker({
             </span>
           </span>
           <span className="member-option-side">
+            {!!m.memberId && checkedIn?.has(m.memberId) && <Badge>Checked in</Badge>}
             {m.status !== "Active" && <Badge>{m.status}</Badge>}
             {showDues && !!m.dueMinor && <span className="is-due">{m.due} due</span>}
           </span>
