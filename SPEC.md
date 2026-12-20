@@ -83,6 +83,8 @@ Member app (`mobile/`): keep palettes; captions move from mono to the body sans;
 
 - **No live-account QA.** Browser checks run in demo mode (web) and sample mode (app). The real Supabase paths are unchanged; Playwright E2E is not run (credentials).
 - **Glass stays as an opt-in member-app look.** Removing a user-visible setting is a functionality change; default stays solid.
-- **Marketing typography reverts from Fraunces italic accents** the user picked earlier, because the brief bans italic accent words. Fraunces is kept for whole headlines only if it survives review; otherwise Inter.
+- **Marketing typography lost its italic accent words**, which the user picked earlier, because the brief bans them. Fraunces stays for whole section headlines (upright, one colour); Inter for everything else.
+- **Flow-field palettes lost their purple stops** (Ancient Purple #895B8A, #3A2A7A), which the user had chosen from feralui, because the brief bans purple/indigo gradients. Lapis, peach and moon white remain.
+- **Browser QA limits.** The in-app browser throttles animation frames, so GSAP and Framer entrances can stall mid-fade in screenshots; checks read final computed styles instead (finishing GSAP tweens from the console for QA only). Expo web on 127.0.0.1 logs one pre-existing CORS error for `https://twoplus.fit/api/payments/config`; native builds are unaffected. It was not fixed here because it needs a Worker CORS change and a deploy.
 - **Three icon libraries** stay: consolidating touches dozens of files for no user-visible gain this run.
 - **`src/index.css` is one large file.** Stage 1 edits the token block and the glass/pill rules in place instead of splitting the file.
