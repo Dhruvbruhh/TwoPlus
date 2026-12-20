@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Navigate } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import {
-  ArrowRight,
   BadgeIndianRupee,
   Banknote,
   CalendarDays,
@@ -93,7 +92,7 @@ export default function Marketing() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="lp" id="top">
-        <ScrollProgress className="h-[2px] from-[#d8a657] via-[#e07a5f] to-[#d8a657]" />
+        <ScrollProgress className="h-[2px] from-[#1e50a2] via-[#f09199] to-[#895b8a]" />
         <Nav />
         <ThemeCord />
         <main id="main">
@@ -452,7 +451,6 @@ function Hero() {
             {/* A full page load: demo mode is read from the URL at start-up. */}
             <a className="lp-btn lp-btn--lime lp-btn--lg" href="/demo?role=owner">
               Try the live demo
-              <ArrowRight size={17} aria-hidden="true" />
             </a>
             <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#talk">
               Book a walkthrough
@@ -551,9 +549,9 @@ function Card({ className = "", children, delay = 0 }: { className?: string; chi
       <MagicCard
         className="h-full rounded-[20px]"
         gradientSize={320}
-        gradientFrom="#d8a657"
-        gradientTo="#8f9bd8"
-        gradientColor="rgba(216, 166, 87, 0.09)"
+        gradientFrom="#f09199"
+        gradientTo="#6f93dd"
+        gradientColor="rgba(240, 145, 153, 0.09)"
       >
         <article className="lp-card lp-card--magic h-full">{children}</article>
       </MagicCard>
@@ -813,8 +811,8 @@ function Connect() {
               fromRef={r}
               toRef={core}
               curvature={(i - 1) * -40}
-              gradientStartColor="#8f9bd8"
-              gradientStopColor="#d8a657"
+              gradientStartColor="#6f93dd"
+              gradientStopColor="#f09199"
               pathColor="currentColor"
               pathOpacity={0.12}
               duration={4}
@@ -829,8 +827,8 @@ function Connect() {
               toRef={core}
               reverse
               curvature={(i - 1) * -40}
-              gradientStartColor="#d8a657"
-              gradientStopColor="#8f9bd8"
+              gradientStartColor="#f09199"
+              gradientStopColor="#6f93dd"
               pathColor="currentColor"
               pathOpacity={0.12}
               duration={4}
@@ -1171,7 +1169,6 @@ function Talk() {
           </ul>
           <a className="lp-btn lp-btn--ghost mt-3 justify-self-start" href="/demo?role=owner">
             Or try the live demo now
-            <ArrowRight size={16} aria-hidden="true" />
           </a>
         </div>
         <div className="lp-form-card">

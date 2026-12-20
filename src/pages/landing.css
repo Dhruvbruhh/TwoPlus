@@ -2,26 +2,26 @@
    Dark is the default look; html[data-mode="light"] swaps the tokens. */
 
 .lp {
-  --bg: #111315;
-  --bg-2: #17191a;
-  --card: #1b1d1e;
-  --card-hi: #232627;
-  --line: rgba(245, 241, 232, 0.13);
-  --line-hi: rgba(245, 241, 232, 0.26);
-  --text: #f5f1e8;
-  --muted: #b8b8af;
-  --faint: #86877f;
-  --mint: #d8a657;
-  --mint-text: #d8a657;
-  --lime: #d8a657;
-  --lime-text: #d8a657;
-  --console: #1b1d1e;
-  --indigo: #8f9bd8;
+  --bg: #0d1222;
+  --bg-2: #131a2e;
+  --card: #161d33;
+  --card-hi: #1d2540;
+  --line: rgba(234, 244, 252, 0.13);
+  --line-hi: rgba(234, 244, 252, 0.26);
+  --text: #eaf4fc;
+  --muted: #b3c1d6;
+  --faint: #8190a8;
+  --mint: #f09199;
+  --mint-text: #f09199;
+  --lime: #f09199;
+  --lime-text: #f09199;
+  --console: #161d33;
+  --indigo: #6f93dd;
   --warn: #f2b765;
-  --cta-bg: #d8a657;
-  --cta-text: #111315;
-  --glow: rgba(216, 166, 87, 0.12);
-  --glow-2: rgba(224, 122, 95, 0.14);
+  --cta-bg: #f09199;
+  --cta-text: #0d1222;
+  --glow: rgba(240, 145, 153, 0.12);
+  --glow-2: rgba(196, 154, 197, 0.14);
   --shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
 
   --background: var(--bg-2);
@@ -38,36 +38,36 @@
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
-  --lime-ink: #111315;
-  --coral: #e07a5f;
-  --peri: #8f9bd8;
+  --lime-ink: #0d1222;
+  --coral: #c49ac5;
+  --peri: #6f93dd;
 }
 
 html[data-mode="light"] .lp {
-  --bg: #f5f1e8;
-  --bg-2: #ece6d8;
-  --card: #fffdf8;
+  --bg: #eaf4fc;
+  --bg-2: #dde9f5;
+  --card: #f7fbff;
   --card-hi: #ffffff;
-  --line: rgba(17, 19, 21, 0.12);
-  --line-hi: rgba(17, 19, 21, 0.24);
-  --text: #111315;
-  --muted: #4c514d;
-  --faint: #6b6f69;
-  --mint: #8a5a12;
-  --mint-text: #8a5a12;
-  --lime: #d8a657;
-  --lime-text: #8a5a12;
-  --console: #fffdf8;
-  --indigo: #5b67a8;
+  --line: rgba(13, 18, 34, 0.12);
+  --line-hi: rgba(13, 18, 34, 0.24);
+  --text: #0d1222;
+  --muted: #3b4a66;
+  --faint: #5a6880;
+  --mint: #1e50a2;
+  --mint-text: #1e50a2;
+  --lime: #f09199;
+  --lime-text: #1e50a2;
+  --console: #f7fbff;
+  --indigo: #1e50a2;
   --warn: #a8620b;
-  --cta-bg: #111315;
-  --cta-text: #f5f1e8;
-  --glow: rgba(216, 166, 87, 0.25);
+  --cta-bg: #0d1222;
+  --cta-text: #eaf4fc;
+  --glow: rgba(240, 145, 153, 0.25);
   --glow-2: rgba(232, 85, 60, 0.12);
-  --shadow: 0 30px 70px -24px rgba(17, 19, 21, 0.25);
-  --lime-ink: #111315;
-  --coral: #c4583e;
-  --peri: #5b67a8;
+  --shadow: 0 30px 70px -24px rgba(13, 18, 34, 0.25);
+  --lime-ink: #0d1222;
+  --coral: #895b8a;
+  --peri: #1e50a2;
 }
 
 .lp *,
@@ -1210,7 +1210,7 @@ html[data-mode="light"] .lp .lp-form-card {
 }
 html[data-mode="light"] .lp .lp-mark {
   color: var(--text);
-  background: linear-gradient(#d8a657, #d8a657) no-repeat 0 90% / 100% 0.3em;
+  background: linear-gradient(#f09199, #f09199) no-repeat 0 90% / 100% 0.3em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   animation: lp-mark 0.9s 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1542,7 +1542,7 @@ html[data-mode="light"] .lp .lp-console-done {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(17, 19, 21, 0.9), transparent 65%);
+  background: linear-gradient(to top, rgba(13, 18, 34, 0.9), transparent 65%);
 }
 .lp-floor-wide figcaption {
   position: absolute;
@@ -1552,10 +1552,10 @@ html[data-mode="light"] .lp .lp-console-done {
   bottom: clamp(20px, 4vw, 44px);
   display: grid;
   gap: 12px;
-  color: #f5f1e8;
+  color: #eaf4fc;
 }
 .lp-floor-wide .lp-eyebrow {
-  color: #d8a657;
+  color: #f09199;
 }
 .lp-floor-wide-line {
   font-family: Fraunces, Georgia, serif;
@@ -1680,7 +1680,7 @@ html[data-mode="light"] .lp .lp-console-done {
 .lp .lp-btn--ghost:hover {
   background: var(--coral);
   border-color: var(--coral);
-  color: #111315;
+  color: #0d1222;
 }
 
 /* Hero: vertical index label, tilted console with a hard acid shadow. */
@@ -1714,7 +1714,7 @@ html[data-mode="light"] .lp .lp-console-done {
 }
 .lp .lp-console-avatar {
   background: var(--coral);
-  color: #111315;
+  color: #0d1222;
 }
 .lp .lp-window {
   box-shadow: 18px 18px 0 var(--coral);
@@ -1725,33 +1725,33 @@ html[data-mode="light"] .lp .lp-console-done {
 .lp-bento > :nth-child(2) .lp-card,
 .lp-bento > :nth-child(4) .lp-card,
 .lp-bento > :nth-child(5) .lp-card {
-  --text: #111315;
-  --muted: rgba(17, 19, 21, 0.72);
-  --faint: rgba(17, 19, 21, 0.55);
-  --line: rgba(17, 19, 21, 0.14);
-  --line-hi: rgba(17, 19, 21, 0.26);
-  --card: rgba(17, 19, 21, 0.07);
-  --card-hi: rgba(17, 19, 21, 0.12);
-  --mint: #111315;
-  --mint-text: #111315;
-  --lime-text: #111315;
-  --indigo: #111315;
+  --text: #0d1222;
+  --muted: rgba(13, 18, 34, 0.72);
+  --faint: rgba(13, 18, 34, 0.55);
+  --line: rgba(13, 18, 34, 0.14);
+  --line-hi: rgba(13, 18, 34, 0.26);
+  --card: rgba(13, 18, 34, 0.07);
+  --card-hi: rgba(13, 18, 34, 0.12);
+  --mint: #0d1222;
+  --mint-text: #0d1222;
+  --lime-text: #0d1222;
+  --indigo: #0d1222;
   --glow: rgba(255, 255, 255, 0.3);
-  color: #111315;
+  color: #0d1222;
   border-color: transparent;
   border-radius: 26px;
 }
 .lp-bento > :nth-child(1) .lp-card {
-  background: #d8a657;
+  background: #f09199;
 }
 .lp-bento > :nth-child(2) .lp-card {
-  background: #8f9bd8;
+  background: #6f93dd;
 }
 .lp-bento > :nth-child(4) .lp-card {
-  background: #e07a5f;
+  background: #c49ac5;
 }
 .lp-bento > :nth-child(5) .lp-card {
-  background: #f5f1e8;
+  background: #eaf4fc;
 }
 .lp-bento .lp-card {
   border-radius: 26px;
@@ -1772,7 +1772,7 @@ html[data-mode="light"] .lp .lp-console-done {
 
 /* Photos: monochrome until hovered, wide band line in acid. */
 .lp-floor-wide .lp-serif {
-  color: #d8a657;
+  color: #f09199;
 }
 @media (max-width: 760px) {
   .lp .lp-console {
@@ -1881,15 +1881,15 @@ html[data-mode="light"] .lp {
 }
 .lp .lp-node-core {
   background: var(--lime);
-  color: #111315;
+  color: #0d1222;
   box-shadow: none;
 }
 
 /* ================= Gradient backdrops (after feralui.dev studies: Glow, Rings, Bars), muted palette + grain ================= */
 .lp {
-  --sun: #e07a5f;
-  --sand: #d8a657;
-  --dusk: #8f9bd8;
+  --sun: #c49ac5;
+  --sand: #f09199;
+  --dusk: #6f93dd;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -2016,7 +2016,7 @@ html[data-mode="light"] .lp {
   --pullcord-top: -50px;
   --pullcord-right: max(34px, calc((100vw - 1200px) / 2 - 64px));
   --pullcord-z: 60;
-  --pullcord-ink: rgba(216, 166, 87, 0.75);
+  --pullcord-ink: rgba(240, 145, 153, 0.75);
 }
 @media (max-width: 1320px) {
   :root {
@@ -2027,4 +2027,185 @@ html[data-mode="light"] .lp {
   .lp .lp-hero {
     padding-top: 112px;
   }
+}
+
+/* ================= Iridescent system (feralui "Iridescent": Moon White, Lapis, Peach Pink, Ancient Purple) =================
+   Lapis + Moon White are the base. Peach is the single accent: the primary action and the hero line, nothing else.
+   Lapis and Ancient Purple give depth: shadows, tiles, light in the backdrops. */
+.lp {
+  --lapis: #1e50a2;
+  --lapis-lift: #7fa2e3;
+  --purple: #895b8a;
+  --purple-lift: #c49ac5;
+  --peach: #f09199;
+  --moon: #eaf4fc;
+  --bg: #0b1226;
+  --bg-2: #101a33;
+  --card: #131d38;
+  --card-hi: #1a2645;
+  --sand: var(--peach);
+  --sun: var(--purple-lift);
+  --dusk: var(--lapis-lift);
+}
+html[data-mode="light"] .lp {
+  --bg: #eaf4fc;
+  --bg-2: #dfeaf7;
+  --card: #f6faff;
+  --card-hi: #ffffff;
+  --text: #0e1a3d;
+  --muted: #34466e;
+  --faint: #56688c;
+  --mint-text: #1e50a2;
+  --lime-text: #1e50a2;
+}
+
+/* One accent: section italics go quiet, only the hero line keeps peach. */
+.lp .lp-serif,
+.lp .lp-section:nth-of-type(odd) .lp-serif {
+  color: var(--muted);
+}
+.lp .lp-mark {
+  color: var(--peach);
+}
+html[data-mode="light"] .lp .lp-mark {
+  color: var(--text);
+  background: linear-gradient(var(--peach), var(--peach)) no-repeat 0 88% / 100% 0.28em;
+}
+.lp-floor-wide .lp-serif {
+  color: var(--moon);
+  opacity: 0.75;
+}
+
+/* Depth, not accent: offset shadows in lapis and purple. */
+.lp .lp-console {
+  box-shadow: 18px 22px 0 var(--lapis);
+}
+.lp .lp-console:hover,
+.lp .lp-console:focus-within {
+  box-shadow: 10px 14px 0 var(--lapis);
+}
+html[data-mode="light"] .lp .lp-console {
+  box-shadow: 18px 22px 0 var(--lapis);
+}
+html[data-mode="light"] .lp .lp-console:hover,
+html[data-mode="light"] .lp .lp-console:focus-within {
+  box-shadow: 10px 14px 0 var(--lapis);
+}
+.lp .lp-window,
+.lp .lp-cta {
+  box-shadow: 18px 18px 0 var(--purple);
+}
+.lp .lp-console-foot dd,
+.lp .lp-console-avatar {
+  color: inherit;
+}
+.lp .lp-console-avatar {
+  background: var(--lapis);
+  color: var(--moon);
+}
+
+/* Tiles: lapis and purple fields with moon text; pale lapis and moon fields with ink text. */
+.lp-bento > :nth-child(1) .lp-card,
+.lp-bento > :nth-child(4) .lp-card {
+  --text: #eaf4fc;
+  --muted: rgba(234, 244, 252, 0.78);
+  --faint: rgba(234, 244, 252, 0.6);
+  --line: rgba(234, 244, 252, 0.18);
+  --line-hi: rgba(234, 244, 252, 0.3);
+  --card: rgba(234, 244, 252, 0.1);
+  --card-hi: rgba(234, 244, 252, 0.16);
+  --mint: #eaf4fc;
+  --mint-text: #eaf4fc;
+  --lime-text: #eaf4fc;
+  --indigo: #eaf4fc;
+  color: #eaf4fc;
+}
+.lp-bento > :nth-child(1) .lp-card {
+  background:
+    radial-gradient(80% 90% at 100% 0%, rgba(240, 145, 153, 0.28), transparent 60%),
+    radial-gradient(70% 80% at 0% 100%, rgba(137, 91, 138, 0.5), transparent 65%),
+    var(--lapis);
+}
+.lp-bento > :nth-child(2) .lp-card {
+  background: linear-gradient(160deg, #a9c3ee, #7fa2e3);
+}
+.lp-bento > :nth-child(4) .lp-card {
+  background:
+    radial-gradient(90% 90% at 0% 0%, rgba(240, 145, 153, 0.3), transparent 60%),
+    var(--purple);
+}
+.lp-bento > :nth-child(5) .lp-card {
+  background: linear-gradient(170deg, #ffffff, #eaf4fc);
+}
+
+/* Hero: one iridescent cloud, the single light source of the page. */
+.lp-hero::after {
+  inset: -120px -12vw -40px;
+  background:
+    radial-gradient(42% 52% at 78% 42%, color-mix(in srgb, var(--lapis) 70%, transparent), transparent 70%),
+    radial-gradient(34% 40% at 92% 78%, color-mix(in srgb, var(--purple) 60%, transparent), transparent 70%),
+    radial-gradient(28% 32% at 64% 88%, color-mix(in srgb, var(--peach) 34%, transparent), transparent 70%),
+    radial-gradient(30% 30% at 86% 14%, color-mix(in srgb, var(--moon) 16%, transparent), transparent 70%);
+  filter: blur(30px);
+}
+html[data-mode="light"] .lp-hero::after {
+  opacity: 1;
+  background:
+    radial-gradient(42% 52% at 78% 42%, color-mix(in srgb, var(--lapis-lift) 45%, transparent), transparent 70%),
+    radial-gradient(34% 40% at 92% 78%, color-mix(in srgb, var(--purple-lift) 45%, transparent), transparent 70%),
+    radial-gradient(28% 32% at 64% 88%, color-mix(in srgb, var(--peach) 40%, transparent), transparent 70%);
+}
+/* Fewer effects: only the console keeps an offset shadow; the hub is lapis, not accent. */
+.lp .lp-window,
+.lp .lp-cta {
+  box-shadow: none;
+}
+.lp .lp-node-core {
+  background: linear-gradient(150deg, var(--lapis-lift), var(--lapis));
+  color: var(--moon);
+}
+:root {
+  --pullcord-ink: rgba(127, 162, 227, 0.8);
+}
+
+/* More colour: section italics carry lapis and purple light, the hero line keeps peach. */
+.lp .lp-section:nth-of-type(odd) .lp-serif {
+  color: var(--lapis-lift);
+}
+.lp .lp-section:nth-of-type(even) .lp-serif {
+  color: var(--purple-lift);
+}
+html[data-mode="light"] .lp .lp-section:nth-of-type(odd) .lp-serif {
+  color: var(--lapis);
+}
+html[data-mode="light"] .lp .lp-section:nth-of-type(even) .lp-serif {
+  color: var(--purple);
+}
+
+/* Nav: solid, no blur. No grain anywhere. */
+.lp .lp-nav > .lp-wrap,
+.lp .lp-nav[data-scrolled="true"] > .lp-wrap {
+  background: var(--bg-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.5);
+}
+html[data-mode="light"] .lp .lp-nav > .lp-wrap {
+  background: #ffffff;
+  box-shadow: 0 10px 30px -20px rgba(14, 26, 61, 0.25);
+}
+.lp {
+  --grain: none;
+}
+.lp-hero::before,
+.lp .lp-orbit::after {
+  display: none !important;
+}
+.lp .lp-nav,
+.lp .lp-nav[data-scrolled="true"],
+.lp .lp-nav[data-scrolled] {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 0;
 }
