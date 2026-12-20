@@ -44,3 +44,11 @@ Exit: the decisive demo runs on the live site with a test gym.
 - `npm run test:db`, `npm run test:unit` and `npm run check` pass before any commit.
 - Add an apply/check/rollback block to `docs/MIGRATION-CHECKLIST.md`.
 - No live database change without the owner's approval for that migration.
+
+## Redesign pass, 2026-12-20
+
+Shipped on `feat/product-upgrade`: stages 0 to 6 (`SPEC.md`, `TASKS.md`), desk fixes
+`b2b7c2b` and `f3eaabd`, list and accessibility fixes `2ece555`. Priorities and
+what was left out: `PRODUCT_OPPORTUNITIES.md`. Next, in order: apply migration
+0042 to the live database (owner approval), Razorpay keys and webhook (owner),
+a pricing decision for the site, then QR check-in only if a pilot gym asks.

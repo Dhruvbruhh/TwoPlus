@@ -1,5 +1,7 @@
 # TwoPlus Design System (extracted from repo)
 
+Current web tokens after the 2026-12-20 redesign (solid surfaces, radius 6/10/12, no glass) are in `SPEC.md` section d at the repo root; where this file differs, SPEC wins.
+
 Drafted by OpenCode (deepseek-v4.1-flash-free), then spot-checked by Claude against the code (role table against `src/lib/access.ts`; token values against `src/index.css` and `mobile/src/lib/theme.ts`).
 
 Scope: web dashboard (`src/index.css`, `src/components`) and the member mobile app tokens (`mobile/src/lib/theme.ts`). Every value below is copied from the cited file. Where a file does not exist or a value is absent, this document says UNKNOWN.

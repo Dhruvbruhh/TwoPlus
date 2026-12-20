@@ -159,3 +159,33 @@ Criteria (weight): front-desk efficiency (FD, 20), member and renewal lifecycle 
 - **Coverage gaps:** Lead conversion and trainer handoff are UNKNOWN for most rows because home pages rarely show those flows. The help-docs pages for each vendor would be the next read.
 
 **Reminder: all three rankings reflect this 100-row evidence set and the single pages read. They are not a market ranking.**
+
+## (d) Global gym systems: price, onboarding and complaints (checked 2026-12-20)
+
+Drafted by OpenCode from public pages, then checked by Claude. "Re-checked" means
+the listed prices were fetched again with curl and matched. Other cells rest on
+the OpenCode read only. Complaints are public reviews, not tested behaviour.
+Nothing here was used as a logged-in product: no flows were tried.
+
+| Product | Price shown publicly | Onboarding | Main public complaints | India fit (pages read) | Re-checked |
+|---|---|---|---|---|---|
+| Mindbody | From $99/location/mo; FAQ says $79 | Demo-led | Cancellation and auto-renew disputes; complex back office (Sitejabber, Trustpilot) | No UPI or GST invoices seen | Yes |
+| Glofox | Quote form only | Demo-led | Duplicate charges, slow refunds, GBP 450 off-boarding fee (Trustpilot 3.3, 402 reviews) | No UPI, GST or WhatsApp seen | No |
+| Gymdesk | $75 to $200 by active members, 30-day trial, no card | Self-serve | UNKNOWN (review sites blocked) | USD only | Yes |
+| PushPress | Free, Pro $159, Max $229; add-ons $79 to $329 | Self-serve, free migration | UNKNOWN (no reviews on open sites) | USD; WhatsApp only in a $329 add-on | Yes |
+| Wodify | No price shown; structured data lists $99 | Demo-led, onboarding fee | Suspensions, slow login (one Trustpilot review) | SMS US/Canada only | No |
+| GymMaster | $89 / $129 / $209 by member count | Self-serve | UNKNOWN | USD, AUD, NZD | No |
+| TeamUp | $119 to $379 by active customers | Demo | Slow service, clunky navigation, billing after a cancelled trial (Trustpilot 2.6, 68 reviews) | India billed in USD | No |
+| Zenoti | No public price | Demo-led | UNKNOWN | INR price UNKNOWN | No |
+
+What this changes for TwoPlus: the recurring public complaints are about
+money and lock-in (surprise charges, cancellation, refunds), not missing
+features. That supports keeping effort on money correctness and plain monthly
+terms, and against chasing marketplace, AI agent or branded-app parity.
+
+UX patterns borrowed from consumer apps (observations of public apps, not
+measured): District and Zomato put account, orders and help in one profile hub
+with grouped rows, which the member app's You tab now follows (stage 4).
+Airbnb and Uber keep one primary action per screen and show trip or booking
+status at the top; the CRM's Needs-attention list follows the same idea of one
+row per member with one primary action.

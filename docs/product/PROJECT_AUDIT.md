@@ -93,3 +93,14 @@ Date: 19 Dec 2026. Inputs: the six docs named in the brief. No code was read or 
 - Whether live RLS probes and tenant probes were run and passed against production. (docs/SECURITY-SCAN.md)
 - Which host serves production today. (docs/BACKLOG_TRIAGE.md, docs/KNOWN_LIMITATIONS.md)
 - Store submission status. (docs/BACKLOG_TRIAGE.md)
+
+## 7. Audit update, 2026-12-20
+
+Found in the demo and fixed: duplicate Needs-attention rows, truncated member
+names, attendance rendering every row (780) with a 27 s entrance, stat figures
+read as ten digits by screen readers, stale "gym photograph" copy, check-in
+blocked by yesterday's open visit, email required for walk-ins. Commits are
+listed in `PRODUCT_OPPORTUNITIES.md`. Still open: CORS on
+`/api/payments/config` from Expo web (Worker change), Close day shows 0
+payments for today in demo data (demo seed, not a product bug), migration 0042
+not on the live database.

@@ -62,3 +62,18 @@ Walked in demo mode on the dev server, 375x812 and 1280x720:
 
 Not run in this pass: live accounts, real devices, screen reader, the member app.
 Migration 0042 is not on the live database.
+
+## Redesign pass, 2026-12-20 (commit `2ece555`)
+
+Gates: `npx tsc -b` 0, `npm run lint` exit 0 (no warnings in changed files), `npm run test:unit` 60/60.
+
+| Check | Result |
+|---|---|
+| Attendance (demo, 780 visits) at 1280x720 | **Fixed**: 8,784 DOM nodes before, 1,306 after. Shows 100 rows and "Show all 780"; pressing it renders 780 |
+| Row entrance animation | **Fixed**: stagger capped to 12 rows. Before, the last row started about 27 s after load |
+| Stat figures for screen readers | **Fixed**: digit strip `aria-hidden`, plain figure in `.sr-only` (computed: position absolute, 1 px). Enquiries funnel reads 2, 2, 0 |
+| Settings > Appearance copy | **Fixed**: removed mention of the photo backdrop. Now states the mode is saved for the gym and only the owner changes it (checked against `src/lib/theme.tsx`) |
+| Failed network requests on Enquiries | 0 |
+| Console | One `leftUnrecorded is not defined` render error, marked "from an earlier page load" during a hot reload while `b2b7c2b` was landing. The symbol is imported in the current file; not seen after reload |
+
+Not run: screen reader by hand, live accounts, Playwright e2e (needs credentials and writes rows), mobile app in this pass.
