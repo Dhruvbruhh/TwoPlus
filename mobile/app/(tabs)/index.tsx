@@ -403,7 +403,7 @@ export default function TodayScreen() {
             </Tile>
             <Tile icon="camera-outline" title="Meal" detail="Scan or type it" onPress={() => router.push("/scan")} />
             <Tile icon="walk-outline" title="Run" detail="Track it with GPS" onPress={() => router.push("/run")} />
-            <Tile icon="person-outline" title="Coach" detail="Plan, contact, insights" onPress={() => router.push("/coach")} />
+            <Tile icon="person-outline" title="Coach" detail="Your plan and trainer" onPress={() => router.push("/coach")} />
           </View>
 
           {/* Progress: level, two figures, today's missions. */}
