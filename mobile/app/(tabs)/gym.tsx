@@ -147,6 +147,7 @@ export default function GymScreen() {
         {[
           { show: true, icon: "people-outline", title: "Members", body: "Renew, collect, add a member", href: "/members" },
           { show: see.money, icon: "wallet-outline", title: "Money", body: "Today's takings and dues", href: "/money" },
+          { show: true, icon: "grid-outline", title: "More", body: "Classes, plans, expenses, close the day", href: "/more" },
         ]
           .filter((l) => l.show)
           .map((l, i) => (
