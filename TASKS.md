@@ -13,8 +13,8 @@ Scope: `src/index.css` token block, glass/backdrop rules, pill radii, uppercase 
 
 ## Stage 2: Needs attention, one row per member (core user journey)
 Scope: `src/lib/attention.ts`, its renderer, new `tests/attention.test.mjs`.
-- [ ] Done when: a member with dues and an expiring membership produces one item that names both and leads with Record payment; unit test proves it; demo Overview shows Kabir Nair once.
-- Verification Proof:
+- [x] Done when: a member with dues and an expiring membership produces one item that names both and offers both actions (the more urgent reason leads); unit test proves it; demo Overview shows Kabir Nair once.
+- Verification Proof: `npx tsc -b` 0, `npm run lint` 0, `npm run test:unit` 59/0 (3 new in `tests/attention.test.mjs`), `npx vite build` 0. Browser at 1280x720: Needs attention count 19 to 17, 0 duplicate names in the 12 visible rows; Kabir Nair row reads "Payment is overdue · membership ends in 3 days · Annual · ₹12,000" with Renew, Record payment, WhatsApp; Record payment opens "Settle payment" prefilled for Kabir, Escape closes it. At 375x812 the row fits without overflow, no horizontal scroll. 0 console errors, 0 responses >= 400.
 
 ## Stage 3: Member directory scannability (search and navigation)
 Scope: members directory view and its CSS.

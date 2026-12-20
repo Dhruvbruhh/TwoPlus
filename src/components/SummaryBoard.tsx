@@ -302,7 +302,7 @@ export function SummaryBoard({
                   </small>
                 </div>
                 <div className="attn-actions">
-                  {item.kind === "membership" && (
+                  {(item.kind === "membership" || item.also?.includes("membership")) && (
                     <button
                       className="board-filter"
                       onClick={() => onAttention(item, "renew")}
@@ -311,7 +311,7 @@ export function SummaryBoard({
                       Renew
                     </button>
                   )}
-                  {item.kind === "dues" && (
+                  {(item.kind === "dues" || item.also?.includes("dues")) && (
                     <button
                       className="board-filter"
                       onClick={() => onAttention(item, "payment")}

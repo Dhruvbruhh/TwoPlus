@@ -41,6 +41,8 @@ export type AttentionItem = {
   amountMinor?: number;
   days?: number;
   priority: number;
+  /** Other reasons the same member needs attention, folded into this row. */
+  also?: AttentionKind[];
 };
 
 export type AttentionInput = {
@@ -187,10 +189,28 @@ export function buildAttention({
     }
   }
 
-  return items.sort((a, b) => {
+  items.sort((a, b) => {
     if (a.priority !== b.priority) return a.priority - b.priority;
     return (a.days ?? 0) - (b.days ?? 0);
   });
+
+  // One row per member: the most urgent reason leads, the rest join its
+  // detail, so the desk does not chase the same person twice.
+  const leadByMember = new Map<string, AttentionItem>();
+  const rows: AttentionItem[] = [];
+  for (const item of items) {
+    const lead = item.memberId ? leadByMember.get(item.memberId) : undefined;
+    if (!lead) {
+      if (item.memberId) leadByMember.set(item.memberId, item);
+      rows.push(item);
+      continue;
+    }
+    lead.detail += ` · ${item.detail.charAt(0).toLowerCase()}${item.detail.slice(1)}`;
+    lead.also = [...(lead.also ?? []), item.kind];
+    lead.membershipId ??= item.membershipId;
+    lead.amountMinor ??= item.amountMinor;
+  }
+  return rows;
 }
 
 /** The latest check-in per member from a list of attendance rows. */
