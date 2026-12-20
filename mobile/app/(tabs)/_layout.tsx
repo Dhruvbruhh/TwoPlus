@@ -6,7 +6,7 @@ import { supabase } from "../../src/lib/supabase";
 import { color, space, theme } from "../../src/lib/theme";
 import { TabBar, type TabIcon } from "../../src/components/TabBar";
 import { useAuth } from "../../src/lib/auth";
-import { useStaffAccess } from "../../src/lib/staff";
+import { canSee, useStaffAccess } from "../../src/lib/staff";
 import { dayKey, isMinor } from "../../src/lib/format";
 import { usePrefs } from "../../src/lib/prefs";
 import { Button, Card, EmptyState, Screen, T } from "../../src/components/ui";
@@ -73,6 +73,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="profile" options={{ title: "You", tabBarIcon: staffOnly ? undefined : tabIcon("person-circle", "person-circle-outline") }} />
       {/* Staff only: a tab without an icon is not drawn, so members never see it. */}
       <Tabs.Screen name="gym" options={{ title: "Gym", tabBarIcon: staff ? tabIcon("business", "business-outline") : undefined }} />
+      <Tabs.Screen name="members" options={{ title: "Members", tabBarIcon: staff ? tabIcon("people", "people-outline") : undefined }} />
+      <Tabs.Screen name="money" options={{ title: "Money", tabBarIcon: staff && canSee(staff.role).money ? tabIcon("wallet", "wallet-outline") : undefined }} />
       {/* Pushed screens, not tabs: no icon keeps them out of the bar. */}
       <Tabs.Screen name="coach" options={{ title: "Coach" }} />
       <Tabs.Screen name="tools" options={{ title: "Tools" }} />
