@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../src/lib/auth";
@@ -22,7 +23,6 @@ import { color, inkCard, radius, space, themed } from "../../src/lib/theme";
 import { StyleSheet } from "react-native";
 import { tabBarSpace } from "./_layout";
 
-const DESK_URL = "https://twoplus.fit";
 
 /**
  * The gym's side, for staff only: today's numbers, find and check in a member,
@@ -143,19 +143,32 @@ export default function GymScreen() {
       ) : null}
 
       <SectionHeader title="Desk" />
-      <Card onPress={() => void Linking.openURL(DESK_URL)} accessibilityLabel="Open the full desk on the web">
-        <Row gap={space.md}>
-          <View style={s.iconTile}>
-            <Ionicons name="desktop-outline" size={18} color={color.text} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T variant="bodyStrong">Open the full desk</T>
-            <T variant="small" tone="muted">
-              Billing, renewals, payroll, reports and settings, on twoplus.fit.
-            </T>
-          </View>
-          <Ionicons name="open-outline" size={18} color={color.textFaint} />
-        </Row>
+      <Card style={{ padding: 0 }}>
+        {[
+          { show: true, icon: "people-outline", title: "Members", body: "Renew, collect, add a member", href: "/members" },
+          { show: see.money, icon: "wallet-outline", title: "Money", body: "Today's takings and dues", href: "/money" },
+        ]
+          .filter((l) => l.show)
+          .map((l, i) => (
+            <Pressable
+              key={l.href}
+              onPress={() => router.push(l.href as never)}
+              accessibilityRole="button"
+              accessibilityLabel={`${l.title}. ${l.body}`}
+              style={[s.deskRow, i > 0 && s.rowLine]}
+            >
+              <View style={s.iconTile}>
+                <Ionicons name={l.icon as never} size={18} color={color.text} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T variant="bodyStrong">{l.title}</T>
+                <T variant="small" tone="muted">
+                  {l.body}
+                </T>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={color.textFaint} />
+            </Pressable>
+          ))}
       </Card>
     </Screen>
   );
@@ -263,6 +276,7 @@ const s = themed(() =>
   StyleSheet.create({
     hero: { borderRadius: radius.lg, borderCurve: "continuous", padding: space.lg },
     row: { paddingHorizontal: space.lg, paddingVertical: space.md },
+    deskRow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg },
     rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
     iconTile: {
       width: 40,

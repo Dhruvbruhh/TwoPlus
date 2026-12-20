@@ -71,10 +71,12 @@ export default function TabsLayout() {
       <Tabs.Screen name="classes" options={{ title: "Classes", tabBarIcon: staffOnly ? undefined : tabIcon("calendar", "calendar-outline") }} />
       <Tabs.Screen name="nutrition" options={{ title: "Food", tabBarIcon: staffOnly ? undefined : tabIcon("restaurant", "restaurant-outline") }} />
       <Tabs.Screen name="profile" options={{ title: "You", tabBarIcon: staffOnly ? undefined : tabIcon("person-circle", "person-circle-outline") }} />
-      {/* Staff only: a tab without an icon is not drawn, so members never see it. */}
+      {/* Staff only: a tab without an icon is not drawn, so members never see it.
+          Members and Money are tabs only for staff with no member record; staff
+          who also train here reach them from the Gym tab, so nobody gets 8 tabs. */}
       <Tabs.Screen name="gym" options={{ title: "Gym", tabBarIcon: staff ? tabIcon("business", "business-outline") : undefined }} />
-      <Tabs.Screen name="members" options={{ title: "Members", tabBarIcon: staff ? tabIcon("people", "people-outline") : undefined }} />
-      <Tabs.Screen name="money" options={{ title: "Money", tabBarIcon: staff && canSee(staff.role).money ? tabIcon("wallet", "wallet-outline") : undefined }} />
+      <Tabs.Screen name="members" options={{ title: "Members", tabBarIcon: staffOnly ? tabIcon("people", "people-outline") : undefined }} />
+      <Tabs.Screen name="money" options={{ title: "Money", tabBarIcon: staff && staffOnly && canSee(staff.role).money ? tabIcon("wallet", "wallet-outline") : undefined }} />
       {/* Pushed screens, not tabs: no icon keeps them out of the bar. */}
       <Tabs.Screen name="coach" options={{ title: "Coach" }} />
       <Tabs.Screen name="tools" options={{ title: "Tools" }} />

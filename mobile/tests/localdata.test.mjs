@@ -130,7 +130,12 @@ test("navigation: at most five visible tabs; Coach and Tools are hidden routes w
   const screens = layout.match(/<Tabs\.Screen[\s\S]*?\/>/g) ?? [];
   // TabBar draws only routes with an icon; Coach and Tools have none.
   // Gym's icon is set only for staff (`staff ? tabIcon(...) : undefined`), so members still see five.
-  const visible = screens.filter((s) => s.includes("tabBarIcon") && !/tabBarIcon: staff \?/.test(s));
+  const staffTab = (s) => /tabBarIcon: (staff \?|staffOnly \? tabIcon|staff && staffOnly)/.test(s);
+  const visible = screens.filter((s) => s.includes("tabBarIcon") && !staffTab(s));
+  // An owner with no member record sees only the staff tabs: at most five too.
+  assert.ok(screens.filter(staffTab).length <= 5, `${screens.filter(staffTab).length} staff tabs`);
+  // Staff who are also members get Gym only on top of the member tabs.
+  assert.equal(screens.filter((s) => /tabBarIcon: staff \?/.test(s)).length, 1, "only Gym is added for staff members");
   assert.ok(screens.some((s) => /name="gym"[\s\S]*tabBarIcon: staff \?/.test(s)), "Gym tab is staff-only");
   const tabBar = readFileSync(new URL("../src/components/TabBar.tsx", import.meta.url), "utf8");
   assert.match(tabBar, /tabBarIcon/);
