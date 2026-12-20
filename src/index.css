@@ -5899,3 +5899,18 @@ html[data-mode] .main-shell {
     text-align: center;
   }
 }
+/* The select box sits in the card corner, like a photo picker, so a card with
+   Collect keeps its actions on one row. */
+.member-card {
+  position: relative;
+}
+.member-card .member-card-select {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  margin: 0;
+}
+.member-card-actions {
+  flex-wrap: nowrap;
+}

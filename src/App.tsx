@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import gsap from "gsap"
 import { Icon } from "./icons"
-import { Avatar, Badge, Button, Input, Select, Stats, Title } from "@/components/kit"
+import { Avatar, Badge, Button, Input, Select, Title } from "@/components/kit"
 import { SummaryBoard } from "@/components/SummaryBoard"
 import { CoachHome } from "@/components/CoachHome"
 import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
@@ -106,7 +106,7 @@ import {
 const descriptions: Record<string, string> = {
   "Workspace manual":
     "Setup, the daily modules, and the limits worth knowing before you rely on them.",
-  Members: "A little more personal. Manage every member, all in one place.",
+  Members: "Find a member, see what they owe and when their plan ends.",
   Overview: "Your gym at a glance. Here’s what’s happening today.",
   Reports: "Every month side by side, straight from your records.",
   Memberships: "Flexible plans that grow with your members.",
@@ -2232,31 +2232,6 @@ const openRow = (row: string[]) => {
 
           {active === "Members" && (
             <>
-              <div className="members-stats">
-              <Stats
-                items={[
-                  [
-                    "Total members",
-                    String(members.length),
-                    "In your directory",
-                  ],
-                  [
-                    "Active members",
-                    String(members.filter((m) => m.status === "Active").length),
-                    "Ready for their next workout",
-                  ],
-                  [
-                    "Expiring soon",
-                    String(
-                      members.filter((m) => m.status === "Expiring soon")
-                        .length,
-                    ),
-                    "Within the next 7 days",
-                  ],
-                  ["Members with dues", String(members.filter(m => m.due !== "₹0").length), "Pending payments"],
-                ]}
-              />
-              </div>
               <section className="directory">
                 <div className="directory-tabs-scroll">
                   <RubberSegment
