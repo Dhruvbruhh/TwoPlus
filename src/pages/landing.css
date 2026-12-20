@@ -2292,3 +2292,51 @@ html[data-mode="light"] .lp .lp-flow--card {
     left: -13%;
   }
 }
+
+/* Stage 6 (SPEC.md d): headlines are one voice, labels are plain sans in
+   sentence case, buttons are rounded rectangles, the form card is solid. */
+.lp .lp-serif,
+.lp .lp-mark,
+html[data-mode="light"] .lp .lp-mark {
+  font-family: inherit;
+  font-style: normal;
+  font-weight: inherit;
+  color: inherit;
+  background: none;
+  transform: none;
+}
+.lp .lp-eyebrow,
+.lp .lp-window-url,
+.lp .lp-tag,
+.lp .lp-kbd,
+.lp .lp-step-num {
+  font-family: Inter, system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lp .lp-btn,
+.lp .mk-button,
+.lp .lp-console-btn {
+  border-radius: 10px;
+}
+.lp .lp-form-card,
+html[data-mode="light"] .lp .lp-form-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--bg);
+}
+html[data-mode="light"] .lp .lp-form-card {
+  background: #ffffff;
+}
+.lp-hero::before {
+  content: none;
+}
+.lp .lp-section .lp-serif,
+.lp .lp-section:nth-of-type(odd) .lp-serif,
+.lp-floor-wide .lp-serif {
+  color: inherit;
+}
+html[data-mode] .lp .lp-section:nth-of-type(n) .lp-serif {
+  color: inherit;
+}

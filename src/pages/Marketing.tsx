@@ -28,11 +28,11 @@ import { TwoPlusMark } from "@/components/ui/twoplus-mark";
 import { FlowField } from "@/components/ui/flow-field";
 
 // Section light, modelled on feralui Gradient Builder presets (our own palettes and renderer).
-const IRIDESCENT = ["#1e50a2", "#895b8a", "#f09199", "#7fa2e3"];
+const IRIDESCENT = ["#1e50a2", "#eaf4fc", "#f09199", "#7fa2e3"];
 const LAGOON = ["#0f6f86", "#2f9e9a", "#1e50a2", "#9fd3d0"];
-const OPAL = ["#c7d7f2", "#e6d3ee", "#f6e1dc", "#bfe3e0"];
-const MIDNIGHT_BLOOM = ["#3a2a7a", "#895b8a", "#f09199", "#1e50a2"];
-const ROSE_GOLD = ["#f09199", "#f4c3a1", "#895b8a", "#c7d7f2"];
+const OPAL = ["#c7d7f2", "#d3e6ee", "#f6e1dc", "#bfe3e0"];
+const MIDNIGHT_BLOOM = ["#0e2a4a", "#2f9e9a", "#f09199", "#1e50a2"];
+const ROSE_GOLD = ["#f09199", "#f4c3a1", "#eaf4fc", "#c7d7f2"];
 import { MagicCard } from "@/components/ui/magic-card";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
 import { Ripple } from "@/components/ui/ripple";
@@ -676,7 +676,7 @@ function Features() {
             <h3 className="lp-h3">GST invoices and day close</h3>
             <p className="lp-body">Invoices with GST worked out, and a day-close summary to match the cash drawer.</p>
             <div className="lp-card-visual">
-              <div className="rounded-xl border border-[var(--line)] p-4 font-mono text-[12.5px] leading-7 text-[var(--muted)]">
+              <div className="rounded-xl border border-[var(--line)] p-4 text-[12.5px] leading-7 text-[var(--muted)]">
                 <div className="flex justify-between">
                   <span>Quarterly plan</span>
                   <span>₹4,000.00</span>
@@ -706,7 +706,7 @@ function Features() {
                 ["19:00", "Strength club", 6, 10],
               ].map(([t, name, booked, cap]) => (
                 <div key={String(name)} className="grid grid-cols-[52px_1fr_auto] items-center gap-3 text-[14px]">
-                  <span className="font-mono text-[var(--faint)]">{t}</span>
+                  <span className="tabular-nums text-[var(--faint)]">{t}</span>
                   <div>
                     <div className="font-medium">{name}</div>
                     <div className="lp-bar mt-1.5">
@@ -729,7 +729,7 @@ function Features() {
             </p>
             <div className="lp-card-visual">
               <div className="overflow-hidden rounded-xl border border-[var(--line)] text-[13px]">
-                <div className="grid grid-cols-[1.3fr_1fr_0.9fr] bg-[var(--card-hi)] px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[var(--faint)]">
+                <div className="grid grid-cols-[1.3fr_1fr_0.9fr] bg-[var(--card-hi)] px-4 py-2 text-[11px] font-medium text-[var(--faint)]">
                   <span>Name</span>
                   <span>Plan</span>
                   <span>Joined</span>
@@ -932,7 +932,7 @@ function MemberApp() {
                 className="lp-tour-step"
                 data-active={i === active}
               >
-                <span className="lp-step-num">{String(i + 1).padStart(2, "0")}</span>
+                <span className="lp-step-num">{i + 1}</span>
                 <h3 className="lp-h3 lp-tour-title">{t.title}</h3>
                 <p className="lp-body">{t.body}</p>
                 <div className="lp-phone-img lp-tour-inline">
@@ -1114,7 +1114,7 @@ function Switch() {
           {steps.map(([n, t, b], i) => (
             <BlurFade key={n} inView delay={i * 0.08}>
               <div className="lp-step">
-                <span className="lp-step-num">{n}</span>
+                <span className="lp-step-num">{i + 1}</span>
                 <h3 className="lp-h3">{t}</h3>
                 <p className="lp-body">{b}</p>
               </div>
