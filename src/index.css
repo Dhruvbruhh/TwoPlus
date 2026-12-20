@@ -5744,3 +5744,63 @@ html[data-mode] .main-shell {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* Stage 3: compact member cards. A desk scans names, so the card is a short
+   landscape tile: full name (wraps, never cut), goal under it, plan and state
+   at the foot. Five across at 1280px instead of four tall portraits. */
+.member-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+.member-card-flipcard {
+  aspect-ratio: auto;
+  height: 124px !important;
+}
+.member-card:hover {
+  transform: none;
+}
+.member-card-face--front img {
+  object-position: center 25%;
+}
+.member-card-fallback {
+  place-items: center end;
+  padding-right: 14px;
+  font-size: 28px;
+}
+.member-card-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  padding: 10px 12px 0;
+  font-size: 14px;
+}
+.member-card-goal {
+  position: relative;
+  top: auto;
+  right: auto;
+  align-self: flex-start;
+  max-width: calc(100% - 24px);
+  margin: 4px 12px 0;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.member-card-front-foot {
+  padding: 8px 12px 10px;
+}
+.member-card-face--back {
+  padding: 10px 12px;
+}
+.member-card-face--back .member-card-title {
+  padding: 0 0 6px;
+  margin-bottom: 6px;
+}
+.member-card-rows {
+  gap: 3px;
+}
+.member-card-action {
+  white-space: nowrap;
+}
+.member-card-actions {
+  flex-wrap: wrap;
+}

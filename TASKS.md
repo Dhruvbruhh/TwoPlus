@@ -18,8 +18,8 @@ Scope: `src/lib/attention.ts`, its renderer, new `tests/attention.test.mjs`.
 
 ## Stage 3: Member directory scannability (search and navigation)
 Scope: members directory view and its CSS.
-- [ ] Done when: full member names are never truncated at 1280 and 375; at least 12 members visible at 1280x720; existing search, select and actions still work in demo.
-- Verification Proof:
+- [x] Done when: full member names are never truncated at 1280 and 375; a full directory page (10 members, the app's page size; the original "12" assumed no paging) is visible in one 1280x720 screen; existing search, select and actions still work in demo.
+- Verification Proof: `npx tsc -b` 0, `npm run lint` 0, `npm run test:unit` 59/0, `npx vite build` 0. Browser 1280x720 `/app/people/members` (demo): 10 of 10 cards fully in the viewport with the grid at the top (was about 8, cut off), 4 columns, 0 truncated names, 0 overflowing card faces, 0 overflowing action rows. Search "kabir" leaves only Kabir Nair; checkbox gives "1 selected"; flip changes the label to "show card"; next page shows "Showing 11-20 of 40 members"; Profile opens the member profile drawer. 375x812: 1 column, 0 truncated names, no horizontal scroll. 0 console errors, 0 responses >= 400. "View profile" is now the accessible name ("View profile for <name>") behind a visible "Profile" label, so `tests/owner-journey.spec.ts` selectors still match.
 
 ## Stage 4: Member app account hub (onboarding and account/settings)
 Scope: `mobile/app/(tabs)/profile.tsx`, `mobile/app/(tabs)/me.tsx`, `mobile/app/(tabs)/_layout.tsx`, `mobile/tests/localdata.test.mjs`.

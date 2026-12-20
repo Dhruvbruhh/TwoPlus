@@ -157,12 +157,13 @@ export function MemberCard({
         <button
           type="button"
           className="member-card-action"
+          aria-label={`View profile for ${member.name}`}
           onClick={(event) => {
             stop(event);
             onOpen(member);
           }}
         >
-          View profile
+          Profile
         </button>
         {canManage && (
           <>
