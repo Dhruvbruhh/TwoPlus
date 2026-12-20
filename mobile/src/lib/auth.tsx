@@ -13,7 +13,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { wipeForAccountSwitch, wipeLocalMemberData } from "./data";
 import { readOutbox, type OutboxItem } from "./outbox";
-import { DEMO_UID, demoSession, isDemo, setDemo } from "./demo";
+import { DEMO_UID, demoSession, isDemo, setDemo, type DemoRole } from "./demo";
 
 /**
  * The member row behind a signed-in account.
@@ -89,7 +89,7 @@ type AuthState = {
   sendPasswordReset: (email: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
-  enterDemo: () => Promise<void>;
+  enterDemo: (as?: DemoRole) => Promise<void>;
   refreshMember: () => Promise<void>;
 };
 
@@ -295,8 +295,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (resetError) throw resetError;
   }, []);
 
-  const enterDemo = useCallback(async () => {
-    setDemo(true);
+  const enterDemo = useCallback(async (as: DemoRole = "member") => {
+    setDemo(true, as);
     setSession(demoSession);
     await loadMember(DEMO_UID);
   }, [loadMember]);

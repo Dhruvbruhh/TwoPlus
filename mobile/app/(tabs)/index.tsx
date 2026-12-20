@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../src/lib/auth";
+import { useStaffAccess } from "../../src/lib/staff";
 import { useAsync } from "../../src/lib/useAsync";
 import { haptic, useReducedMotion } from "../../src/lib/feedback";
 import {
@@ -42,7 +43,8 @@ import { tabBarSpace } from "./_layout";
  * progress. XP, level and missions are derived from real sessions and visits.
  */
 export default function TodayScreen() {
-  const { member, unclaimed, signOut, error: authError, refreshMember } = useAuth();
+  const { member, session, unclaimed, signOut, error: authError, refreshMember } = useAuth();
+  const staff = useStaffAccess(session?.user.id);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -135,6 +137,9 @@ export default function TodayScreen() {
   }, [state.data, prefs?.daysPerWeek]);
 
   const currency = state.data?.org?.currency ?? "INR";
+
+  // An owner or coach with no member record runs the gym from the Gym tab.
+  if (!member && staff) return <Redirect href="/gym" />;
 
   if (unclaimed) {
     return (

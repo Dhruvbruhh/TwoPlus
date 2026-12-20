@@ -5,15 +5,20 @@
  * whole app without an account. Nothing here touches the network: `demoClient`
  * answers the same query-builder calls the real Supabase client gets, from the
  * tables below, and forgets everything when the demo ends.
- * shortcut: filters other than eq/in/is/gte are ignored; enough for this app's queries.
+ * shortcut: filters other than eq/in/is/gte/lte and ilike inside or() are ignored; enough for this app's queries.
  */
 import type { Session } from "@supabase/supabase-js";
 
 let on = false;
+/** "owner": the sample gym's owner, who is staff and not a member. */
+export type DemoRole = "member" | "owner";
+let role: DemoRole = "member";
 export const isDemo = () => on;
-export function setDemo(value: boolean) {
+export const demoRole = () => role;
+export function setDemo(value: boolean, as: DemoRole = "member") {
   on = value;
-  if (value) tables = seed();
+  role = as;
+  if (value) tables = as === "owner" ? ownerSeed(seed()) : seed();
 }
 
 export const DEMO_UID = "00000000-0000-4000-8000-00000000d001";
@@ -121,6 +126,31 @@ function seed(): Record<string, Row[]> {
   };
 }
 
+/**
+ * The owner's view of the same gym: Riya is no longer this login's member
+ * record, and the desk has a day of check-ins, payments and renewals due.
+ * Nested objects stand in for PostgREST embeds, which this client cannot join.
+ */
+function ownerSeed(t: Record<string, Row[]>): Record<string, Row[]> {
+  t.members.forEach((m) => (m.user_id = null));
+  t.organization_members = [{ id: uid(), user_id: DEMO_UID, organization_id: ORG, role: "owner", organizations: { name: "Iron House Gym" } }];
+  const people: [string, string, string, number][] = [
+    ["Kabir", "Nair", "+91 99870 11204", 2],
+    ["Meera", "Joshi", "+91 98330 56781", 3],
+    ["Aarav", "Mehta", "+91 98201 43210", 5],
+    ["Saanvi", "Patel", "+91 97690 22118", 6],
+  ];
+  people.forEach(([first, last, phone, ends], i) => {
+    const id = uid();
+    t.members.push({ id, organization_id: ORG, user_id: null, first_name: first, last_name: last, phone, member_code: `IH-02${10 + i}`, status: "active", trainer_id: TRAINER });
+    t.member_memberships.push({ id: uid(), member_id: id, organization_id: ORG, plan_name: "Monthly floor", status: "active", start_date: day(ends - 30), end_date: day(ends), price_minor: 250000, members: { first_name: first, last_name: last, phone } });
+    t.attendance.push({ id: uid(), organization_id: ORG, member_id: id, check_in: at(0, 6 + i, 10), check_out: i < 2 ? at(0, 7 + i, 20) : null, method: "desk" });
+    t.payments.push({ id: uid(), organization_id: ORG, member_id: id, amount_minor: 150000 + i * 50000, currency: "INR", method: i % 2 ? "cash" : "upi", status: "paid", paid_on: day(0), description: "Monthly floor" });
+  });
+  t.staff.forEach((s) => (s.user_id = null));
+  return t;
+}
+
 type Filter = (r: Row) => boolean;
 
 /** A thenable stand-in for PostgREST's query builder. */
@@ -167,6 +197,13 @@ function query(table: string) {
     in: (c: string, v: unknown[]) => (filters.push((r) => !(c in r) || v.includes(r[c])), q),
     is: (c: string, v: unknown) => (filters.push((r) => !(c in r) || (r[c] ?? null) === v), q),
     gte: (c: string, v: unknown) => (filters.push((r) => !(c in r) || String(r[c]) >= String(v)), q),
+    // PostgREST "a.ilike.%x%,b.ilike.%x%": any listed column contains the text.
+    or: (expr: string) => {
+      const parts = expr.split(",").map((p) => p.split(".ilike."));
+      filters.push((r) => parts.some(([c, v]) => String(r[c] ?? "").toLowerCase().includes((v ?? "").replace(/%/g, "").toLowerCase())));
+      return q;
+    },
+    lte: (c: string, v: unknown) => (filters.push((r) => !(c in r) || String(r[c]) <= String(v)), q),
     order: (col: string, o?: { ascending?: boolean }) => ((sort = { col, asc: o?.ascending ?? true }), q),
     limit: (n: number) => ((max = n), q),
     single: () => ((single = true), q),

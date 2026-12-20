@@ -25,8 +25,8 @@ export function canSee(role: StaffRole) {
 let cached: { userId: string; access: StaffAccess | null } | null = null;
 
 export async function getStaffAccess(userId: string): Promise<StaffAccess | null> {
-  if (isDemo()) return null;
-  if (cached?.userId === userId) return cached.access;
+  // Both sample logins share one user id, so the sample never reads the cache.
+  if (!isDemo() && cached?.userId === userId) return cached.access;
   const { data, error } = await supabase
     .from("organization_members")
     .select("role, organization_id, organizations(name)")
@@ -58,7 +58,7 @@ export async function getStaffAccess(userId: string): Promise<StaffAccess | null
 
 /** Hook form; null while loading or for members. */
 export function useStaffAccess(userId: string | undefined) {
-  const [access, setAccess] = useState<StaffAccess | null>(cached && cached.userId === userId ? cached.access : null);
+  const [access, setAccess] = useState<StaffAccess | null>(!isDemo() && cached && cached.userId === userId ? cached.access : null);
   useEffect(() => {
     if (!userId) {
       setAccess(null);

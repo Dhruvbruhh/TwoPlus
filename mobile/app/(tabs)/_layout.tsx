@@ -26,6 +26,7 @@ import { Onboarding } from "../../src/components/Onboarding";
 export default function TabsLayout() {
   const { member, session, signOut, refreshMember } = useAuth();
   const staff = useStaffAccess(session?.user.id);
+  const staffOnly = !!staff && !member;
   const { prefs, ready } = usePrefs(member?.id);
   const [onboardedNow, setOnboardedNow] = useState(false);
   if (member && member.guardian_consent_at === null && isMinor(member.date_of_birth, dayKey())) {
@@ -63,11 +64,13 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: color.canvas },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: tabIcon("today", "today-outline") }} />
-      <Tabs.Screen name="train" options={{ title: "Train", tabBarIcon: tabIcon("barbell", "barbell-outline") }} />
-      <Tabs.Screen name="classes" options={{ title: "Classes", tabBarIcon: tabIcon("calendar", "calendar-outline") }} />
-      <Tabs.Screen name="nutrition" options={{ title: "Food", tabBarIcon: tabIcon("restaurant", "restaurant-outline") }} />
-      <Tabs.Screen name="profile" options={{ title: "You", tabBarIcon: tabIcon("person-circle", "person-circle-outline") }} />
+      {/* Staff without a member record (most owners) get the gym tabs only:
+          member tabs would open on "your gym has not linked this email". */}
+      <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: staffOnly ? undefined : tabIcon("today", "today-outline") }} />
+      <Tabs.Screen name="train" options={{ title: "Train", tabBarIcon: staffOnly ? undefined : tabIcon("barbell", "barbell-outline") }} />
+      <Tabs.Screen name="classes" options={{ title: "Classes", tabBarIcon: staffOnly ? undefined : tabIcon("calendar", "calendar-outline") }} />
+      <Tabs.Screen name="nutrition" options={{ title: "Food", tabBarIcon: staffOnly ? undefined : tabIcon("restaurant", "restaurant-outline") }} />
+      <Tabs.Screen name="profile" options={{ title: "You", tabBarIcon: staffOnly ? undefined : tabIcon("person-circle", "person-circle-outline") }} />
       {/* Staff only: a tab without an icon is not drawn, so members never see it. */}
       <Tabs.Screen name="gym" options={{ title: "Gym", tabBarIcon: staff ? tabIcon("business", "business-outline") : undefined }} />
       {/* Pushed screens, not tabs: no icon keeps them out of the bar. */}

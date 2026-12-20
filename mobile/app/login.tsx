@@ -251,6 +251,17 @@ export default function LoginScreen() {
                     Look around with a sample membership
                   </T>
                 </Pressable>
+                <Pressable
+                  onPress={() => void enterDemo("owner")}
+                  accessibilityRole="button"
+                  accessibilityHint="Opens the app as the owner of a sample gym. Nothing is saved."
+                  hitSlop={8}
+                  style={{ alignSelf: "center", minHeight: 44, justifyContent: "center" }}
+                >
+                  <T variant="bodyStrong" style={{ color: color.text, textDecorationLine: "underline" }}>
+                    Look around as a gym owner
+                  </T>
+                </Pressable>
 
                 <Pressable
                   onPress={() => void Linking.openURL("https://twoplus.fit/privacy")}
