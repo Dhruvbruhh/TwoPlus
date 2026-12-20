@@ -11,7 +11,6 @@ import {
   Dumbbell,
   FileSpreadsheet,
   LayoutDashboard,
-  LogIn,
   Lock,
   MessageCircle,
   Monitor,
@@ -25,18 +24,18 @@ import {
   Users,
 } from "lucide-react";
 import { AnimatedBeam } from "@/components/ui/animated-beam";
-import { AnimatedShinyText } from "@/components/ui/animated-shiny-text";
 import { BlurFade } from "@/components/ui/blur-fade";
-import { BorderBeam } from "@/components/ui/border-beam";
-import { FlickeringGrid } from "@/components/ui/flickering-grid";
+import { TwoPlusMark } from "@/components/ui/twoplus-mark";
 import { MagicCard } from "@/components/ui/magic-card";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
-import { Particles } from "@/components/ui/particles";
 import { Ripple } from "@/components/ui/ripple";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
 import { useAuth } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { DemoRequest } from "./marketing-demo-request";
+import { PullCord } from "pullcord";
+import "pullcord/pullcord.css";
+import { applyTheme } from "@/lib/theme";
 import "./landing.css";
 
 /*
@@ -94,8 +93,9 @@ export default function Marketing() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="lp" id="top">
-        <ScrollProgress className="h-[2px] from-[#4fe0c0] via-[#7c78ff] to-[#4fe0c0]" />
+        <ScrollProgress className="h-[2px] from-[#d8a657] via-[#e07a5f] to-[#d8a657]" />
         <Nav />
+        <ThemeCord />
         <main id="main">
           <Hero />
           <Strip />
@@ -111,6 +111,26 @@ export default function Marketing() {
         <Footer />
       </div>
     </MotionConfig>
+  );
+}
+
+/* ---------------------------------------------------------------- Theme cord */
+
+// Pull the cord to switch the lights: dark <-> light. Click and Enter work too.
+function ThemeCord() {
+  const [light, setLight] = useState(() => document.documentElement.dataset.mode === "light");
+  return (
+    <PullCord
+      className="lp-cord"
+      pulled={light}
+      ariaLabel={light ? "Switch to dark mode" : "Switch to light mode"}
+      onPull={() =>
+        setLight((was) => {
+          applyTheme({ mode: was ? "dark" : "light" });
+          return !was;
+        })
+      }
+    />
   );
 }
 
@@ -131,9 +151,7 @@ function Nav() {
       </a>
       <div className="lp-wrap flex h-16 items-center gap-8">
         <a href="#top" className="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight" aria-label="TwoPlus home">
-          <span className="lp-logo-mark" aria-hidden="true">
-            2+
-          </span>
+          <TwoPlusMark className="lp-logo-mark" />
           TwoPlus
         </a>
         <nav className="hidden items-center gap-7 md:flex" aria-label="Sections">
@@ -162,67 +180,245 @@ function Nav() {
 
 /* --------------------------------------------------------------- Hero */
 
-const EVENTS: { icon: ReactNode; title: string; detail: string; tone: "mint" | "indigo" | "warn" }[] = [
-  { icon: <LogIn size={16} />, title: "Aarav Mehta checked in", detail: "07:12 · Monthly, active", tone: "mint" },
-  { icon: <BadgeIndianRupee size={16} />, title: "₹1,500 received", detail: "UPI · Saanvi Patel", tone: "mint" },
-  { icon: <MessageCircle size={16} />, title: "Reminder ready", detail: "Meera Joshi · plan ended 3 days ago", tone: "warn" },
-  { icon: <CalendarDays size={16} />, title: "Morning HIIT booked", detail: "Ishita Rao · 10 of 16 seats left", tone: "indigo" },
-  { icon: <Sparkles size={16} />, title: "Plus answered a member", detail: "“High-protein veg breakfast?”", tone: "indigo" },
+type Member = {
+  id: string;
+  name: string;
+  phone: string;
+  plan: string;
+  kind: "active" | "due" | "expired";
+  note: string;
+  amount?: number;
+};
+
+// The sample gym's members, the same ones the desk demo shows.
+const MEMBERS: Member[] = [
+  { id: "ir", name: "Ishita Rao", phone: "98201 43210", plan: "Monthly", kind: "active", note: "18 days left" },
+  { id: "kn", name: "Kabir Nair", phone: "99870 11204", plan: "Annual", kind: "due", note: "₹12,000 due", amount: 12000 },
+  { id: "mj", name: "Meera Joshi", phone: "98330 56781", plan: "PT 10 sessions", kind: "expired", note: "Ended 3 days ago" },
+  { id: "am", name: "Aarav Mehta", phone: "97690 22015", plan: "Quarterly", kind: "active", note: "41 days left" },
+  { id: "sp", name: "Saanvi Patel", phone: "98925 77310", plan: "Monthly", kind: "due", note: "₹1,500 due", amount: 1500 },
+  { id: "vg", name: "Vihaan Gupta", phone: "90040 66128", plan: "Monthly", kind: "expired", note: "Ended 2 days ago" },
 ];
 
-/** Live-feeling feed beside the desk: one new event every few seconds, newest on top. */
-function EventFeed() {
-  const reduce = useReducedMotion();
-  const [tick, setTick] = useState(2);
-  useEffect(() => {
-    if (reduce) return;
-    const id = window.setInterval(() => setTick((t) => t + 1), 2600);
-    return () => window.clearInterval(id);
-  }, [reduce]);
-  const shown = [0, 1, 2].map((k) => ({ key: tick - k, ev: EVENTS[(((tick - k) % EVENTS.length) + EVENTS.length) % EVENTS.length] }));
-  return (
-    <div className="lp-feed" aria-hidden="true">
-      <AnimatePresence initial={false} mode="popLayout">
-        {shown.map(({ key, ev }, i) => (
-          <motion.div
-            key={key}
-            layout
-            className="lp-toast"
-            data-tone={ev.tone}
-            initial={{ opacity: 0, y: -24, scale: 0.92, filter: "blur(6px)" }}
-            animate={{ opacity: 1 - i * 0.12, y: 0, scale: 1 - i * 0.03, filter: "blur(0px)" }}
-            exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.25 } }}
-            transition={{ type: "spring", stiffness: 260, damping: 26 }}
-          >
-            <span className="lp-toast-icon">{ev.icon}</span>
-            <span className="grid min-w-0">
-              <b className="truncate text-[13.5px] font-semibold">{ev.title}</b>
-              <span className="truncate text-[12px] text-[var(--faint)]">{ev.detail}</span>
-            </span>
-            <span className="lp-toast-time">now</span>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
+const ACTION: Record<Member["kind"], string> = { active: "Check in", due: "Record payment", expired: "Remind" };
+const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+const clock = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+
+const LOG_TEXT: Record<Member["kind"], (m: Member) => string> = {
+  active: (m) => `${m.name} checked in`,
+  due: (m) => `${inr(m.amount ?? 0)} from ${m.name}, UPI`,
+  expired: (m) => `Renewal reminder for ${m.name}`,
+};
+const SEED_LOG = [
+  { id: 2, at: "06:41", text: "Aarav Mehta checked in" },
+  { id: 1, at: "06:30", text: "₹1,500 from Saanvi Patel, UPI" },
+];
+
+function doneText(m: Member, at: string) {
+  if (m.kind === "active") return `Checked in at ${at}`;
+  if (m.kind === "due") return `${inr(m.amount ?? 0)} recorded, UPI`;
+  return "WhatsApp reminder ready";
 }
 
-function Words({ text, className = "", delay = 0 }: { text: string; className?: string; delay?: number }) {
+/** A working slice of the front desk: search, then check in, collect or remind. Sample data, nothing saved. */
+function DeskConsole() {
+  const reduce = useReducedMotion();
+  const [query, setQuery] = useState("");
+  const [done, setDone] = useState<Record<string, string>>({});
+  const [pressing, setPressing] = useState<string | null>(null);
+  const [inToday, setInToday] = useState(46);
+  const [collected, setCollected] = useState(18500);
+  const [reminders, setReminders] = useState(2);
+  const [user, setUser] = useState(false);
+  const [said, setSaid] = useState("");
+  const [log, setLog] = useState<{ id: number; at: string; text: string }[]>(SEED_LOG);
+
+  const q = query.trim().toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  const results = MEMBERS.filter(
+    (m) => !q || m.name.toLowerCase().includes(q) || (digits.length > 1 && m.phone.replace(/\D/g, "").includes(digits)),
+  ).slice(0, q ? 4 : 3);
+
+  function act(m: Member) {
+    if (done[m.id]) return;
+    const text = doneText(m, clock());
+    setDone((d) => ({ ...d, [m.id]: text }));
+    if (m.kind === "active") setInToday((n) => n + 1);
+    if (m.kind === "due") setCollected((n) => n + (m.amount ?? 0));
+    if (m.kind === "expired") setReminders((n) => n + 1);
+    const at = clock();
+    setLog((l) => [{ id: Date.now() + Math.random(), at, text: LOG_TEXT[m.kind](m) }, ...l].slice(0, 3));
+    return text;
+  }
+
+  // Plays the desk until the visitor takes over.
+  useEffect(() => {
+    if (reduce || user) return;
+    let live = true;
+    (async () => {
+      await sleep(1400);
+      while (live) {
+        for (const [typed, id] of [
+          ["Ish", "ir"],
+          ["Kab", "kn"],
+          ["Mee", "mj"],
+        ] as const) {
+          for (let i = 1; i <= typed.length && live; i++) {
+            setQuery(typed.slice(0, i));
+            await sleep(140);
+          }
+          await sleep(650);
+          if (!live) return;
+          setPressing(id);
+          await sleep(220);
+          setPressing(null);
+          const m = MEMBERS.find((x) => x.id === id);
+          if (m) act(m);
+          await sleep(2300);
+          if (!live) return;
+          setQuery("");
+          await sleep(500);
+        }
+        setDone({});
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduce, user]);
+
+  function takeOver() {
+    if (user) return;
+    setUser(true);
+    setQuery("");
+    setDone({});
+    setPressing(null);
+    setInToday(46);
+    setCollected(18500);
+    setReminders(2);
+    setLog(SEED_LOG);
+  }
+
   return (
-    <>
-      {text.split(" ").map((w, i) => (
-        <motion.span
-          key={i}
-          className={`inline-block ${className}`}
-          initial={{ opacity: 0, y: "0.35em", filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.7, delay: delay + i * 0.07, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {w}
-          {"\u00a0"}
-        </motion.span>
-      ))}
-    </>
+    <div className="lp-console" onPointerDown={takeOver}>
+      <div className="lp-console-head">
+        <span className="lp-console-title">Front desk</span>
+        <span className="lp-console-gym">Iron House Gym, sample</span>
+        <span className="lp-console-live" aria-hidden="true" />
+      </div>
+
+      <label className="lp-console-search">
+        <Search size={18} aria-hidden="true" />
+        <input
+          value={query}
+          onFocus={takeOver}
+          onChange={(e) => {
+            setUser(true);
+            setQuery(e.target.value);
+          }}
+          placeholder="Search a name or phone"
+          aria-label="Search the sample gym's members by name or phone"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+
+      <ul className="lp-console-list">
+        {results.map((m) => {
+          const d = done[m.id];
+          return (
+            <li key={m.id} className="lp-console-row" data-done={Boolean(d)}>
+              <span className="lp-console-avatar" aria-hidden="true">
+                {m.name
+                  .split(" ")
+                  .map((w) => w[0])
+                  .join("")}
+              </span>
+              <span className="grid min-w-0">
+                <b className="truncate">{m.name}</b>
+                <span className="truncate lp-console-sub">
+                  {m.plan} · {m.phone}
+                </span>
+              </span>
+              <AnimatePresence mode="wait" initial={false}>
+                {d ? (
+                  <motion.span
+                    key="done"
+                    className="lp-console-done"
+                    initial={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <Check size={15} strokeWidth={2.6} aria-hidden="true" />
+                    {d}
+                  </motion.span>
+                ) : (
+                  <motion.span key="act" className="lp-console-actions" exit={{ opacity: 0, transition: { duration: 0.12 } }}>
+                    <span className="lp-console-badge" data-kind={m.kind}>
+                      {m.note}
+                    </span>
+                    <button
+                      type="button"
+                      className="lp-console-btn"
+                      data-pressing={pressing === m.id}
+                      onClick={() => {
+                        setUser(true);
+                        const t = act(m);
+                        if (t) setSaid(`${m.name}: ${t}. Sample only, nothing is saved.`);
+                      }}
+                    >
+                      {ACTION[m.kind]}
+                    </button>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </li>
+          );
+        })}
+        {results.length === 0 && <li className="lp-console-empty">No one by that name in the sample gym.</li>}
+      </ul>
+
+      <div className="lp-console-log">
+        <span className="lp-console-log-title">Today at the desk</span>
+        <ul>
+          <AnimatePresence initial={false}>
+            {log.map((l) => (
+              <motion.li
+                key={l.id}
+                layout
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <time>{l.at}</time>
+                <span className="truncate">{l.text}</span>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+      </div>
+
+      <dl className="lp-console-foot">
+        <div>
+          <dt>In today</dt>
+          <dd>{inToday}</dd>
+        </div>
+        <div>
+          <dt>Collected</dt>
+          <dd>{inr(collected)}</dd>
+        </div>
+        <div>
+          <dt>Reminders</dt>
+          <dd>{reminders}</dd>
+        </div>
+      </dl>
+      <p className="sr-only" aria-live="polite">
+        {user ? said : ""}
+      </p>
+    </div>
   );
 }
 
@@ -231,76 +427,60 @@ function Hero() {
   const reduce = useReducedMotion();
   // The desk tips back as it enters and lies flat by the time it is centred.
   const { scrollYProgress } = useScroll({ target: stage, offset: ["start end", "center center"] });
-  const rotateX = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : 20, 0]);
-  const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.92, 1]);
+  const rotateX = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : 14, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.94, 1]);
   const phoneY = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : 90, 0]);
+  const rise = (delay: number) => ({
+    initial: { opacity: 0, y: 18 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] as const },
+  });
 
   return (
     <section className="lp-hero">
-      <div className="lp-rays" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="lp-grid-bg" aria-hidden="true" />
-      <div className="lp-wrap grid justify-items-center text-center">
-        <BlurFade delay={0.05} inView>
-          <a href="#members" className="lp-pill">
-            <span className="lp-pill-tag">New</span>
-            <AnimatedShinyText className="mx-0 max-w-none text-[13px] text-[var(--muted)]">
-              Plus assistant and a 3D muscle map
-            </AnimatedShinyText>
-            <ArrowRight size={14} className="mr-2" aria-hidden="true" />
-          </a>
-        </BlurFade>
-        <h1 className="lp-h1 lp-h1--hero mt-8 max-w-[14ch]">
-          <span className="sr-only">Your whole gym, one calm screen.</span>
-          <span aria-hidden="true">
-            <Words text="Your whole gym," delay={0.1} />
-            <br />
-            <Words text="one calm screen." className="lp-serif lp-grad" delay={0.35} />
-          </span>
-        </h1>
-        <BlurFade delay={0.55} inView className="mt-7">
-          <p className="lp-lead max-w-[54ch]">
+      <div className="lp-wrap lp-hero-grid">
+        <div className="lp-hero-copy">
+          <motion.h1 className="lp-h1 lp-h1--hero" {...rise(0.05)}>
+            Your whole gym, <br />
+            <span className="lp-mark">one calm screen.</span>
+          </motion.h1>
+          <motion.p className="lp-lead lp-hero-lead" {...rise(0.18)}>
             Check-ins, renewals, dues, classes and staff on one desk, and an app your members actually open. Built for
             independent gyms in India.
-          </p>
-        </BlurFade>
-        <BlurFade delay={0.65} inView className="mt-9">
-          <div className="flex flex-wrap justify-center gap-3">
+          </motion.p>
+          <motion.div className="lp-hero-ctas" {...rise(0.28)}>
             {/* A full page load: demo mode is read from the URL at start-up. */}
-            <a className="lp-btn lp-btn--primary lp-btn--lg lp-btn--glow" href="/demo?role=owner">
+            <a className="lp-btn lp-btn--lime lp-btn--lg" href="/demo?role=owner">
               Try the live demo
               <ArrowRight size={17} aria-hidden="true" />
             </a>
             <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#talk">
               Book a walkthrough
             </a>
-          </div>
-        </BlurFade>
-        <BlurFade delay={0.75} inView className="mt-7">
-          <ul className="lp-trust">
+          </motion.div>
+          <motion.ul className="lp-trust" {...rise(0.38)}>
             {["No sign-up to try", "₹, UPI and GST built in", "Your data exports anytime"].map((t) => (
               <li key={t}>
                 <Check size={15} aria-hidden="true" />
                 {t}
               </li>
             ))}
-          </ul>
-        </BlurFade>
+          </motion.ul>
+        </div>
+        <motion.div
+          className="lp-hero-console"
+          initial={{ opacity: 0, y: 40, rotate: 1.5 }}
+          animate={{ opacity: 1, y: 0, rotate: 0 }}
+          transition={{ duration: 1, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <DeskConsole />
+          <p className="lp-console-note">Try it. This is the sample gym, so nothing you do is saved.</p>
+        </motion.div>
       </div>
 
       <div className="lp-wrap">
         <div ref={stage} className="lp-stage">
-          <div className="lp-stage-glow" aria-hidden="true" />
-          <motion.div
-            className="lp-window"
-            style={{ rotateX, scale }}
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <motion.div className="lp-window" style={{ rotateX, scale }}>
             <div className="lp-window-bar" aria-hidden="true">
               <i />
               <i />
@@ -315,7 +495,7 @@ function Hero() {
               alt="The TwoPlus desk Overview: a Needs attention list of renewals and overdue dues, each with Renew, Record payment and WhatsApp buttons."
               width={2160}
               height={1224}
-              fetchPriority="high"
+              loading="lazy"
             />
             <img
               className="lp-only-light"
@@ -323,33 +503,20 @@ function Hero() {
               alt="The TwoPlus desk Overview: a Needs attention list of renewals and overdue dues, each with Renew, Record payment and WhatsApp buttons."
               width={2160}
               height={1224}
+              loading="lazy"
             />
-            <BorderBeam size={260} duration={8} colorFrom="#4fe0c0" colorTo="#7c78ff" borderWidth={1.5} />
           </motion.div>
 
           <motion.div className="lp-hero-phone" style={{ y: phoneY }}>
-            <motion.div
-              initial={{ opacity: 0, x: -40, rotate: -8 }}
-              animate={{ opacity: 1, x: 0, rotate: -4 }}
-              transition={{ duration: 1, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
-              className="lp-phone-img"
-            >
+            <div className="lp-phone-img">
               <img
                 src="/marketing/app-body.jpg"
                 alt="The member app's 3D muscle map, shaded by how much each muscle was trained."
                 width={780}
                 height={1688}
+                loading="lazy"
               />
-            </motion.div>
-          </motion.div>
-
-          <motion.div
-            className="lp-feed-wrap"
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.9, delay: 1.1, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <EventFeed />
+            </div>
           </motion.div>
           <div className="lp-stage-fade" aria-hidden="true" />
         </div>
@@ -384,9 +551,9 @@ function Card({ className = "", children, delay = 0 }: { className?: string; chi
       <MagicCard
         className="h-full rounded-[20px]"
         gradientSize={320}
-        gradientFrom="#4fe0c0"
-        gradientTo="#7c78ff"
-        gradientColor="rgba(79, 224, 192, 0.09)"
+        gradientFrom="#d8a657"
+        gradientTo="#8f9bd8"
+        gradientColor="rgba(216, 166, 87, 0.09)"
       >
         <article className="lp-card lp-card--magic h-full">{children}</article>
       </MagicCard>
@@ -396,7 +563,7 @@ function Card({ className = "", children, delay = 0 }: { className?: string; chi
 
 function Features() {
   return (
-    <section className="lp-section" id="product">
+    <section className="lp-section lp-bg-mesh" id="product">
       <div className="lp-wrap">
         <div className="lp-section-head">
           <span className="lp-eyebrow">The desk</span>
@@ -606,7 +773,7 @@ function Connect() {
   const plus = useRef<HTMLDivElement>(null);
 
   return (
-    <section className="lp-section">
+    <section className="lp-section lp-bg-mesh lp-bg-mesh--alt">
       <div className="lp-wrap">
         <div className="lp-section-head lp-section-head--center">
           <span className="lp-eyebrow">One system</span>
@@ -629,7 +796,7 @@ function Connect() {
             </div>
             <div className="lp-node">
               <div ref={core} className="lp-node-icon lp-node-core">
-                2+
+                <TwoPlusMark size={30} />
               </div>
               <div className="lp-node-label">TwoPlus</div>
             </div>
@@ -646,8 +813,8 @@ function Connect() {
               fromRef={r}
               toRef={core}
               curvature={(i - 1) * -40}
-              gradientStartColor="#7c78ff"
-              gradientStopColor="#4fe0c0"
+              gradientStartColor="#8f9bd8"
+              gradientStopColor="#d8a657"
               pathColor="currentColor"
               pathOpacity={0.12}
               duration={4}
@@ -662,8 +829,8 @@ function Connect() {
               toRef={core}
               reverse
               curvature={(i - 1) * -40}
-              gradientStartColor="#4fe0c0"
-              gradientStopColor="#7c78ff"
+              gradientStartColor="#d8a657"
+              gradientStopColor="#8f9bd8"
               pathColor="currentColor"
               pathOpacity={0.12}
               duration={4}
@@ -732,12 +899,12 @@ function MemberApp() {
   }, []);
 
   return (
-    <section className="lp-section" id="members">
+    <section className="lp-section lp-bg-waves" id="members">
       <div className="lp-wrap">
         <div className="lp-section-head">
           <span className="lp-eyebrow">The member app</span>
           <h2 className="lp-h2">
-            An app your members <span className="lp-serif lp-grad">actually open.</span>
+            An app your members <span className="lp-serif">actually open.</span>
           </h2>
           <p className="lp-lead max-w-[58ch]">
             Four themes, each in light and dark, built for the Android phones your members already carry.
@@ -803,15 +970,15 @@ function photo(id: string, w: number) {
   return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 }
 const FLOOR = [
-  { id: "photo-1534438327276-14e5300c3a48", label: "The floor" },
-  { id: "photo-1599058917212-d750089bc07e", label: "Classes" },
-  { id: "photo-1571019613454-1cb2f99b2d8b", label: "Personal training" },
+  { id: "photo-1778828494354-9b717d36dc99", label: "The floor after hours" },
+  { id: "photo-1637870473618-8c9fa7d11f0a", label: "Classes" },
+  { id: "photo-1517836357463-d25dfeac3438", label: "Personal training" },
   { id: "photo-1583454110551-21f2fa2afe61", label: "The front desk rush" },
 ];
 
 function Floor() {
   return (
-    <section className="lp-section">
+    <section className="lp-section lp-bg-mist">
       <div className="lp-wrap">
         <div className="lp-section-head">
           <span className="lp-eyebrow">Made for the floor</span>
@@ -841,6 +1008,25 @@ function Floor() {
             </BlurFade>
           ))}
         </div>
+        <BlurFade inView>
+          <figure className="lp-floor-wide">
+            <img
+              src={photo("photo-1637430308606-86576d8fef3c", 1600)}
+              srcSet={`${photo("photo-1637430308606-86576d8fef3c", 900)} 900w, ${photo("photo-1637430308606-86576d8fef3c", 1600)} 1600w`}
+              sizes="(max-width: 760px) 100vw, 1100px"
+              alt=""
+              loading="lazy"
+              width={1600}
+              height={900}
+            />
+            <figcaption>
+              <span className="lp-eyebrow">Open late, open early</span>
+              <span className="lp-floor-wide-line">
+                Lights on at 5:30. <span className="lp-serif">Desk ready before the first member.</span>
+              </span>
+            </figcaption>
+          </figure>
+        </BlurFade>
       </div>
     </section>
   );
@@ -878,7 +1064,7 @@ function Fits() {
           </ul>
         </div>
         <div className="lp-orbit" aria-hidden="true">
-          <div className="lp-node-icon lp-node-core">2+</div>
+          <div className="lp-node-icon lp-node-core"><TwoPlusMark size={44} /></div>
           <OrbitingCircles radius={175} iconSize={48} duration={28}>
             {orbit(<MessageCircle size={20} />, "WhatsApp")}
             {orbit(<BadgeIndianRupee size={20} />, "UPI")}
@@ -934,7 +1120,7 @@ function Switch() {
 
 function Faq() {
   return (
-    <section className="lp-section" id="questions">
+    <section className="lp-section lp-bg-mist" id="questions">
       <div className="lp-wrap grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="lp-section-head content-start">
           <span className="lp-eyebrow">Questions</span>
@@ -967,19 +1153,10 @@ function Talk() {
   return (
     <section className="lp-wrap" id="talk" aria-labelledby="lp-talk-title">
       <div className="lp-cta">
-        <FlickeringGrid
-          className="lp-cta-grid"
-          squareSize={3}
-          gridGap={7}
-          color="#4fe0c0"
-          maxOpacity={0.18}
-          flickerChance={0.08}
-        />
-        <Particles className="lp-cta-particles" quantity={60} ease={70} size={0.5} color="#9dfbe6" />
         <div className="relative grid content-start gap-5">
           <span className="lp-eyebrow">Request a demo</span>
           <h2 id="lp-talk-title" className="lp-h2">
-            Want us to <span className="lp-serif lp-grad">show you?</span>
+            Want us to <span className="lp-serif">show you?</span>
           </h2>
           <p className="lp-lead">
             Leave a number and we will call to set up a short walkthrough with your own plans and prices.
@@ -1012,9 +1189,7 @@ function Footer() {
     <footer className="lp-footer">
       <div className="lp-wrap flex flex-wrap items-center gap-x-8 gap-y-4">
         <a href="#top" className="flex items-center gap-2.5 font-semibold text-[var(--text)]">
-          <span className="lp-logo-mark" aria-hidden="true">
-            2+
-          </span>
+          <TwoPlusMark className="lp-logo-mark" />
           TwoPlus
         </a>
         <span>Gym management for independent gyms in India.</span>
