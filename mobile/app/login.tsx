@@ -331,7 +331,7 @@ const s = themed(() => StyleSheet.create({
   googleBtn: {
     ...glass.control,
     minHeight: 52,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

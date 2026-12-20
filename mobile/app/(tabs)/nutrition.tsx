@@ -706,7 +706,7 @@ const st = themed(() => StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: space.md,
     justifyContent: "center",
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: color.surfaceRaised,
   },
 }));

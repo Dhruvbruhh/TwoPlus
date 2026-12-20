@@ -821,7 +821,7 @@ const s_ = themed(() => ({
     minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: color.surface,
     borderWidth: 1,
     borderColor: color.lineStrong,

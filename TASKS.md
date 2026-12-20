@@ -28,8 +28,8 @@ Scope: `mobile/app/(tabs)/profile.tsx`, `mobile/app/(tabs)/me.tsx`, `mobile/app/
 
 ## Stage 5: Member app type and buttons (member app interface)
 Scope: `mobile/src/components/ui.tsx`, `mobile/src/lib/theme.ts`.
-- [ ] Done when: no `T` caption or label renders in a monospace family; primary and secondary buttons use `radius.md`; sample-mode screens render without layout breaks.
-- Verification Proof:
+- [x] Done when: no `T` caption or label renders in a monospace family; primary and secondary buttons use `radius.md`; sample-mode screens render without layout breaks.
+- Verification Proof: `cd mobile && npx tsc --noEmit` 0, `npm test` 110/0; repo `npm run lint` 0. Browser 375x812, Expo web 127.0.0.1:8082 sample mode, a DOM audit of every visible text node and every wide button on Login, Today, Train, Classes, Food and You: 0 text with letters or digits in a monospace family (the only monospace left is the decorative ASCII logo on Login), 0 buttons whose radius is half their height, no horizontal scroll. Number variants keep alignment with `tabular-nums`. Circular icon buttons, avatars, dots and progress tracks stay round on purpose. Console: only the known CORS error from Stage 4.
 
 ## Stage 6: Marketing site and responsive polish
 Scope: `src/pages/Marketing.tsx`, `src/pages/landing.css`.

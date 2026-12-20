@@ -126,7 +126,7 @@ export default function ToolsScreen() {
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: space.lg,
-                borderRadius: radius.pill,
+                borderRadius: radius.md,
                 backgroundColor: sex === s ? color.accentSoft : color.surfaceRaised,
               }}
             >
@@ -155,7 +155,7 @@ export default function ToolsScreen() {
                 justifyContent: "center",
                 paddingHorizontal: space.md,
                 paddingVertical: 6,
-                borderRadius: radius.pill,
+                borderRadius: radius.md,
                 backgroundColor: activity === k ? color.accentSoft : color.surfaceRaised,
               }}
             >

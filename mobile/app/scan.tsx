@@ -365,7 +365,7 @@ const s = themed(() => StyleSheet.create({
     minHeight: HIT,
     paddingHorizontal: space.md,
     justifyContent: "center",
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: color.surfaceRaised,
   },
   input: {

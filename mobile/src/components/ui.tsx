@@ -68,16 +68,17 @@ const maxScale: Record<Variant, number> = {
 };
 const headings = new Set<Variant>(["display", "h1", "h2", "h3", "timer"]);
 
-// Headings and the hero number: Space Grotesk. Numbers, monospace and captions:
-// JetBrains Mono. Everything else keeps the weight-matched Inter family.
+// Headings and the hero number: Space Grotesk. Everything else, numbers and
+// captions included, is weight-matched Inter: monospace read as code, not as
+// a gym app. Numbers stay aligned with tabular figures instead.
 const variantFamily: Partial<Record<Variant, string>> = {
   display: family.display,
   h1: family.display,
   h2: family.display,
   h3: family.displaySemi,
-  mono: family.monoBold,
-  timer: family.monoBold,
-  caption: family.mono,
+  mono: family.semi,
+  timer: family.display,
+  caption: family.medium,
 };
 
 export function T({
@@ -133,6 +134,7 @@ export function T({
         { fontFamily: face ?? weightFamily[String(base.fontWeight)] ?? family.regular, color: toneColor },
         // The named families are single-weight: drop the ramp's fontWeight.
         face ? { fontWeight: undefined } : null,
+        variant === "mono" || variant === "timer" ? { fontVariant: ["tabular-nums"] } : null,
         align ? { textAlign: align } : null,
         style,
       ]}
@@ -817,7 +819,7 @@ const s = themed(() => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
   },
   buttonPrimary: {
     backgroundColor: color.accent,
@@ -856,7 +858,7 @@ const s = themed(() => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -882,17 +884,17 @@ const s = themed(() => StyleSheet.create({
     height: 44,
     padding: 4,
     backgroundColor: color.sunken,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     overflow: "hidden",
   },
-  spotItem: { flexGrow: 1, height: 36, paddingHorizontal: space.md, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
+  spotItem: { flexGrow: 1, height: 36, paddingHorizontal: space.md, alignItems: "center", justifyContent: "center", borderRadius: radius.md },
   spotGlow: {
     position: "absolute",
     left: 0,
     top: 4,
     width: SPOT_GLOW,
     height: 36,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: theme.dark ? color.inkRaised : color.surface,
     boxShadow: "0 1px 3px rgba(14,43,58,0.12)",
   },

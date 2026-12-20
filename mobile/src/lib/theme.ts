@@ -73,7 +73,7 @@ export const font = {
   medium: "Inter_500Medium",
   semi: "Inter_600SemiBold",
   bold: "Inter_700Bold",
-  // Headings and the hero number: Space Grotesk. Numbers, captions and ASCII art: JetBrains Mono.
+  // Headings and the hero number: Space Grotesk. JetBrains Mono is for the ASCII art only, never UI labels.
   display: "SpaceGrotesk_700Bold",
   displaySemi: "SpaceGrotesk_600SemiBold",
   mono: "JetBrainsMono_500Medium",
