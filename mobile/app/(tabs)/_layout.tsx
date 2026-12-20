@@ -77,6 +77,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="gym" options={{ title: "Gym", tabBarIcon: staff ? tabIcon("business", "business-outline") : undefined }} />
       <Tabs.Screen name="members" options={{ title: "Members", tabBarIcon: staffOnly ? tabIcon("people", "people-outline") : undefined }} />
       <Tabs.Screen name="money" options={{ title: "Money", tabBarIcon: staff && staffOnly && canSee(staff.role).money ? tabIcon("wallet", "wallet-outline") : undefined }} />
+      <Tabs.Screen name="chat" options={{ title: "Chat", tabBarIcon: staffOnly ? tabIcon("chatbubbles", "chatbubbles-outline") : undefined }} />
       <Tabs.Screen name="more" options={{ title: "More", tabBarIcon: staffOnly ? tabIcon("grid", "grid-outline") : undefined }} />
       {/* Pushed screens, not tabs: no icon keeps them out of the bar. */}
       <Tabs.Screen name="coach" options={{ title: "Coach" }} />

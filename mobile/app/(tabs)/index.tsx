@@ -197,16 +197,26 @@ export default function TodayScreen() {
           </T>
         </View>
         {member ? (
-          <Pressable
-            onPress={() => router.push("/profile")}
-            accessibilityRole="button"
-            accessibilityLabel="Open your profile"
-            style={({ pressed }) => [s.avatar, pressed ? { opacity: 0.7 } : null]}
-          >
-            <T variant="smallStrong" style={{ color: color.onAccent }}>
-              {initials(member.first_name, member.last_name)}
-            </T>
-          </Pressable>
+          <Row gap={space.sm}>
+            <Pressable
+              onPress={() => router.push("/chat")}
+              accessibilityRole="button"
+              accessibilityLabel="Open gym chat"
+              style={({ pressed }) => [s.avatar, { backgroundColor: color.sunken }, pressed ? { opacity: 0.7 } : null]}
+            >
+              <Ionicons name="chatbubbles-outline" size={18} color={color.text} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/profile")}
+              accessibilityRole="button"
+              accessibilityLabel="Open your profile"
+              style={({ pressed }) => [s.avatar, pressed ? { opacity: 0.7 } : null]}
+            >
+              <T variant="smallStrong" style={{ color: color.onAccent }}>
+                {initials(member.first_name, member.last_name)}
+              </T>
+            </Pressable>
+          </Row>
         ) : null}
       </Row>
 
