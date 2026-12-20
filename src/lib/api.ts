@@ -1,5 +1,6 @@
 ﻿// Typed data-access layer. Every query is organization-scoped explicitly;
 // RLS enforces the same scoping server-side as the security boundary.
+import { removeStoredFiles } from "./stored-files";
 import { getSupabase } from "./supabase";
 import type {
   AppNotification,
@@ -16,6 +17,8 @@ import type {
   GymClass,
   Invoice,
   InvoiceListRow,
+  WaitlistRow,
+  FollowUp,
   Member,
   MemberInternalNote,
   MemberMembership,
@@ -26,12 +29,18 @@ import type {
   OrgRole,
   Payment,
   PaymentMethod,
+  PayrollEntry,
   ReportMonth,
+  StaffCompensation,
+  StaffInvite,
   StaffMember,
   WorkoutExercise,
   WorkoutPlan,
   WorkoutPlanListRow,
+  DayClose,
+  DayCloseSummary,
 } from "./types";
+import { dayKey } from "./types";
 
 function err(message: string): Error {
   return new Error(message);
@@ -39,6 +48,19 @@ function err(message: string): Error {
 
 function throwIf(error: { message: string } | null, fallback: string) {
   if (error) throw err(error.message || fallback);
+}
+
+// The database does not have this function (or this signature) yet: the
+// migration that adds it has not been applied. Callers fall back to the
+// previous path so the live workspace keeps working until it is.
+function missingFunction(error: { code?: string; message?: string } | null) {
+  return !!error && (error.code === "PGRST202" || error.code === "42883");
+}
+
+// create_member writes members.photo_url, which only exists after 0005.
+// PostgREST reports an unknown column in a write as PGRST204, before Postgres sees it.
+function missingColumn(error: { code?: string } | null) {
+  return !!error && (error.code === "42703" || error.code === "PGRST204");
 }
 
 // This project's PostgREST rejects aggregate functions ("PGRST123: Use of
@@ -55,14 +77,16 @@ async function selectAll<T>(
     error: { message: string } | null;
   }>,
   fallback: string,
+  limit = Infinity,
 ): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1);
+    const size = Math.min(PAGE_SIZE, limit - from);
+    const { data, error } = await fetchPage(from, from + size - 1);
     throwIf(error, fallback);
     const page = (data ?? []) as T[];
     rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
+    if (page.length < PAGE_SIZE || rows.length >= limit) return rows;
   }
 }
 
@@ -93,33 +117,45 @@ export async function createOrganization(input: {
 // ---------------------------------------------------------------------------
 
 export type ListMembersOptions = {
-  query?: string;
   status?: "active" | "suspended" | "archived";
-  limit?: number;
-  offset?: number;
 };
 
 export async function listMembers(
   orgId: string,
   options: ListMembersOptions = {},
 ): Promise<Member[]> {
-  let q = getSupabase()
-    .from("members")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("created_at", { ascending: false })
-    .range(options.offset ?? 0, (options.offset ?? 0) + (options.limit ?? 99));
-  if (options.status) q = q.eq("status", options.status);
-  const needle = options.query?.trim();
-  if (needle) {
-    const safe = needle.replace(/[%_,()]/g, " ");
-    q = q.or(
-      `first_name.ilike.%${safe}%,last_name.ilike.%${safe}%,phone.ilike.%${safe}%,member_code.ilike.%${safe}%`,
-    );
-  }
-  const { data, error } = await q;
-  throwIf(error, "Could not load members");
-  return (data ?? []) as Member[];
+  const [members, health] = await Promise.all([
+    selectAll<Member>((from, to) => {
+      let q = getSupabase()
+        .from("members")
+        .select("*")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (options.status) q = q.eq("status", options.status);
+      return q.range(from, to);
+    }, "Could not load members"),
+    listMemberHealth(orgId),
+  ]);
+  return members.map((m) => ({ ...m, ...health.get(m.id) }));
+}
+
+// Health flags live apart from the member row so only owners, managers and
+// trainers read them (migration 0033). Other roles get no rows, not an error.
+async function listMemberHealth(orgId: string) {
+  type Row = Pick<Member, "health_flags" | "clearance_date"> & { member_id: string };
+  const rows = await selectAll<Row>(async (from, to) => {
+    const page = await getSupabase()
+      .from("member_health")
+      .select("member_id, health_flags, clearance_date")
+      .eq("organization_id", orgId)
+      .order("member_id")
+      .range(from, to);
+    // Before 0033 the flags are still on the member row itself.
+    const missing = page.error?.code === "PGRST205" || page.error?.code === "42P01";
+    return missing ? { data: [], error: null } : page;
+  }, "Could not load health details");
+  return new Map(rows.map(({ member_id, ...rest }) => [member_id, rest]));
 }
 
 export async function createMember(
@@ -139,6 +175,28 @@ export async function createMember(
   },
 ): Promise<Member> {
   const supabase = getSupabase();
+  // Preferred path: create_member (0006) refuses a duplicate phone/email and
+  // numbers the code from a locked counter, so a double submit cannot make a
+  // second member. A custom code still goes through the direct insert.
+  if (!input.member_code?.trim()) {
+    const rpc = await supabase.rpc("create_member", {
+      p_organization_id: orgId,
+      p_first_name: input.first_name.trim(),
+      p_last_name: input.last_name?.trim() || "",
+      p_phone: input.phone.trim(),
+      p_email: input.email?.trim() || null,
+      p_date_of_birth: input.date_of_birth || null,
+      p_gender: input.gender ?? null,
+      p_emergency_name: input.emergency_contact_name || null,
+      p_emergency_phone: input.emergency_contact_phone || null,
+      p_joined_on: input.joined_on || null,
+      p_photo_url: input.photo_url?.trim() || null,
+    });
+    if (!rpc.error) return rpc.data as Member;
+    if (!missingFunction(rpc.error) && !missingColumn(rpc.error)) {
+      throwIf(rpc.error, "Could not create the member");
+    }
+  }
   const code =
     input.member_code?.trim() ||
     `GYM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -155,7 +213,7 @@ export async function createMember(
       gender: input.gender ?? null,
       emergency_contact_name: input.emergency_contact_name || null,
       emergency_contact_phone: input.emergency_contact_phone || null,
-      joined_on: input.joined_on || new Date().toISOString().slice(0, 10),
+      joined_on: input.joined_on || dayKey(),
       // Omitted unless set, so workspaces without migration 0005 keep working.
       ...(input.photo_url?.trim() ? { photo_url: input.photo_url.trim() } : {}),
     })
@@ -184,21 +242,153 @@ export async function saveOrganizationTheme(
   }
 }
 
+// Gym profile: name, phone, address and logo live on the organization row.
+// The logo column arrives in migration 0023; until it is applied, the rest of
+// the profile still saves.
+export async function updateOrganization(
+  orgId: string,
+  patch: {
+    name?: string;
+    phone?: string | null;
+    address?: string | null;
+    logo_url?: string | null;
+  },
+): Promise<void> {
+  const { logo_url, ...rest } = patch;
+  const write = async (body: Record<string, unknown>) => {
+    const { data, error } = await getSupabase()
+      .from("organizations")
+      .update(body)
+      .eq("id", orgId)
+      .select("id");
+    throwIf(error, "Could not save the gym details");
+    if (!data || data.length === 0) {
+      throw err("Only the workspace owner can change the gym details.");
+    }
+  };
+  if (!logo_url) {
+    await write(rest);
+    return;
+  }
+  const { data, error } = await getSupabase()
+    .from("organizations")
+    .update({ ...rest, logo_url })
+    .eq("id", orgId)
+    .select("id");
+  if (error && missingColumn(error)) {
+    await write(rest);
+    return;
+  }
+  throwIf(error, "Could not save the gym details");
+  if (!data || data.length === 0) {
+    throw err("Only the workspace owner can change the gym details.");
+  }
+}
+
+// The state comes from the GSTIN itself: its first two digits are the state code.
+export async function saveGstDetails(
+  orgId: string,
+  input: { gstin: string | null; legal_name: string | null },
+): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("organizations")
+    .update({ ...input, state_code: input.gstin?.slice(0, 2) ?? null })
+    .eq("id", orgId)
+    .select("id");
+  if (missingColumn(error)) {
+    throw err("GST needs migration 0027, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not save the GST details");
+  if (!data?.length) throw err("Only the workspace owner can change the GST details.");
+}
+
 export async function updateMember(
   memberId: string,
   patch: Partial<
-    Pick<Member, "first_name" | "last_name" | "email" | "phone" | "status" | "notes" | "date_of_birth" | "photo_url">
+    Pick<
+      Member,
+      | "first_name"
+      | "last_name"
+      | "email"
+      | "phone"
+      | "status"
+      | "notes"
+      | "date_of_birth"
+      | "photo_url"
+      | "trainer_id"
+      | "guardian_name"
+      | "guardian_phone"
+      | "guardian_consent_at"
+      | "goal"
+      | "health_flags"
+      | "clearance_date"
+      | "diet_preference"
+    >
   >,
 ): Promise<void> {
   // An empty photo is dropped rather than written as null, so a workspace
   // without migration 0005 can still edit every other field.
   const { photo_url, ...rest } = patch;
   const body = photo_url ? { ...rest, photo_url } : rest;
-  const { error } = await getSupabase()
+  let { error } = await getSupabase()
     .from("members")
     .update(body)
     .eq("id", memberId);
+  // Goal/safety columns arrive in migration 0024. If it is not applied yet,
+  // save the rest of the edit and drop the new fields instead of failing.
+  if (error && missingColumn(error)) {
+    const fallback: Record<string, unknown> = { ...body };
+    delete fallback.goal;
+    delete fallback.health_flags;
+    delete fallback.clearance_date;
+    delete fallback.diet_preference;
+    const retry = await getSupabase()
+      .from("members")
+      .update(fallback)
+      .eq("id", memberId);
+    error = retry.error;
+  }
   throwIf(error, "Could not update the member");
+}
+
+/**
+ * Saves goal, health flags and clearance through a narrow RPC so a trainer can
+ * edit them on their own members without a blanket members-update policy.
+ * Falls back to a normal update for owner/manager/receptionist workspaces that
+ * have not applied migration 0024 yet.
+ */
+export async function saveMemberGoal(
+  memberId: string,
+  input: {
+    goal: string | null;
+    healthFlags: string[];
+    clearanceDate: string | null;
+    dietPreference?: string | null;
+  },
+): Promise<void> {
+  if (input.dietPreference !== undefined) {
+    const diet = await getSupabase().rpc("set_member_diet_preference", {
+      p_member_id: memberId,
+      p_diet_preference: input.dietPreference,
+    });
+    // Before migration 0025 the preference has nowhere to live; skip it.
+    if (diet.error && !missingFunction(diet.error)) {
+      throwIf(diet.error, "Could not save the diet preference");
+    }
+  }
+  const rpc = await getSupabase().rpc("set_member_safety", {
+    p_member_id: memberId,
+    p_goal: input.goal,
+    p_health_flags: input.healthFlags,
+    p_clearance_date: input.clearanceDate,
+  });
+  if (!rpc.error) return;
+  if (!missingFunction(rpc.error)) throwIf(rpc.error, "Could not save the goal");
+  await updateMember(memberId, {
+    goal: input.goal,
+    health_flags: input.healthFlags,
+    clearance_date: input.clearanceDate,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -221,7 +411,14 @@ export async function listPlans(
 
 export async function createPlan(
   orgId: string,
-  input: { name: string; duration_days: number; price_minor: number; description?: string },
+  input: {
+    name: string;
+    duration_days: number;
+    price_minor: number;
+    description?: string;
+    tax_rate_bp?: number;
+    sac_code?: string | null;
+  },
 ): Promise<MembershipPlan> {
   const { data, error } = await getSupabase()
     .from("membership_plans")
@@ -231,6 +428,9 @@ export async function createPlan(
       description: input.description || null,
       duration_days: input.duration_days,
       price_minor: input.price_minor,
+      // Undefined fields are dropped from the request, so this is safe before 0027.
+      tax_rate_bp: input.tax_rate_bp,
+      sac_code: input.sac_code,
     })
     .select("*")
     .single();
@@ -243,7 +443,13 @@ export async function updatePlan(
   patch: Partial<
     Pick<
       MembershipPlan,
-      "name" | "description" | "duration_days" | "price_minor" | "is_active"
+      | "name"
+      | "description"
+      | "duration_days"
+      | "price_minor"
+      | "is_active"
+      | "tax_rate_bp"
+      | "sac_code"
     >
   >,
 ): Promise<void> {
@@ -272,20 +478,21 @@ export async function listMemberships(
   orgId: string,
   options: { expiringWithinDays?: number } = {},
 ): Promise<MemberMembership[]> {
-  let q = getSupabase()
-    .from("member_memberships")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("end_date", { ascending: true });
-  if (options.expiringWithinDays != null) {
-    const until = new Date();
-    until.setDate(until.getDate() + options.expiringWithinDays);
-    q = q.gte("end_date", new Date().toISOString().slice(0, 10))
-      .lte("end_date", until.toISOString().slice(0, 10));
-  }
-  const { data, error } = await q;
-  throwIf(error, "Could not load memberships");
-  return (data ?? []) as MemberMembership[];
+  return selectAll<MemberMembership>((from, to) => {
+    let q = getSupabase()
+      .from("member_memberships")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("end_date", { ascending: true })
+      .order("id");
+    if (options.expiringWithinDays != null) {
+      const until = new Date();
+      until.setDate(until.getDate() + options.expiringWithinDays);
+      q = q.gte("end_date", dayKey())
+        .lte("end_date", dayKey(until));
+    }
+    return q.range(from, to);
+  }, "Could not load memberships");
 }
 
 export async function assignMembership(
@@ -317,56 +524,37 @@ export async function assignMembership(
   return data as MemberMembership;
 }
 
-// A renewal is two writes: move the end date, then log what changed. The log
-// row is what lets an owner answer "when did he renew, and for how much" later;
-// member_memberships only holds the current date.
+// A renewal moves the end date and logs what changed in one server
+// transaction (renew_membership, 0018). The request id makes a retried submit
+// return the first result instead of renewing twice. There is no client-side
+// fallback: two separate writes could leave a date with no history row.
 export async function updateMembershipExpiry(
   membershipId: string,
   endDate: string,
-  opts: { amount_minor?: number; note?: string } = {},
+  opts: { amount_minor?: number; note?: string; request_id?: string } = {},
 ): Promise<void> {
   const supabase = getSupabase();
   const { data: current, error: readError } = await supabase
     .from("member_memberships")
-    .select("organization_id, member_id, end_date")
+    .select("organization_id, end_date")
     .eq("id", membershipId)
     .single();
   throwIf(readError, "Could not load the membership");
   if (!current) throw err("That membership no longer exists");
-  if (endDate <= current.end_date)
+  const { error } = await supabase.rpc("renew_membership", {
+    p_organization_id: current.organization_id,
+    p_membership_id: membershipId,
+    p_new_end_date: endDate,
+    p_amount_minor: opts.amount_minor ?? 0,
+    p_note: opts.note?.trim() || null,
+    p_request_id: opts.request_id ?? null,
+  });
+  if (missingFunction(error)) {
     throw err(
-      `The new expiry must be after the current end date (${current.end_date})`,
+      "Renewing a membership needs the transactional renewal function. Migration 0018 has not been applied to this database yet.",
     );
-  const { error } = await supabase
-    .from("member_memberships")
-    .update({ end_date: endDate, status: "active" })
-    .eq("id", membershipId);
+  }
   throwIf(error, "Could not renew the membership");
-  const { data: userData } = await supabase.auth.getUser();
-  const days = Math.round(
-    (Date.parse(`${endDate}T00:00:00`) -
-      Date.parse(`${current.end_date}T00:00:00`)) /
-      86_400_000,
-  );
-  const { error: logError } = await supabase
-    .from("membership_renewals")
-    .insert({
-      organization_id: current.organization_id,
-      membership_id: membershipId,
-      member_id: current.member_id,
-      previous_end_date: current.end_date,
-      new_end_date: endDate,
-      extended_days: days,
-      amount_minor: opts.amount_minor ?? 0,
-      note: opts.note?.trim() || null,
-      renewed_by: userData.user?.id ?? null,
-    });
-  // The date already moved, so say exactly what happened rather than implying
-  // the renewal failed.
-  throwIf(
-    logError,
-    "The expiry date was updated, but the renewal could not be logged",
-  );
 }
 
 export async function listRenewals(
@@ -385,15 +573,36 @@ export async function listRenewals(
   return (data ?? []) as MembershipRenewal[];
 }
 
-export async function setMembershipStatus(
-  membershipId: string,
-  status: "active" | "frozen" | "cancelled" | "expired",
-): Promise<void> {
-  const { error } = await getSupabase()
-    .from("member_memberships")
-    .update({ status })
-    .eq("id", membershipId);
-  throwIf(error, "Could not update the membership status");
+// Freezing records the date, so resuming can add the paused days back to the
+// end date (0028). Writing the status directly would cost the member those days.
+export async function freezeMembership(membershipId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("freeze_membership", {
+    p_membership_id: membershipId,
+  });
+  if (missingFunction(error)) {
+    throw err("Freezing needs migration 0028, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not freeze the membership");
+}
+
+export async function resumeMembership(membershipId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("resume_membership", {
+    p_membership_id: membershipId,
+  });
+  if (missingFunction(error)) {
+    throw err("Unfreezing needs migration 0028, which has not been applied to this database yet.");
+  }
+  // 22000: frozen before 0028, so there is no freeze date to count days from.
+  if (error?.code === "22000") {
+    const { error: updateError } = await getSupabase()
+      .from("member_memberships")
+      .update({ status: "active" })
+      .eq("id", membershipId)
+      .eq("status", "frozen");
+    throwIf(updateError, "Could not unfreeze the membership");
+    return;
+  }
+  throwIf(error, "Could not unfreeze the membership");
 }
 
 // Staff-only notes. RLS restricts both read and write to owner and manager, so
@@ -442,17 +651,18 @@ export async function listPayments(
     limit?: number;
   } = {},
 ): Promise<Payment[]> {
-  let q = getSupabase()
-    .from("payments")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("paid_on", { ascending: false })
-    .limit(options.limit ?? 200);
-  if (options.status) q = q.eq("status", options.status);
-  if (options.memberId) q = q.eq("member_id", options.memberId);
-  const { data, error } = await q;
-  throwIf(error, "Could not load payments");
-  return (data ?? []) as Payment[];
+  const page = (from: number, to: number) => {
+    let q = getSupabase()
+      .from("payments")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("paid_on", { ascending: false })
+      .order("id");
+    if (options.status) q = q.eq("status", options.status);
+    if (options.memberId) q = q.eq("member_id", options.memberId);
+    return q.range(from, to);
+  };
+  return selectAll<Payment>(page, "Could not load payments", options.limit);
 }
 
 // Records a manually-verified payment. Online gateway capture is intentionally
@@ -468,9 +678,28 @@ export async function recordPayment(
     status: Payment["status"];
     paid_on?: string;
     description?: string;
+    request_id?: string;
   },
 ): Promise<Payment> {
   const supabase = getSupabase();
+  // 0018: replaying the same request id returns the first payment, so a
+  // timeout followed by a second tap cannot credit the member twice.
+  const rpc = await supabase.rpc("record_payment", {
+    p_organization_id: orgId,
+    p_member_id: input.member_id,
+    p_amount_minor: input.amount_minor,
+    p_method: input.method,
+    p_status: input.status,
+    p_membership_id: input.membership_id ?? null,
+    p_invoice_id: input.invoice_id ?? null,
+    p_paid_on: input.paid_on || null,
+    p_description: input.description || null,
+    p_request_id: input.request_id ?? null,
+  });
+  if (!rpc.error) return rpc.data as Payment;
+  if (!missingFunction(rpc.error)) throwIf(rpc.error, "Could not record the payment");
+  // shortcut: pre-0018 databases take the direct insert, which has no replay
+  // guard; apply 0018 before relying on retry safety.
   const { data: userData } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("payments")
@@ -482,7 +711,7 @@ export async function recordPayment(
       amount_minor: input.amount_minor,
       method: input.method,
       status: input.status,
-      paid_on: input.paid_on || new Date().toISOString().slice(0, 10),
+      paid_on: input.paid_on || dayKey(),
       description: input.description || null,
       recorded_by: userData.user?.id ?? null,
     })
@@ -505,12 +734,24 @@ export async function settlePayment(
     .update({
       status: "paid",
       method: input.method,
-      paid_on: input.paid_on || new Date().toISOString().slice(0, 10),
+      paid_on: input.paid_on || dayKey(),
     })
     .eq("id", paymentId)
     .select("id");
   throwIf(error, "Could not settle the payment");
   if (!data?.length) throw err("You cannot settle this payment");
+}
+
+/** Refunds a whole confirmed payment; a retry returns the refund already made. */
+export async function refundPayment(paymentId: string, reason: string): Promise<void> {
+  const { error } = await getSupabase().rpc("refund_payment", {
+    p_payment_id: paymentId,
+    p_reason: reason,
+  });
+  if (missingFunction(error)) {
+    throw err("Refunds need migration 0041, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not refund the payment");
 }
 
 // ---------------------------------------------------------------------------
@@ -521,16 +762,17 @@ export async function listAttendance(
   orgId: string,
   options: { since?: string; limit?: number } = {},
 ): Promise<AttendanceRecord[]> {
-  let q = getSupabase()
-    .from("attendance")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("check_in", { ascending: false })
-    .limit(options.limit ?? 200);
-  if (options.since) q = q.gte("check_in", options.since);
-  const { data, error } = await q;
-  throwIf(error, "Could not load attendance");
-  return (data ?? []) as AttendanceRecord[];
+  const page = (from: number, to: number) => {
+    let q = getSupabase()
+      .from("attendance")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("check_in", { ascending: false })
+      .order("id");
+    if (options.since) q = q.gte("check_in", options.since);
+    return q.range(from, to);
+  };
+  return selectAll<AttendanceRecord>(page, "Could not load attendance", options.limit);
 }
 
 export async function checkInMember(
@@ -558,11 +800,15 @@ export async function checkInMember(
 }
 
 export async function checkOutMember(attendanceId: string): Promise<void> {
-  const { error } = await getSupabase()
+  // RLS can silently filter the row out (a role without the update policy
+  // writes zero rows without erroring), so count what actually changed.
+  const { data, error } = await getSupabase()
     .from("attendance")
     .update({ check_out: new Date().toISOString() })
-    .eq("id", attendanceId);
+    .eq("id", attendanceId)
+    .select("id");
   throwIf(error, "Could not record the check-out");
+  if (!data?.length) throw err("Could not record the check-out: no open check-in found");
 }
 
 // Recent visits for the member drawer. Reads only that member's rows.
@@ -590,16 +836,16 @@ export async function listEnquiries(
   orgId: string,
   options: { status?: Enquiry["status"] } = {},
 ): Promise<Enquiry[]> {
-  let q = getSupabase()
-    .from("enquiries")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (options.status) q = q.eq("status", options.status);
-  const { data, error } = await q;
-  throwIf(error, "Could not load enquiries");
-  return (data ?? []) as Enquiry[];
+  return selectAll<Enquiry>((from, to) => {
+    let q = getSupabase()
+      .from("enquiries")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (options.status) q = q.eq("status", options.status);
+    return q.range(from, to);
+  }, "Could not load enquiries");
 }
 
 export async function createEnquiry(
@@ -643,6 +889,112 @@ export async function updateEnquiry(
   throwIf(error, "Could not update the enquiry");
 }
 
+export async function bookTrial(enquiryId: string, trialAt: string): Promise<void> {
+  const { error } = await getSupabase().rpc("book_trial", {
+    p_enquiry_id: enquiryId,
+    p_trial_at: trialAt,
+  });
+  if (missingFunction(error)) {
+    throw err("Booking a trial needs migration 0029, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not book the trial");
+}
+
+export async function markEnquiryLost(enquiryId: string, reason: string): Promise<void> {
+  const { error } = await getSupabase().rpc("mark_enquiry_lost", {
+    p_enquiry_id: enquiryId,
+    p_reason: reason,
+  });
+  if (missingFunction(error)) {
+    throw err("Saving a lost reason needs migration 0029, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not mark the enquiry lost");
+}
+
+const FOLLOW_UP_COLUMNS = "id, enquiry_id, due_at, done_at, outcome";
+const noFollowUpTable = (error: { code?: string } | null) =>
+  error?.code === "PGRST205" || error?.code === "42P01";
+
+// One lead's follow-ups, oldest first. Null until migration 0029 is applied.
+export async function listFollowUps(enquiryId: string): Promise<FollowUp[] | null> {
+  const { data, error } = await getSupabase()
+    .from("enquiry_follow_ups")
+    .select(FOLLOW_UP_COLUMNS)
+    .eq("enquiry_id", enquiryId)
+    .order("due_at")
+    .order("created_at");
+  if (noFollowUpTable(error)) return null;
+  throwIf(error, "Could not load the follow-ups");
+  return (data ?? []) as FollowUp[];
+}
+
+// Every follow-up still to do in the gym. Null until migration 0029 is applied.
+export async function listOpenFollowUps(orgId: string): Promise<FollowUp[] | null> {
+  const { data, error } = await getSupabase()
+    .from("enquiry_follow_ups")
+    .select(FOLLOW_UP_COLUMNS)
+    .eq("organization_id", orgId)
+    .is("done_at", null)
+    .order("due_at")
+    .limit(1000);
+  if (noFollowUpTable(error)) return null;
+  throwIf(error, "Could not load the follow-ups");
+  return (data ?? []) as FollowUp[];
+}
+
+export async function scheduleFollowUp(enquiryId: string, dueAt: string): Promise<void> {
+  const { error } = await getSupabase().rpc("schedule_follow_up", {
+    p_enquiry_id: enquiryId,
+    p_due_at: dueAt,
+  });
+  // Before 0029 there is no history table, so keep the date on the lead as before.
+  if (missingFunction(error))
+    return updateEnquiry(enquiryId, { status: "follow_up", follow_up_date: dueAt.slice(0, 10) });
+  throwIf(error, "Could not book the follow-up");
+}
+
+export async function completeFollowUp(followUpId: string, outcome: string): Promise<void> {
+  const { error } = await getSupabase().rpc("complete_follow_up", {
+    p_follow_up_id: followUpId,
+    p_outcome: outcome,
+  });
+  if (missingFunction(error)) {
+    throw err("Closing a follow-up needs migration 0029, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not mark the follow-up done");
+}
+
+// Creates (or re-links) the member, assigns the optional plan and marks the
+// enquiry converted in one transaction (0018/0022). The operation id makes a
+// retry return the same member. There is no multi-step fallback: a failure
+// halfway through would leave a member with no linked enquiry.
+export async function convertEnquiry(input: {
+  enquiry_id: string;
+  first_name?: string;
+  last_name?: string;
+  plan_id?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  request_id?: string;
+}): Promise<Member> {
+  const { data, error } = await getSupabase().rpc("convert_enquiry", {
+    p_enquiry_id: input.enquiry_id,
+    p_first_name: input.first_name ?? null,
+    p_last_name: input.last_name ?? null,
+    p_plan_id: input.plan_id ?? null,
+    p_start_date: input.start_date ?? null,
+    p_end_date: input.end_date ?? null,
+    p_request_id: input.request_id ?? null,
+  });
+  if (missingFunction(error)) {
+    throw err(
+      "Converting an enquiry needs the transactional conversion function. Migration 0022 has not been applied to this database yet.",
+    );
+  }
+  throwIf(error, "Could not convert the enquiry");
+  return data as Member;
+}
+
 // ---------------------------------------------------------------------------
 // Staff
 // ---------------------------------------------------------------------------
@@ -677,12 +1029,100 @@ export async function createStaffMember(
       phone: input.phone.trim(),
       email: input.email?.trim() || null,
       job_role: input.job_role.trim() || "Trainer",
-      joined_on: input.joined_on || new Date().toISOString().slice(0, 10),
+      joined_on: input.joined_on || dayKey(),
     })
     .select("*")
     .single();
   throwIf(error, "Could not add the staff member");
   return data as StaffMember;
+}
+
+// ---------------------------------------------------------------------------
+// Payroll (0030): RLS returns rows to owner and finance only
+// ---------------------------------------------------------------------------
+
+// PGRST205 / 42P01: the table is not there, PGRST202 / 42883: the function.
+function throwIfPayroll(error: { code?: string; message: string } | null, fallback: string) {
+  if (missingFunction(error) || error?.code === "PGRST205" || error?.code === "42P01") {
+    throw err("Payroll needs migration 0030, which has not been applied to this database yet.");
+  }
+  throwIf(error, fallback);
+}
+
+export async function listStaffCompensation(orgId: string): Promise<StaffCompensation[]> {
+  const { data, error } = await getSupabase()
+    .from("staff_compensation")
+    .select("staff_id, base_salary_minor")
+    .eq("organization_id", orgId);
+  throwIfPayroll(error, "Could not load salaries");
+  return (data ?? []) as StaffCompensation[];
+}
+
+export async function saveStaffSalary(
+  orgId: string,
+  staffId: string,
+  baseSalaryMinor: number,
+): Promise<void> {
+  const { error } = await getSupabase()
+    .from("staff_compensation")
+    .upsert(
+      {
+        organization_id: orgId,
+        staff_id: staffId,
+        base_salary_minor: baseSalaryMinor,
+        effective_from: dayKey(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "staff_id" },
+    );
+  throwIfPayroll(error, "Could not save the salary");
+}
+
+export async function listPayroll(orgId: string, month: string): Promise<PayrollEntry[]> {
+  const { data, error } = await getSupabase()
+    .from("payroll_entries")
+    .select("id, staff_id, period_month, base_minor, commission_minor, deductions_minor, status, paid_on")
+    .eq("organization_id", orgId)
+    .eq("period_month", month);
+  throwIfPayroll(error, "Could not load payroll");
+  return (data ?? []) as PayrollEntry[];
+}
+
+export async function generatePayroll(orgId: string, month: string): Promise<number> {
+  const { data, error } = await getSupabase().rpc("generate_payroll", {
+    p_organization_id: orgId,
+    p_month: month,
+  });
+  throwIfPayroll(error, "Could not create payroll");
+  return Number(data ?? 0);
+}
+
+export async function updatePayrollDraft(
+  entryId: string,
+  patch: Pick<PayrollEntry, "base_minor" | "commission_minor" | "deductions_minor">,
+): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("payroll_entries")
+    .update(patch)
+    .eq("id", entryId)
+    .eq("status", "draft")
+    .select("id");
+  throwIfPayroll(error, "Could not save the draft");
+  // No row matched: somebody approved it while this form was open.
+  if (!data?.length) throw err("This entry is no longer a draft. Reload and check it.");
+}
+
+export async function approvePayroll(entryId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("approve_payroll_entry", { p_entry_id: entryId });
+  throwIfPayroll(error, "Could not approve the entry");
+}
+
+export async function markPayrollPaid(entryId: string, paidOn: string): Promise<void> {
+  const { error } = await getSupabase().rpc("mark_payroll_paid", {
+    p_entry_id: entryId,
+    p_paid_on: paidOn,
+  });
+  throwIfPayroll(error, "Could not mark the entry paid");
 }
 
 // ---------------------------------------------------------------------------
@@ -716,16 +1156,16 @@ export async function listClasses(
   orgId: string,
   options: { upcomingOnly?: boolean } = {},
 ): Promise<GymClass[]> {
-  let q = getSupabase()
-    .from("classes")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("starts_at", { ascending: true })
-    .limit(200);
-  if (options.upcomingOnly) q = q.gte("starts_at", new Date().toISOString());
-  const { data, error } = await q;
-  throwIf(error, "Could not load classes");
-  return (data ?? []) as GymClass[];
+  return selectAll<GymClass>((from, to) => {
+    let q = getSupabase()
+      .from("classes")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("starts_at", { ascending: true })
+      .order("id");
+    if (options.upcomingOnly) q = q.gte("starts_at", new Date().toISOString());
+    return q.range(from, to);
+  }, "Could not load classes");
 }
 
 export async function createClass(
@@ -758,19 +1198,60 @@ export async function createClass(
 
 // Bookings for every class in one query, so the counts and the attendee names
 // come from the same read and cannot disagree.
-// shortcut: reads at most 1000 booking rows per org, so a very busy gym can
-// undercount; move to a count(*) per class if that ever shows up.
 export async function listClassBookings(
   orgId: string,
 ): Promise<ClassBookingRow[]> {
+  return selectAll<ClassBookingRow>(
+    (from, to) =>
+      getSupabase()
+        .from("class_bookings")
+        .select("id, class_id, member_id, status, member:members(first_name, last_name)")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: true })
+        .order("id")
+        .range(from, to),
+    "Could not load class bookings",
+  );
+}
+
+// The whole gym's queue, oldest first. Empty until migration 0028 is applied, so
+// the class list still loads.
+export async function listClassWaitlist(orgId: string): Promise<WaitlistRow[]> {
   const { data, error } = await getSupabase()
-    .from("class_bookings")
-    .select("id, class_id, member_id, status, member:members(first_name, last_name)")
+    .from("class_waitlist")
+    .select("id, class_id, member_id")
     .eq("organization_id", orgId)
     .order("created_at", { ascending: true })
+    .order("id")
     .limit(1000);
-  throwIf(error, "Could not load class bookings");
-  return (data ?? []) as unknown as ClassBookingRow[];
+  if (error?.code === "PGRST205" || error?.code === "42P01") return [];
+  throwIf(error, "Could not load the waitlist");
+  return (data ?? []) as WaitlistRow[];
+}
+
+export async function addToClassWaitlist(classId: string, memberId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("add_to_class_waitlist", {
+    p_class_id: classId,
+    p_member_id: memberId,
+  });
+  if (missingFunction(error)) {
+    throw err(
+      "That class is full. The waitlist needs migration 0037, which has not been applied to this database yet.",
+    );
+  }
+  throwIf(error, "Could not add the member to the waitlist");
+}
+
+export async function removeFromClassWaitlist(waitlistId: string): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("class_waitlist")
+    .delete()
+    .eq("id", waitlistId)
+    .select("id");
+  throwIf(error, "Could not change the waitlist");
+  if (!data?.length) {
+    throw err("That member is no longer waiting, or your role cannot change the waitlist.");
+  }
 }
 
 // Cancelled rows are flipped rather than deleted, so a member who drops out and
@@ -850,16 +1331,16 @@ export async function listExpenses(
   orgId: string,
   options: { since?: string } = {},
 ): Promise<Expense[]> {
-  let q = getSupabase()
-    .from("expenses")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("expense_date", { ascending: false })
-    .limit(200);
-  if (options.since) q = q.gte("expense_date", options.since);
-  const { data, error } = await q;
-  throwIf(error, "Could not load expenses");
-  return (data ?? []) as Expense[];
+  return selectAll<Expense>((from, to) => {
+    let q = getSupabase()
+      .from("expenses")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("expense_date", { ascending: false })
+      .order("id");
+    if (options.since) q = q.gte("expense_date", options.since);
+    return q.range(from, to);
+  }, "Could not load expenses");
 }
 
 export async function createExpense(
@@ -882,7 +1363,7 @@ export async function createExpense(
       category: input.category.trim(),
       description: input.description || null,
       amount_minor: input.amount_minor,
-      expense_date: input.expense_date || new Date().toISOString().slice(0, 10),
+      expense_date: input.expense_date || dayKey(),
       recorded_by: userData.user?.id ?? null,
     })
     .select("*")
@@ -905,18 +1386,72 @@ export async function listOrgMembers(orgId: string): Promise<OrgMemberRow[]> {
   return (data ?? []) as OrgMemberRow[];
 }
 
-// RLS allows this for the workspace owner only; everyone else gets a policy error.
+// RLS allows this for the workspace owner only. A blocked update returns zero
+// rows without an error, so treat that as a refusal instead of success.
 export async function updateOrgMemberRole(
   orgId: string,
   userId: string,
   role: OrgRole,
 ): Promise<void> {
-  const { error } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from("organization_members")
     .update({ role })
     .eq("organization_id", orgId)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("user_id");
   throwIf(error, "Could not change that role");
+  if (!data?.length) {
+    throw err("Only the workspace owner can change access roles.");
+  }
+}
+
+// Removing access also unlinks the staff record, so the person can be invited
+// again (migration 0035). RLS allows it for the owner only.
+export async function removeOrgMember(orgId: string, userId: string): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("organization_members")
+    .delete()
+    .eq("organization_id", orgId)
+    .eq("user_id", userId)
+    .select("user_id");
+  throwIf(error, "Could not remove that person's access");
+  if (!data?.length) throw err("Only the workspace owner can remove access.");
+}
+
+// ---------------------------------------------------------------------------
+// Staff invites (migration 0035)
+// ---------------------------------------------------------------------------
+
+export async function listStaffInvites(orgId: string): Promise<StaffInvite[]> {
+  const { data, error } = await getSupabase()
+    .from("staff_invites")
+    .select("id, staff_id, email, role, expires_at")
+    .eq("organization_id", orgId)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+  throwIf(error, "Could not load staff invites");
+  return (data ?? []) as StaffInvite[];
+}
+
+export async function createStaffInvite(
+  orgId: string,
+  input: { staff_id: string; email: string; role: StaffInvite["role"] },
+): Promise<void> {
+  const { error } = await getSupabase().rpc("create_staff_invite", {
+    p_organization_id: orgId,
+    p_staff_id: input.staff_id,
+    p_email: input.email,
+    p_role: input.role,
+  });
+  throwIf(error, "Could not create the invite");
+}
+
+export async function revokeStaffInvite(inviteId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("revoke_staff_invite", {
+    p_invite_id: inviteId,
+  });
+  throwIf(error, "Could not cancel the invite");
 }
 
 // ---------------------------------------------------------------------------
@@ -978,9 +1513,10 @@ export async function loadMonthlyReports(
   const first = new Date();
   first.setDate(1);
   first.setMonth(first.getMonth() - (months - 1));
-  const since = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}-01`;
+  const since = dayKey(first);
+  const sinceInstant = new Date(`${since}T00:00:00`).toISOString();
 
-  const [payments, expenses, attendance, members] = await Promise.all([
+  const [payments, expenses, attendance, members, renewals] = await Promise.all([
     selectAll<{ amount_minor: number; status: string; paid_on: string }>(
       (from, to) =>
         supabase
@@ -1009,7 +1545,7 @@ export async function loadMonthlyReports(
           .from("attendance")
           .select("id, check_in")
           .eq("organization_id", orgId)
-          .gte("check_in", since)
+          .gte("check_in", sinceInstant)
           .order("id")
           .range(from, to),
       "Could not load attendance reports",
@@ -1025,6 +1561,17 @@ export async function loadMonthlyReports(
           .range(from, to),
       "Could not load membership reports",
     ),
+    selectAll<{ created_at: string }>(
+      (from, to) =>
+        supabase
+          .from("membership_renewals")
+          .select("id, created_at")
+          .eq("organization_id", orgId)
+          .gte("created_at", sinceInstant)
+          .order("id")
+          .range(from, to),
+      "Could not load renewal reports",
+    ),
   ]);
 
   const buckets: ReportMonth[] = Array.from({ length: months }, (_, i) => {
@@ -1038,6 +1585,7 @@ export async function loadMonthlyReports(
       expensesMinor: 0,
       visits: 0,
       newMembers: 0,
+      renewals: 0,
     };
   });
   const byMonth = new Map(buckets.map((b) => [b.month, b]));
@@ -1054,12 +1602,16 @@ export async function loadMonthlyReports(
     if (bucket) bucket.expensesMinor += e.amount_minor;
   }
   for (const a of attendance) {
-    const bucket = byMonth.get(monthOf(a.check_in));
+    const bucket = byMonth.get(monthOf(dayKey(new Date(a.check_in))));
     if (bucket) bucket.visits += 1;
   }
   for (const m of members) {
     const bucket = byMonth.get(monthOf(m.joined_on));
     if (bucket) bucket.newMembers += 1;
+  }
+  for (const r of renewals) {
+    const bucket = byMonth.get(monthOf(dayKey(new Date(r.created_at))));
+    if (bucket) bucket.renewals += 1;
   }
   return buckets;
 }
@@ -1072,11 +1624,11 @@ export async function loadDashboardStats(org: OrgContext): Promise<DashboardStat
   const orgId = org.organization.id;
   const supabase = getSupabase();
   const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const monthStart = `${today.toISOString().slice(0, 7)}-01`;
-  const inSevenDays = new Date(today.getTime() + 7 * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  const todayStr = dayKey(today);
+  const monthStart = `${todayStr.slice(0, 7)}-01`;
+  const inSevenDays = dayKey(new Date(today.getTime() + 7 * 86_400_000));
+  // Timestamps need the instant the local day began, not a bare UTC date.
+  const startOf = (day: string) => new Date(`${day}T00:00:00`).toISOString();
 
   const [
     members,
@@ -1122,7 +1674,7 @@ export async function loadDashboardStats(org: OrgContext): Promise<DashboardStat
       .from("attendance")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId)
-      .gte("check_in", `${todayStr}T00:00:00`),
+      .gte("check_in", startOf(todayStr)),
     selectAll<{ amount_minor: number }>(
       (from, to) =>
         supabase
@@ -1161,7 +1713,7 @@ export async function loadDashboardStats(org: OrgContext): Promise<DashboardStat
       .from("enquiries")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId)
-      .gte("created_at", monthStart),
+      .gte("created_at", startOf(monthStart)),
     supabase
       .from("classes")
       .select("id", { count: "exact", head: true })
@@ -1201,7 +1753,7 @@ export async function listWorkoutPlans(
   let q = getSupabase()
     .from("workout_plans")
     .select(
-      "id, organization_id, name, goal, description, is_archived, created_at, exercises:workout_exercises(count), assignments:member_workout_assignments(status, member:members(first_name, last_name))",
+      "id, organization_id, name, goal, description, is_archived, created_at, exercises:workout_exercises(count), assignments:member_workout_assignments(member_id, status, member:members(first_name, last_name))",
     )
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false });
@@ -1326,7 +1878,7 @@ export async function assignWorkoutPlan(
   // member app would show two "current" plans at once.
   const { error: endError } = await supabase
     .from("member_workout_assignments")
-    .update({ status: "ended", ended_on: new Date().toISOString().slice(0, 10) })
+    .update({ status: "ended", ended_on: dayKey() })
     .eq("organization_id", orgId)
     .eq("member_id", input.member_id)
     .eq("status", "active");
@@ -1337,7 +1889,7 @@ export async function assignWorkoutPlan(
     plan_id: input.plan_id,
     trainer_id: input.trainer_id ?? null,
     assigned_by: userData.user?.id ?? null,
-    effective_from: input.effective_from || new Date().toISOString().slice(0, 10),
+    effective_from: input.effective_from || dayKey(),
     notes: input.notes?.trim() || null,
   });
   throwIf(error, "Could not assign the workout plan");
@@ -1354,7 +1906,7 @@ export async function listDietPlans(
   let q = getSupabase()
     .from("diet_plans")
     .select(
-      "id, organization_id, name, description, target_calories, target_protein_g, target_carbs_g, target_fat_g, is_archived, meals:diet_meals(count), assignments:member_diet_assignments(status, member:members(first_name, last_name))",
+      "id, organization_id, name, description, target_calories, target_protein_g, target_carbs_g, target_fat_g, is_archived, meals:diet_meals(count), assignments:member_diet_assignments(member_id, status, member:members(first_name, last_name))",
     )
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false });
@@ -1475,7 +2027,7 @@ export async function assignDietPlan(
   const { data: userData } = await supabase.auth.getUser();
   const { error: endError } = await supabase
     .from("member_diet_assignments")
-    .update({ status: "ended", ended_on: new Date().toISOString().slice(0, 10) })
+    .update({ status: "ended", ended_on: dayKey() })
     .eq("organization_id", orgId)
     .eq("member_id", input.member_id)
     .eq("status", "active");
@@ -1486,7 +2038,7 @@ export async function assignDietPlan(
     plan_id: input.plan_id,
     trainer_id: input.trainer_id ?? null,
     assigned_by: userData.user?.id ?? null,
-    effective_from: input.effective_from || new Date().toISOString().slice(0, 10),
+    effective_from: input.effective_from || dayKey(),
     notes: input.notes?.trim() || null,
   });
   throwIf(error, "Could not assign the diet plan");
@@ -1532,11 +2084,11 @@ export async function recordMeasurement(
 ): Promise<void> {
   const supabase = getSupabase();
   const { data: userData } = await supabase.auth.getUser();
-  const { error } = await supabase.from("fitness_measurements").upsert(
+  const { data, error } = await supabase.from("fitness_measurements").upsert(
     {
       organization_id: orgId,
       member_id: input.member_id,
-      measured_on: input.measured_on || new Date().toISOString().slice(0, 10),
+      measured_on: input.measured_on || dayKey(),
       weight_kg: input.weight_kg ?? null,
       height_cm: input.height_cm ?? null,
       body_fat_pct: input.body_fat_pct ?? null,
@@ -1549,8 +2101,12 @@ export async function recordMeasurement(
       recorded_by: userData.user?.id ?? null,
     },
     { onConflict: "member_id,measured_on" },
-  );
+  )
+  .select("id");
+  // An upsert blocked by RLS (role without the matching update policy) returns
+  // zero rows without an error, which would otherwise look like success.
   throwIf(error, "Could not save the measurement");
+  if (!data?.length) throw err("Could not save the measurement");
 }
 
 // ---------------------------------------------------------------------------
@@ -1558,24 +2114,24 @@ export async function recordMeasurement(
 // ---------------------------------------------------------------------------
 
 export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
-  const { data, error } = await getSupabase()
-    .from("invoices")
-    .select(
-      "id, organization_id, member_id, membership_id, invoice_number, issued_on, due_on, total_minor, status, notes, member:members(first_name, last_name), payments(amount_minor, status)",
-    )
-    .eq("organization_id", orgId)
-    .order("issued_on", { ascending: false })
-    .limit(200);
-  throwIf(error, "Could not load invoices");
-  return (data ?? []) as unknown as InvoiceListRow[];
+  return selectAll<InvoiceListRow>(
+    (from, to) =>
+      getSupabase()
+        .from("invoices")
+        // Every column, so the list still loads before 0027 adds the GST ones.
+        .select("*, member:members(first_name, last_name), payments(amount_minor, status)")
+        .eq("organization_id", orgId)
+        .order("issued_on", { ascending: false })
+        .order("id")
+        .range(from, to),
+    "Could not load invoices",
+  );
 }
 
-// The invoice number is the only client-supplied identifier in the table and it
-// must be unique per gym. Counting the year's existing rows gives a readable
-// series; the unique constraint is the real guard, so a concurrent create fails
-// loudly instead of overwriting.
-// shortcut: number derives from a count, so a deleted invoice can reuse a
-// number; switch to a per-org counter table if numbering must never repeat.
+// The invoice number must be unique per gym. It comes from a per-gym, per-year
+// counter row taken with FOR UPDATE, so two concurrent creates queue instead of
+// reading the same count. The request id makes a retried create return the first
+// invoice. There is no client-side numbering fallback for the same reason.
 export async function createInvoice(
   orgId: string,
   input: {
@@ -1585,35 +2141,49 @@ export async function createInvoice(
     issued_on?: string;
     due_on?: string;
     notes?: string;
+    request_id?: string;
   },
 ): Promise<Invoice> {
-  const supabase = getSupabase();
-  const { data: userData } = await supabase.auth.getUser();
-  const year = new Date().getFullYear();
-  const prefix = `INV-${year}-`;
-  const { count, error: countError } = await supabase
-    .from("invoices")
-    .select("id", { count: "exact", head: true })
-    .eq("organization_id", orgId)
-    .like("invoice_number", `${prefix}%`);
-  throwIf(countError, "Could not number the invoice");
-  const { data, error } = await supabase
-    .from("invoices")
-    .insert({
-      organization_id: orgId,
-      member_id: input.member_id,
-      membership_id: input.membership_id ?? null,
-      invoice_number: `${prefix}${String((count ?? 0) + 1).padStart(4, "0")}`,
-      issued_on: input.issued_on || new Date().toISOString().slice(0, 10),
-      due_on: input.due_on || null,
-      total_minor: input.total_minor,
-      notes: input.notes?.trim() || null,
-      created_by: userData.user?.id ?? null,
-    })
-    .select("*")
-    .single();
+  const { data, error } = await getSupabase().rpc("create_invoice", {
+    p_organization_id: orgId,
+    p_member_id: input.member_id,
+    p_total_minor: input.total_minor,
+    p_membership_id: input.membership_id ?? null,
+    p_issued_on: input.issued_on || null,
+    p_due_on: input.due_on || null,
+    p_notes: input.notes?.trim() || null,
+    p_request_id: input.request_id ?? null,
+  });
+  if (missingFunction(error)) {
+    throw err(
+      "Raising an invoice needs the transactional invoice function. Migration 0018 has not been applied to this database yet.",
+    );
+  }
   throwIf(error, "Could not create the invoice");
   return data as Invoice;
+}
+
+// Splits the tax out of the existing total, which never changes (0027).
+export async function applyInvoiceGst(
+  invoiceId: string,
+  input: {
+    tax_rate_bp: number;
+    place_of_supply: string | null;
+    customer_gstin: string | null;
+    sac_code: string | null;
+  },
+): Promise<void> {
+  const { error } = await getSupabase().rpc("apply_invoice_gst", {
+    p_invoice_id: invoiceId,
+    p_tax_rate_bp: input.tax_rate_bp,
+    p_place_of_supply: input.place_of_supply,
+    p_customer_gstin: input.customer_gstin,
+    p_sac_code: input.sac_code,
+  });
+  if (missingFunction(error)) {
+    throw err("GST needs migration 0027, which has not been applied to this database yet.");
+  }
+  throwIf(error, "Could not save the GST on this invoice");
 }
 
 // Voiding keeps the row so the numbering series and the audit trail survive.
@@ -1624,13 +2194,18 @@ export async function voidInvoice(invoiceId: string): Promise<void> {
     .eq("id", invoiceId)
     .select("id");
   throwIf(error, "Could not void the invoice");
-  if (!data?.length) throw err("You cannot void this invoice");
+  if (!data?.length) {
+    throw err(
+      "Only an owner, manager or finance can void this invoice, or it no longer exists.",
+    );
+  }
 }
 
 // Owner-only, destructive, and irreversible. Requires migration 0010, which adds
 // the delete policy and the delete_organization RPC. Until it is applied the RPC
 // is absent, so the message names the real cause instead of a generic failure.
 export async function removeWorkspace(orgId: string): Promise<void> {
+  await removeStoredFiles(getSupabase(), orgId);
   const { error } = await getSupabase().rpc("delete_organization", {
     target: orgId,
   });
@@ -1645,4 +2220,35 @@ export async function removeWorkspace(orgId: string): Promise<void> {
     }
     throw err(error.message || "Could not remove the workspace");
   }
+}
+
+// --- End-of-day close (0039) -------------------------------------------------
+
+function throwIfDayClose(error: { code?: string; message: string } | null, fallback: string) {
+  if (missingFunction(error)) {
+    throw err("Closing the day needs migration 0039, which has not been applied to this database yet.");
+  }
+  throwIf(error, fallback);
+}
+
+/** Live totals for a gym-local date (today when omitted) and its saved close, if any. */
+export async function getDayClose(orgId: string, date?: string): Promise<DayCloseSummary> {
+  const { data, error } = await getSupabase().rpc("day_close_summary", {
+    p_organization_id: orgId,
+    p_date: date || null,
+  });
+  throwIfDayClose(error, "Could not load the day's totals");
+  return data as DayCloseSummary;
+}
+
+/** Saves the close once; a retry for the same date returns the saved close. */
+export async function closeDay(orgId: string, date: string, countedCashMinor: number, note: string): Promise<DayClose> {
+  const { data, error } = await getSupabase().rpc("close_day", {
+    p_organization_id: orgId,
+    p_date: date,
+    p_counted_cash_minor: countedCashMinor,
+    p_note: note || null,
+  });
+  throwIfDayClose(error, "Could not close the day");
+  return data as DayClose;
 }

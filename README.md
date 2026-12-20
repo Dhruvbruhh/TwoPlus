@@ -243,10 +243,8 @@ and the document says so where it matters.
   UPI charge.
 - **Messaging:** no SMS or email provider. Invitations, campaigns, notifications
   and reminders say they are not configured instead of pretending to send.
-- **Modules without storage:** Payroll, Marketplace and Community render but
-  have no table behind them. Their create actions say so rather than discarding
-  input. Follow-ups and Access and roles do work, but as views over enquiries
-  and staff rather than as their own records.
+- **Not built:** community chat and a supplier marketplace.
+  Payroll (`0030`) has a page under Finance for the owner and finance roles.
 - **Monitoring:** no error-tracking service is connected. The platform health
   panel reports database reachability and states that monitoring is absent.
 - **Legal:** privacy policy and terms are drafts pending review. Data export and
@@ -263,6 +261,21 @@ and the document says so where it matters.
 - `DESIGN.md`, `PRODUCT.md` — design system and product scope
 - `CHANGELOG.md` — what changed per release
 - `CONTRIBUTING.md` — how to work in this repo
+
+## Documentation
+
+The production docs set:
+
+- `docs/ARCHITECTURE.md` - surfaces, backend and data flows
+- `docs/DATABASE.md` - migrations 0001 to 0037, tenant model, roles
+- `docs/SECURITY.md` - RLS, service-role use, payment boundary, salary privacy
+- `docs/INTEGRATIONS.md` - what is built, what is not, credential names
+- `docs/TESTING.md` - test commands and what each file proves
+- `docs/DEPLOYMENT.md` - short deploy order
+- `docs/KNOWN_LIMITATIONS.md` - gaps on this commit
+- `docs/RELEASE_CHECKLIST.md` - pre-launch checklist
+- `docs/FINAL-LAUNCH-REPORT.md` - this pass, tests and verdict
+- `docs/BREACH-RUNBOOK.md`, `docs/RESTORE-REHEARSAL.md` - incident and restore
 
 ## License
 

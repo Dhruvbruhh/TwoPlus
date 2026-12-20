@@ -19,11 +19,13 @@ export function ClassSchedule({
   busyId,
   onBook,
   onCancel,
+  onWaitlist,
 }: {
   classes: BookableClass[]
   busyId: string | null
   onBook: (id: string) => void
   onCancel: (id: string) => void
+  onWaitlist: (id: string, join: boolean) => void
 }) {
   if (!classes.length) {
     return <p className="mb-empty">No classes are scheduled yet. Check back soon.</p>
@@ -49,6 +51,7 @@ export function ClassSchedule({
               <h3>{c.name}</h3>
               <span className={full && !mine ? "mb-seats is-full" : "mb-seats"}>
                 {c.booked} of {c.capacity} booked
+                {c.my_place ? ` · you are number ${c.my_place} on the waitlist` : ""}
               </span>
             </div>
             {mine ? (
@@ -59,6 +62,24 @@ export function ClassSchedule({
                 onClick={() => onCancel(c.id)}
               >
                 {busy ? "Cancelling…" : "Cancel booking"}
+              </button>
+            ) : c.my_place ? (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => onWaitlist(c.id, false)}
+              >
+                {busy ? "Leaving…" : "Leave waitlist"}
+              </button>
+            ) : full && c.my_place === 0 ? (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => onWaitlist(c.id, true)}
+              >
+                {busy ? "Joining…" : "Join waitlist"}
               </button>
             ) : (
               <button

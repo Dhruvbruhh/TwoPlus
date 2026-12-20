@@ -1,78 +1,113 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../src/lib/auth";
 import { useAsync } from "../../src/lib/useAsync";
 import {
-  bookClass,
-  cancelBooking,
-  getActiveDietPlan,
   getActiveWorkoutPlan,
-  getClassSeats,
-  getMyBookings,
   getRecentSessions,
-  getUpcomingClasses,
+  getRecentSets,
 } from "../../src/lib/data";
-import { clockTime, humanise, shortDate } from "../../src/lib/format";
+import {
+  exercisesFor,
+  MUSCLE_LABEL,
+  musclesWorked,
+  SUGGESTED,
+  type MuscleGroup,
+} from "../../src/lib/muscles";
+import { Body3D } from "../../src/components/Body3D";
+import { VolumeBars } from "../../src/components/charts";
+import {
+  kgToDisplay,
+  roundWeight,
+  topLifts,
+  volumeOf,
+} from "../../src/lib/fitness";
+import { usePrefs } from "../../src/lib/prefs";
+import { humanise, shortDate } from "../../src/lib/format";
 import {
   Button,
   Card,
   Chip,
-  Divider,
   EmptyState,
   Row,
   Screen,
   SectionHeader,
+  Segmented,
   Skeleton,
   T,
 } from "../../src/components/ui";
-import { color, radius, space } from "../../src/lib/theme";
+import { color, HIT, inkCard, radius, space } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
-type Pane = "plan" | "history" | "classes" | "diet";
+type Pane = "plan" | "history" | "muscles";
 
 const PANES: { key: Pane; label: string }[] = [
   { key: "plan", label: "Plan" },
   { key: "history", label: "History" },
-  { key: "classes", label: "Classes" },
-  { key: "diet", label: "Diet" },
+  { key: "muscles", label: "Muscles" },
 ];
 
 /**
- * Train holds everything the coach has assigned plus the member's own record.
- * Four panes rather than four tabs: they are all "training", and a segmented
- * control keeps the bottom bar at five destinations.
+ * Train: the plan the coach assigned, the member's own record, and where the
+ * work went. Classes moved to their own tab and the diet plan to Food.
  */
 export default function TrainScreen() {
   const { member } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { prefs } = usePrefs(member?.id);
+  const imperial = prefs?.units === "lb";
+  const unit = imperial ? "lb" : "kg";
   const [pane, setPane] = useState<Pane>("plan");
-  const [busyClass, setBusyClass] = useState<string | null>(null);
-
+  const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
+  const [pickedFrom, setPickedFrom] = useState<"body" | "list">("body");
   const state = useAsync(
     async () => {
       if (!member) return null;
-      const [plan, diet, sessions, classes, bookings, seats] = await Promise.all([
+      const [plan, sessions, recentSets] = await Promise.all([
         getActiveWorkoutPlan(member.id),
-        getActiveDietPlan(member.id),
         getRecentSessions(member.id, 40),
-        getUpcomingClasses(member.organization_id),
-        getMyBookings(member.id),
-        getClassSeats(),
+        getRecentSets(member.id, 20),
       ]);
-      return { plan, diet, sessions, classes, bookings, seats };
+      return { plan, sessions, recentSets };
     },
     [member?.id, member?.organization_id],
-    "train",
+    member ? `train:${member.id}` : undefined,
+    { refetchOnFocus: true },
   );
 
-  const bookedIds = useMemo(
-    () => new Set((state.data?.bookings ?? []).filter((b) => b.status === "booked").map((b) => b.class_id)),
+  const muscleVol = useMemo(
+    () => musclesWorked(state.data?.recentSets ?? []),
     [state.data],
   );
+
+  // Progress is read from the same sets the rest of Train uses: one series of
+  // bars per completed session (heaviest 8, oldest first), plus the member's
+  // strongest lifts. Today's in-progress session is excluded so a half-logged
+  // workout never looks like a drop.
+  const progress = useMemo(() => {
+    const sets = state.data?.recentSets ?? [];
+    const sessions = state.data?.sessions ?? [];
+    const completed = sessions
+      .filter((s) => s.completed_at != null)
+      .slice(0, 8)
+      .reverse();
+    const points = completed.map((s) => ({
+      label: shortDate(s.performed_on),
+      // Volume is stored in kilograms; the axis reads in the member's unit.
+      value: roundWeight(
+        kgToDisplay(
+          volumeOf(sets.filter((r) => r.session_id === s.id)),
+          imperial,
+        ),
+        imperial,
+      ),
+    }));
+    return { points, lifts: topLifts(sets) };
+  }, [state.data, imperial]);
 
   /** Days in the plan, in the order the coach wrote them. */
   const days = useMemo(() => {
@@ -87,22 +122,17 @@ export default function TrainScreen() {
     return [...map.entries()];
   }, [state.data]);
 
-  async function toggleClass(classId: string) {
-    const booked = bookedIds.has(classId);
-    setBusyClass(classId);
-    try {
-      if (booked) await cancelBooking(classId);
-      else await bookClass(classId);
-      await state.refresh();
-    } catch (e) {
-      Alert.alert(
-        booked ? "Could not cancel" : "Could not book",
-        e instanceof Error ? e.message : "Try again in a moment.",
-      );
-    } finally {
-      setBusyClass(null);
-    }
-  }
+  const panel = muscle ? (
+    <MusclePanel
+      group={muscle}
+      sets={muscleVol.find((m) => m.group === muscle)?.sets ?? 0}
+      done={exercisesFor(muscle, state.data?.recentSets ?? [])}
+      onClose={() => setMuscle(null)}
+      onOpen={(name) =>
+        router.push({ pathname: "/exercise", params: { name } })
+      }
+    />
+  ) : null;
 
   return (
     <Screen
@@ -112,62 +142,63 @@ export default function TrainScreen() {
       }}
       contentStyle={{ paddingBottom: tabBarSpace(insets.bottom) }}
     >
-      <View style={{ paddingTop: space.md }}>
+      <Row style={{ paddingTop: space.md, justifyContent: "space-between" }}>
         <T variant="h1">Train</T>
-        <T variant="small" tone="muted" style={{ marginTop: 2 }}>
-          Everything your coach has set, and everything you have done.
-        </T>
-      </View>
-
-      <Row gap={space.xs} style={{ flexWrap: "wrap" }}>
-        {PANES.map((p) => {
-          const on = pane === p.key;
-          return (
-            <Pressable
-              key={p.key}
-              onPress={() => setPane(p.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={{
-                paddingHorizontal: space.lg,
-                minHeight: 38,
-                justifyContent: "center",
-                borderRadius: radius.pill,
-                backgroundColor: on ? color.accentSoft : color.surfaceRaised,
-                borderWidth: 1,
-                borderColor: on ? "rgba(196,72,95,0.4)" : "transparent",
-              }}
-            >
-              <T variant="smallStrong" tone={on ? "accent" : "muted"}>
-                {p.label}
-              </T>
-            </Pressable>
-          );
-        })}
+        <Button
+          label="Coach"
+          icon="person-outline"
+          variant="secondary"
+          compact
+          onPress={() => router.push("/coach")}
+        />
       </Row>
+
+      <Segmented items={PANES} value={pane} onChange={setPane} />
 
       {state.loading ? (
         <Skeleton height={180} />
       ) : pane === "plan" ? (
         state.data?.plan ? (
           <>
-            <Card>
-              <T variant="h2">{state.data.plan.plan.name}</T>
-              {state.data.plan.plan.goal ? (
-                <Chip label={humanise(state.data.plan.plan.goal)} tone="accent" />
-              ) : null}
+            <View
+              style={{
+                ...inkCard,
+                borderRadius: radius.lg,
+                borderCurve: "continuous",
+                padding: space.xl,
+                gap: space.xs,
+              }}
+            >
+              <T variant="caption" tone="onInkMuted">
+                {[
+                  state.data.plan.plan.goal
+                    ? humanise(state.data.plan.plan.goal)
+                    : null,
+                  `${state.data.plan.exercises.length} exercises`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </T>
+              <T variant="h2" tone="onInk">
+                {state.data.plan.plan.name}
+              </T>
               {state.data.plan.plan.description ? (
-                <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
+                <T
+                  variant="small"
+                  tone="onInkMuted"
+                  style={{ marginTop: space.xs }}
+                >
                   {state.data.plan.plan.description}
                 </T>
               ) : null}
               <Button
                 label="Start workout"
                 icon="play"
+                variant="volt"
                 onPress={() => router.push("/workout")}
                 style={{ marginTop: space.lg }}
               />
-            </Card>
+            </View>
 
             {days.map(([day, exercises]) => (
               <View key={day} style={{ gap: space.sm }}>
@@ -175,22 +206,37 @@ export default function TrainScreen() {
                 {exercises.map((ex) => (
                   <Card key={ex.id}>
                     <Row style={{ justifyContent: "space-between" }}>
-                      <T variant="bodyStrong" style={{ flex: 1, paddingRight: space.sm }}>
+                      <T
+                        variant="bodyStrong"
+                        numberOfLines={2}
+                        style={{ flex: 1, paddingRight: space.sm }}
+                      >
                         {ex.exercise_name}
                       </T>
                       <T variant="small" tone="muted">
-                        {[ex.sets ? `${ex.sets} sets` : null, ex.reps ? `${ex.reps} reps` : null]
+                        {[
+                          ex.sets ? `${ex.sets} sets` : null,
+                          ex.reps ? `${ex.reps} reps` : null,
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </T>
                     </Row>
                     {ex.rest_seconds ? (
-                      <T variant="caption" tone="faint" style={{ marginTop: 4 }}>
+                      <T
+                        variant="caption"
+                        tone="faint"
+                        style={{ marginTop: 4 }}
+                      >
                         Rest {ex.rest_seconds}s
                       </T>
                     ) : null}
                     {ex.instructions ? (
-                      <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
+                      <T
+                        variant="small"
+                        tone="muted"
+                        style={{ marginTop: space.sm }}
+                      >
                         {ex.instructions}
                       </T>
                     ) : null}
@@ -203,169 +249,324 @@ export default function TrainScreen() {
           <EmptyState
             icon="barbell-outline"
             title="No plan yet"
-            body="Your coach has not assigned a workout plan. Pull down to check again."
+            body="Your coach has not assigned a workout plan yet. Until then, a class or a run still counts toward your week."
+            action="Book a class"
+            onAction={() => router.push("/classes")}
+            secondary="Log a run"
+            onSecondary={() => router.push("/run")}
           />
         )
       ) : pane === "history" ? (
         state.data?.sessions.length ? (
-          state.data.sessions.map((s) => (
-            <Card key={s.id}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <View style={{ flex: 1 }}>
-                  <T variant="bodyStrong">{shortDate(s.performed_on)}</T>
-                  <T variant="small" tone="muted" style={{ marginTop: 2 }}>
-                    {[
-                      s.duration_minutes ? `${s.duration_minutes} min` : null,
-                      s.completed_at ? "completed" : "in progress",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+          <>
+            {progress.points.length > 1 ? (
+              <Card>
+                <Row
+                  style={{
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
+                  }}
+                >
+                  <T variant="bodyStrong">Volume</T>
+                  <T variant="caption" tone="faint">
+                    reps × weight
                   </T>
+                </Row>
+                <View style={{ marginTop: space.md }}>
+                  <VolumeBars points={progress.points} unit={unit} />
                 </View>
-                {s.completed_at ? (
-                  <Chip label="Done" tone="success" icon="checkmark" />
-                ) : (
-                  <Chip label="Open" tone="warning" />
-                )}
-              </Row>
-              {s.note ? (
-                <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
-                  {s.note}
+                <T
+                  variant="caption"
+                  tone="faint"
+                  style={{ marginTop: space.sm }}
+                >
+                  Total load per completed session, most recent on the right.
                 </T>
-              ) : null}
-            </Card>
-          ))
+              </Card>
+            ) : null}
+
+            {progress.lifts.length ? (
+              <Card>
+                <T variant="bodyStrong">Strongest lifts</T>
+                <T variant="caption" tone="faint" style={{ marginTop: 2 }}>
+                  Best estimated one-rep max from your logged sets.
+                </T>
+                <View style={{ marginTop: space.md, gap: space.sm }}>
+                  {progress.lifts.map((l) => (
+                    <Row
+                      key={l.exercise}
+                      style={{
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <T
+                        variant="small"
+                        numberOfLines={1}
+                        style={{ flex: 1, paddingRight: space.sm }}
+                      >
+                        {l.exercise}
+                      </T>
+                      <T
+                        variant="smallStrong"
+                        style={{ fontVariant: ["tabular-nums"] }}
+                      >
+                        {roundWeight(
+                          kgToDisplay(l.bestOneRm, imperial),
+                          imperial,
+                        )}{" "}
+                        {unit}
+                      </T>
+                    </Row>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+
+            <SectionHeader
+              title="Sessions"
+              action="Import"
+              onAction={() => router.push("/import")}
+            />
+            {state.data.sessions.map((s) => {
+              const sets = (state.data?.recentSets ?? []).filter(
+                (r) => r.session_id === s.id,
+              );
+              const volume = volumeOf(sets);
+              return (
+                <Card key={s.id}>
+                  <Row style={{ justifyContent: "space-between" }}>
+                    <View style={{ flex: 1 }}>
+                      <T variant="bodyStrong">{shortDate(s.performed_on)}</T>
+                      <T variant="small" tone="muted" style={{ marginTop: 2 }}>
+                        {[
+                          s.duration_minutes
+                            ? `${s.duration_minutes} min`
+                            : null,
+                          sets.length
+                            ? `${sets.length} ${sets.length === 1 ? "set" : "sets"}`
+                            : null,
+                          volume > 0
+                            ? `${Math.round(roundWeight(kgToDisplay(volume, imperial), imperial)).toLocaleString()} ${unit} moved`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") ||
+                          (s.completed_at ? "completed" : "in progress")}
+                      </T>
+                    </View>
+                    {s.completed_at ? (
+                      <Chip label="Done" tone="success" icon="checkmark" />
+                    ) : (
+                      <Chip label="Open" tone="warning" />
+                    )}
+                  </Row>
+                  {s.note ? (
+                    <T
+                      variant="small"
+                      tone="muted"
+                      style={{ marginTop: space.sm }}
+                    >
+                      {s.note}
+                    </T>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </>
         ) : (
           <EmptyState
             icon="time-outline"
             title="No sessions yet"
-            body="Your first logged workout will show up here with its duration and notes."
+            body="Your first logged workout will show up here with its duration, volume and notes."
           />
         )
-      ) : pane === "classes" ? (
-        state.data?.classes.length ? (
-          state.data.classes.map((c) => {
-            const booked = bookedIds.has(c.id);
-            const taken = state.data?.seats.get(c.id) ?? 0;
-            const full = c.capacity != null && taken >= c.capacity && !booked;
-            return (
-              <Card key={c.id}>
-                <Row style={{ justifyContent: "space-between" }}>
-                  <View style={{ flex: 1, paddingRight: space.sm }}>
-                    <T variant="bodyStrong">{c.name}</T>
-                    <T variant="small" tone="muted" style={{ marginTop: 2 }}>
-                      {shortDate(c.starts_at)} · {clockTime(c.starts_at)}
-                      {c.duration_minutes ? ` · ${c.duration_minutes} min` : ""}
+      ) : muscleVol.length ? (
+        <Card>
+          <T variant="h2">Last 20 sessions</T>
+          <T variant="small" tone="muted" style={{ marginTop: 2 }}>
+            Where your training volume went. Brighter means more work.
+          </T>
+          <View style={{ marginTop: space.lg }}>
+            <Body3D
+              volumes={muscleVol}
+              selected={muscle}
+              onSelect={(g) => {
+                setPickedFrom("body");
+                setMuscle(g);
+              }}
+            />
+          </View>
+          {muscle && pickedFrom === "body" ? panel : null}
+          <View style={{ marginTop: space.lg }}>
+            {(Object.keys(MUSCLE_LABEL) as MuscleGroup[]).map((g) => {
+              const sets = muscleVol.find((m) => m.group === g)?.sets ?? 0;
+              const on = g === muscle;
+              return (
+                <React.Fragment key={g}>
+                  <Pressable
+                    onPress={() => {
+                      setPickedFrom("list");
+                      setMuscle(on ? null : g);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${MUSCLE_LABEL[g]}, ${sets ? `${sets} ${sets === 1 ? "set" : "sets"}` : "not trained"}. Show exercises.`}
+                    style={{
+                      minHeight: HIT,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      paddingHorizontal: space.sm,
+                      borderRadius: radius.md,
+                      backgroundColor: on ? color.accentSoft : "transparent",
+                    }}
+                  >
+                    <T
+                      variant="small"
+                      style={on ? { fontWeight: "600" } : undefined}
+                    >
+                      {MUSCLE_LABEL[g]}
                     </T>
-                    {c.capacity != null ? (
-                      <T variant="caption" tone="faint" style={{ marginTop: 4 }}>
-                        {taken} of {c.capacity} booked
+                    <Row gap={space.xs}>
+                      <T variant="small" tone={sets ? "muted" : "faint"}>
+                        {sets
+                          ? `${sets} ${sets === 1 ? "set" : "sets"}`
+                          : "Not trained"}
                       </T>
-                    ) : null}
-                  </View>
-                  {booked ? <Chip label="Booked" tone="success" /> : null}
-                </Row>
-                <Button
-                  label={booked ? "Cancel booking" : full ? "Class full" : "Book a spot"}
-                  variant={booked ? "secondary" : "primary"}
-                  compact
-                  disabled={full}
-                  loading={busyClass === c.id}
-                  onPress={() => toggleClass(c.id)}
-                  style={{ marginTop: space.md }}
-                />
-              </Card>
-            );
-          })
-        ) : (
-          <EmptyState
-            icon="calendar-outline"
-            title="No upcoming classes"
-            body="When your gym schedules a class it will appear here, and you can book it in one tap."
-          />
-        )
-      ) : state.data?.diet ? (
-        <>
-          <Card>
-            <Row style={{ justifyContent: "space-between" }}>
-              <T variant="h2" style={{ flex: 1 }}>
-                {state.data.diet.plan.name}
-              </T>
-              <Ionicons name="nutrition-outline" size={20} color={color.accentText} />
-            </Row>
-            {state.data.diet.plan.description ? (
-              <T variant="small" tone="muted" style={{ marginTop: space.sm }}>
-                {state.data.diet.plan.description}
-              </T>
-            ) : null}
-            {state.data.diet.plan.target_calories ? (
-              <Row gap={space.lg} style={{ marginTop: space.lg }}>
-                {[
-                  { label: "KCAL", v: state.data.diet.plan.target_calories },
-                  { label: "PROTEIN", v: state.data.diet.plan.target_protein_g },
-                  { label: "CARBS", v: state.data.diet.plan.target_carbs_g },
-                  { label: "FAT", v: state.data.diet.plan.target_fat_g },
-                ]
-                  .filter((x) => x.v)
-                  .map((x) => (
-                    <View key={x.label} style={{ flex: 1 }}>
-                      <T variant="caption" tone="faint">
-                        {x.label}
-                      </T>
-                      <T variant="bodyStrong">{x.v}g</T>
-                    </View>
-                  ))}
-              </Row>
-            ) : null}
-          </Card>
-
-          {state.data.diet.meals.map((meal) => (
-            <Card key={meal.id}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <T variant="bodyStrong">{meal.name}</T>
-                {meal.timing ? <Chip label={humanise(meal.timing)} tone="surface" /> : null}
-              </Row>
-              <View style={{ marginTop: space.md, gap: space.sm }}>
-                {meal.diet_meal_items.map((item, i) => (
-                  <View key={item.id}>
-                    {i > 0 ? <Divider /> : null}
-                    <Row style={{ justifyContent: "space-between", paddingTop: i > 0 ? space.sm : 0 }}>
-                      <T variant="small" style={{ flex: 1, paddingRight: space.sm }}>
-                        {item.food_item}
-                      </T>
-                      {item.portion ? (
-                        <T variant="small" tone="muted">
-                          {item.portion}
-                        </T>
-                      ) : null}
+                      <Ionicons
+                        name={on ? "chevron-down" : "chevron-forward"}
+                        size={16}
+                        color={color.textFaint}
+                      />
                     </Row>
-                  </View>
-                ))}
-              </View>
-              {meal.coach_notes ? (
-                <T variant="caption" tone="faint" style={{ marginTop: space.md }}>
-                  {meal.coach_notes}
-                </T>
-              ) : null}
-            </Card>
-          ))}
-        </>
+                  </Pressable>
+                  {/* Picked from the list: open under the row, where the eye already is. */}
+                  {on && pickedFrom === "list" ? panel : null}
+                </React.Fragment>
+              );
+            })}
+          </View>
+        </Card>
       ) : (
         <EmptyState
-          icon="nutrition-outline"
-          title="No diet plan yet"
-          body="A nutrition plan from your coach will show up here with goals and meals."
+          icon="body-outline"
+          title="No muscle data yet"
+          body="Log some workouts and this maps which muscle groups you have trained."
         />
       )}
 
       {state.error ? (
         <Card>
-          <T variant="small" tone="warning">
+          <T variant="small" tone="warning" accessibilityLiveRegion="polite">
             {state.error}
           </T>
-          <Button label="Try again" variant="secondary" compact onPress={state.reload} style={{ marginTop: space.md }} />
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            onPress={state.reload}
+            style={{ marginTop: space.md }}
+          />
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+/** Exercises for the tapped muscle: what the member did, then standard picks. */
+function MusclePanel({
+  group,
+  sets,
+  done,
+  onClose,
+  onOpen,
+}: {
+  group: MuscleGroup;
+  sets: number;
+  done: { name: string; sets: number }[];
+  onClose: () => void;
+  onOpen: (name: string) => void;
+}) {
+  const doneNames = new Set(done.map((d) => d.name.toLowerCase()));
+  const picks = SUGGESTED[group].filter((n) => !doneNames.has(n.toLowerCase()));
+  const item = (name: string, note: string) => (
+    <Pressable
+      key={name}
+      onPress={() => onOpen(name)}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${note}. Open exercise.`}
+      style={{
+        minHeight: HIT,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: space.md,
+      }}
+    >
+      <T variant="body" style={{ flex: 1 }}>
+        {name}
+      </T>
+      <Row gap={space.xs}>
+        <T variant="small" tone="muted">
+          {note}
+        </T>
+        <Ionicons name="chevron-forward" size={16} color={color.textFaint} />
+      </Row>
+    </Pressable>
+  );
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{
+        marginTop: space.lg,
+        padding: space.lg,
+        borderRadius: radius.lg,
+        backgroundColor: color.sunken,
+      }}
+    >
+      <Row style={{ justifyContent: "space-between" }}>
+        <View style={{ flex: 1 }}>
+          <T variant="h3">{MUSCLE_LABEL[group]}</T>
+          <T variant="small" tone="muted">
+            {sets
+              ? `${sets} ${sets === 1 ? "set" : "sets"} in your last 20 sessions`
+              : "Not trained in your last 20 sessions"}
+          </T>
+        </View>
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Close muscle details"
+          style={{
+            width: HIT,
+            height: HIT,
+            alignItems: "flex-end",
+            justifyContent: "center",
+          }}
+        >
+          <Ionicons name="close" size={22} color={color.textMuted} />
+        </Pressable>
+      </Row>
+      {done.length ? (
+        <View style={{ marginTop: space.md }}>
+          <T variant="caption" tone="faint">
+            Your exercises
+          </T>
+          {done.map((d) =>
+            item(d.name, `${d.sets} ${d.sets === 1 ? "set" : "sets"}`),
+          )}
+        </View>
+      ) : null}
+      {picks.length ? (
+        <View style={{ marginTop: space.md }}>
+          <T variant="caption" tone="faint">
+            {done.length ? "Also works it" : "Exercises that work it"}
+          </T>
+          {picks.map((n) => item(n, "Try"))}
+        </View>
+      ) : null}
+    </View>
   );
 }

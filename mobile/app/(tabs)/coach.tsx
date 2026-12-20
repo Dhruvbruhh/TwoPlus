@@ -16,6 +16,7 @@ import {
 import { humanise, initials, shortDate, streakFrom } from "../../src/lib/format";
 import { coachInsights } from "../../src/lib/insights";
 import {
+  BackButton,
   Button,
   Card,
   Chip,
@@ -55,7 +56,7 @@ export default function CoachScreen() {
       return { trainer, plan, diet, measurements, sessions, attendance };
     },
     [member?.id, member?.trainer_id],
-    "coach",
+    member ? `coach:${member.id}` : undefined,
   );
 
   const latest = state.data?.measurements[0] ?? null;
@@ -79,19 +80,33 @@ export default function CoachScreen() {
       }}
       contentStyle={{ paddingBottom: tabBarSpace(insets.bottom) }}
     >
-      <View style={{ paddingTop: space.md }}>
+      <View style={{ paddingTop: space.sm }}>
+        <BackButton label="Train" />
         <T variant="h1">Coach</T>
         <T variant="small" tone="muted" style={{ marginTop: 2 }}>
           Who is looking after your training, and what they have set.
         </T>
       </View>
 
+      {/* A saved copy is readable offline, but say so before the member acts on it. */}
+      {state.error && state.data ? (
+        <Card>
+          <Row gap={space.sm}>
+            <Ionicons name="cloud-offline-outline" size={18} color={color.warning} />
+            <T variant="small" tone="warning" style={{ flex: 1 }} accessibilityLiveRegion="polite">
+              {state.error}
+            </T>
+          </Row>
+          <Button label="Try again" variant="secondary" compact onPress={state.reload} style={{ marginTop: space.md }} />
+        </Card>
+      ) : null}
+
       {/* Insights: honest math from the member's own records, shown to
           everyone whether or not a trainer is assigned. */}
       {insights.length ? (
         <Card>
           <T variant="caption" tone="faint">
-            THIS WEEK
+            This week
           </T>
           <View style={{ marginTop: space.md, gap: space.md }}>
             {insights.map((i) => (
@@ -103,6 +118,18 @@ export default function CoachScreen() {
               </Row>
             ))}
           </View>
+        </Card>
+      ) : !state.loading && state.data ? (
+        // Nothing to say is a real answer, so it is stated rather than left as
+        // a gap: the member knows the card is waiting on their own records.
+        <Card>
+          <Row gap={space.sm}>
+            <Ionicons name="analytics-outline" size={17} color={color.textMuted} />
+            <T variant="small" tone="muted" style={{ flex: 1 }}>
+              Not enough data yet. Log a couple of workouts or a weight check-in and this becomes a
+              short read on your week.
+            </T>
+          </Row>
         </Card>
       ) : null}
 
@@ -228,17 +255,26 @@ export default function CoachScreen() {
             </>
           ) : (
             <EmptyState
+              compact
               icon="body-outline"
               title="No measurements yet"
               body="Your coach records measurements at check-ins. They will show up here as trend data."
             />
           )}
         </>
-      ) : (
+      ) : state.data ? (
         <EmptyState
           icon="person-outline"
           title="No coach assigned"
-          body="Your gym has not assigned a trainer to your profile yet. Ask the front desk and it will appear here."
+          body="Your gym has not assigned a trainer to your profile yet. Ask at the front desk and they will appear here, with the plan and diet they set."
+        />
+      ) : (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Could not load your coach"
+          body={state.error ?? "The connection dropped before your coach's details arrived."}
+          action="Try again"
+          onAction={state.reload}
         />
       )}
     </Screen>

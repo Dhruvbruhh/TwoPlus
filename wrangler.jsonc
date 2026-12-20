@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gymos",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-29",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Workers AI for the member assistant (worker/assistant.js).
+  "ai": { "binding": "AI" },
+  // 10 assistant messages per member per minute.
+  "ratelimits": [{ "name": "ASSISTANT_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "twoplus.fit/*", "zone_name": "twoplus.fit" },
+    { "pattern": "www.twoplus.fit/*", "zone_name": "twoplus.fit" }
+  ]
+}

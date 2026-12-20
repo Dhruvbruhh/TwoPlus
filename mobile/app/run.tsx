@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, Share, Text, View } from "react-native";
+import { Alert, BackHandler, Linking, Pressable, Share, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,8 +7,8 @@ import * as Location from "expo-location";
 import { useAuth } from "../src/lib/auth";
 import { saveRun } from "../src/lib/data";
 import { formatClock, formatPaceShort, runNote, totalKm, type Point } from "../src/lib/run";
-import { Button, T } from "../src/components/ui";
-import { color, radius, space } from "../src/lib/theme";
+import { Backdrop, Button, Row, T } from "../src/components/ui";
+import { color, font, radius, space, themed, type } from "../src/lib/theme";
 
 /**
  * GPS run tracker.
@@ -26,13 +26,20 @@ export default function RunScreen() {
   const [seconds, setSeconds] = useState(0);
   const [points, setPoints] = useState<Point[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error` so the fix (a system settings trip) can be offered
+  // as an action rather than buried in the message.
+  const [denied, setDenied] = useState(false);
   const watchRef = useRef<Location.LocationSubscription | null>(null);
   const secondsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Part of the saved note, so a retry after a lost response is recognised.
+  const startedRef = useRef<Date | null>(null);
 
   const stopWatch = useCallback(() => {
     watchRef.current?.remove();
     watchRef.current = null;
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
   }, []);
 
   useEffect(() => stopWatch, [stopWatch]);
@@ -44,12 +51,19 @@ export default function RunScreen() {
 
   const start = useCallback(async () => {
     setError(null);
+    setDenied(false);
     const perm = await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) {
-      setError("Location permission is needed to track your run.");
+      setDenied(true);
+      setError(
+        perm.canAskAgain
+          ? "Location permission is needed to track your run. Allow it when the phone asks, then try again."
+          : "Location permission is off for TwoPlus. Turn it on in system settings, then come back and start the run.",
+      );
       return;
     }
     setStatus("tracking");
+    startedRef.current = new Date();
     setSeconds(0);
     setPoints([]);
     secondsRef.current = 0;
@@ -70,6 +84,10 @@ export default function RunScreen() {
     timerRef.current = null;
   }, []);
 
+  // stopWatch clears both the location watch and the 1-second tick; clearTimer
+  // is kept separate so stop() can halt the timer before the save attempt
+  // without giving up GPS updates it no longer needs anyway.
+
   const stop = useCallback(async () => {
     clearTimer();
     stopWatch();
@@ -87,14 +105,32 @@ export default function RunScreen() {
         memberId: member.id,
         organizationId: member.organization_id,
         durationMinutes: Math.round(secs / 60),
-        note: runNote(km, secs),
+        note: `${runNote(km, secs)} · started ${(startedRef.current ?? new Date()).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`,
       });
       setStatus("saved");
     } catch (e) {
+      // The route stays in memory, so the Finish button is also a retry.
       setStatus("tracking");
-      setError(e instanceof Error ? e.message : "Could not save the run.");
+      setError(
+        e instanceof Error
+          ? `${e.message} Your run is still here — tap Finish run to try saving again.`
+          : "Could not save the run. Tap Finish run to try again.",
+      );
     }
   }, [clearTimer, member, points, stopWatch]);
+
+  // Android back while tracking would silently drop the run: ask first.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (status !== "tracking") return false;
+      Alert.alert("Stop tracking?", "Leaving now discards this run. Use Stop to save it.", [
+        { text: "Keep running", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: () => { stopWatch(); router.back(); } },
+      ]);
+      return true;
+    });
+    return () => sub.remove();
+  }, [status, stopWatch, router]);
 
   const km = useMemo(() => totalKm(points), [points]);
   const pace = formatPaceShort(km, seconds);
@@ -102,6 +138,7 @@ export default function RunScreen() {
   if (status === "saved") {
     return (
       <View style={[s.wrap, { paddingTop: insets.top + space.huge }]}>
+        <Backdrop />
         <View style={s.badge}>
           <Ionicons name="checkmark" size={34} color={color.success} />
         </View>
@@ -128,6 +165,8 @@ export default function RunScreen() {
           }
           hitSlop={12}
           accessibilityRole="button"
+          accessibilityLabel="Share this run"
+          style={{ minHeight: 44, justifyContent: "center" }}
         >
           <T variant="small" tone="muted" style={{ marginTop: space.md }}>
             Share this run
@@ -139,14 +178,15 @@ export default function RunScreen() {
 
   return (
     <View style={[s.wrap, { paddingTop: insets.top + space.huge }]}>
+      <Backdrop />
       <T variant="caption" tone="faint">
-        {status === "tracking" ? "TRACKING" : "OUTDOOR RUN"}
+        {status === "tracking" ? "Tracking" : "Outdoor run"}
       </T>
       <Text style={s.clock}>{formatClock(seconds)}</Text>
       <View style={s.stats}>
         <View style={s.stat}>
           <T variant="caption" tone="faint">
-            DISTANCE
+            Distance
           </T>
           <Text style={s.statValue}>{km.toFixed(2)}</Text>
           <T variant="caption" tone="faint">
@@ -155,7 +195,7 @@ export default function RunScreen() {
         </View>
         <View style={s.stat}>
           <T variant="caption" tone="faint">
-            PACE
+            Pace
           </T>
           <Text style={s.statValue}>{pace ? pace.split(" /km")[0] : "—"}</Text>
           <T variant="caption" tone="faint">
@@ -172,6 +212,26 @@ export default function RunScreen() {
           </T>
         </View>
       ) : null}
+      {/* Denial is recoverable: offer the two routes out of it inline. */}
+      {denied ? (
+        <Row gap={space.sm} style={{ alignSelf: "stretch" }}>
+          <Button
+            label="Open settings"
+            icon="settings-outline"
+            variant="secondary"
+            compact
+            onPress={() => void Linking.openSettings()}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            onPress={() => void start()}
+            style={{ flex: 1 }}
+          />
+        </Row>
+      ) : null}
 
       {status === "tracking" ? (
         <Button label="Finish run" icon="stop" variant="danger" onPress={() => void stop()} style={s.action} />
@@ -179,7 +239,13 @@ export default function RunScreen() {
         <Button label="Start run" icon="play" onPress={() => void start()} style={s.action} />
       )}
       {status === "idle" ? (
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Leave the run tracker"
+          style={{ minHeight: 44, justifyContent: "center" }}
+        >
           <T variant="small" tone="muted" style={{ marginTop: space.lg }}>
             Back
           </T>
@@ -192,7 +258,7 @@ export default function RunScreen() {
   );
 }
 
-const s = {
+const s = themed(() => ({
   wrap: {
     flex: 1,
     backgroundColor: color.canvas,
@@ -201,8 +267,8 @@ const s = {
     gap: space.md,
   },
   clock: {
-    ...{ fontSize: 76, lineHeight: 84, fontWeight: "700" as const, letterSpacing: -2 },
-    fontFamily: "Inter_700Bold",
+    ...type.timer,
+    fontFamily: font.bold,
     color: color.text,
     fontVariant: ["tabular-nums" as const],
   },
@@ -213,10 +279,8 @@ const s = {
   },
   stat: { alignItems: "center" as const, gap: 2 },
   statValue: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: "700" as const,
-    fontFamily: "Inter_700Bold",
+    ...type.h1,
+    fontFamily: font.bold,
     color: color.text,
     fontVariant: ["tabular-nums" as const],
   },
@@ -239,4 +303,4 @@ const s = {
     alignSelf: "stretch" as const,
   },
   action: { alignSelf: "stretch" as const, marginTop: space.xl },
-};
+}));

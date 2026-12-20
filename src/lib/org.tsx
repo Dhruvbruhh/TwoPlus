@@ -7,6 +7,7 @@
 } from "react";
 import { getSupabase } from "./supabase";
 import { useAuth } from "./auth";
+import { demoOrganization, isDemo } from "./demo";
 import type { OrgContext, OrgRole, OrganizationStatus } from "./types";
 
 type OrgState = {
@@ -27,12 +28,19 @@ const OrgContext = createContext<OrgState>({
 // RLS already scopes every query; this just resolves the context once.
 export function OrgProvider({ children }: { children: ReactNode }) {
   const { session, loading: authLoading } = useAuth();
-  const [org, setOrg] = useState<OrgContext | null>(null);
-  const [loading, setLoading] = useState(true);
+  const demo = isDemo();
+  const [org, setOrg] = useState<OrgContext | null>(demo ? demoOrganization() : null);
+  const [loading, setLoading] = useState(!demo);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
+    if (isDemo()) {
+      setOrg(demoOrganization());
+      setError(null);
+      setLoading(false);
+      return;
+    }
     // Auth resolves after the first paint. Treat that gap as loading rather than
     // signed-out, or a hard load of a deep link bounces through /onboarding and
     // lands on the default module.

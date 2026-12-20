@@ -491,3 +491,22 @@
     width: 100%;
   }
 }
+
+/* Phones and small tablets: a 16px control stops iOS zooming the page on focus,
+   and every button clears the 44px tap target. Text links inside a sentence
+   keep their small hit area. */
+@media (max-width: 640px) {
+  .mb-signout,
+  .mb-primary,
+  .mb-data-actions .btn,
+  button.mb-link {
+    min-height: 44px;
+  }
+
+  .mb-main input,
+  .mb-main select,
+  .mb-main textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

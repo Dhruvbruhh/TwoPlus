@@ -3,10 +3,21 @@ import gsap from "gsap"
 import { Icon } from "./icons"
 import { Avatar, Badge, Button, Input, Select, Stats, Title } from "@/components/kit"
 import { SummaryBoard } from "@/components/SummaryBoard"
+import { CoachHome } from "@/components/CoachHome"
 import { MemberCard, MemberCardSkeleton } from "@/components/MemberCard"
 import { HoldButton } from "@/components/HoldButton"
+import { ClassWaitlist } from "@/components/ClassWaitlist"
+import { LeadFunnel, LeadHistory } from "@/components/Leads"
+import { dueAt } from "@/lib/funnel"
+import { GstSettings, InvoiceBill, PlanGstFields } from "@/components/Gst"
+import { Payroll } from "@/components/Payroll"
+import { DayClose } from "@/components/DayClose"
+import { planGst } from "@/lib/gst"
 import { useNavigate, useParams } from "react-router-dom"
 import { FloatingDock } from "@/components/ui/floating-dock"
+import { MobileTabBar } from "@/components/MobileTabBar"
+import { HereNow, MemberPicker, MethodPicker } from "@/components/FrontDesk"
+import { memberMatches } from "@/lib/member-search"
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar"
 import RubberSegment from "@/components/ui/RubberSegment"
 import BellToggle from "@/components/ui/BellToggle"
@@ -23,9 +34,20 @@ import {
   itemByLabel,
   pathFor,
 } from "@/lib/navigation"
+import { parseMemberCsv, phoneKey, rejectedRowsCsv, type MemberImportRow } from "@/lib/member-import"
 import { useAuth } from "@/lib/auth"
 import { useOrg } from "@/lib/org"
 import { usePlatformAdmin } from "@/lib/use-platform-admin"
+import { canAccess, canOpenModule } from "@/lib/access"
+import {
+  buildAttention,
+  lastVisitMap,
+  type AttentionItem,
+} from "@/lib/attention"
+import { receiptMessage, reminderMessage, waLink } from "@/lib/whatsapp"
+import { PAYMENT_METHODS } from "@/lib/payment-methods"
+import { onlinePaymentsEnabled } from "@/lib/pay-online"
+import { demoRole, exitDemo, isDemo } from "@/lib/demo"
 import {
   DEFAULT_THEME,
   applyTheme,
@@ -33,9 +55,10 @@ import {
   type ThemeMode,
   type WorkspaceTheme,
 } from "@/lib/theme"
-import * as api from "@/lib/api"
+import { api } from "@/lib/data"
 import {
   ageFromDob,
+  dayKey,
   daysUntil,
   formatDate,
   formatMoney,
@@ -48,6 +71,7 @@ import {
   type FitnessMeasurement,
   type GymClass,
   type InvoiceListRow,
+  type WaitlistRow,
   type MembershipPlan,
   type MembershipRenewal,
   type MemberInternalNote,
@@ -57,9 +81,25 @@ import {
   type Payment,
   type PaymentMethod,
   type ReportMonth,
+  type StaffInvite,
   type StaffMember,
   type WorkoutPlanListRow,
 } from "@/lib/types"
+import {
+  DIET_PREFS,
+  GOALS,
+  dietPrefLabel,
+  goalLabel,
+  mealFor,
+  type DietPref,
+} from "@/lib/goal-presets"
+import {
+  AGE_BANDS,
+  HEALTH_FLAGS,
+  applySafety,
+  assessSafety,
+  avoidedReason,
+} from "@/lib/safety-rules"
 
 const descriptions: Record<string, string> = {
   "Workspace manual":
@@ -67,12 +107,11 @@ const descriptions: Record<string, string> = {
   Members: "A little more personal. Manage every member, all in one place.",
   Overview: "Your gym at a glance. Here’s what’s happening today.",
   Reports: "Every month side by side, straight from your records.",
-  Community: "Keep your members connected, in and out of the gym.",
   Memberships: "Flexible plans that grow with your members.",
   Payments: "Every payment, receipt, and outstanding balance in one place.",
   "Trainers & staff": "The people who keep your gym moving.",
-  Payroll: "Stay on top of salaries, commissions, and incentives.",
-  Marketplace: "Equip your next chapter. Sourced for gym owners.",
+  Payroll: "Monthly salaries, from draft to paid.",
+  "Close day": "Count the cash drawer and check it against what was recorded today.",
   Settings: "Make this workspace feel like your gym, not a template.",
 }
 type Member = {
@@ -85,10 +124,158 @@ type Member = {
   joined: string
   expires: string
   due: string
+  dueMinor?: number
+  expiresISO?: string
+  joinedISO?: string
+  trainerId?: string
   trainer: string
   memberId?: string
   membershipId?: string
   photo?: string
+  dob?: string
+  guardianName?: string
+  guardianPhone?: string
+  guardianConsentAt?: string
+  goal?: string
+  healthFlags?: string[]
+  clearanceDate?: string
+  dietPreference?: string
+}
+
+/**
+ * Under-18 members need a parent or guardian's consent before their data is
+ * processed (DPDP Act s.9). Returns the fields to save, or null for an adult
+ * or an unknown age; throws if a minor's guardian details are incomplete.
+ */
+function guardianPatch(data: FormData, dob: string, prevConsentAt?: string) {
+  const age = ageFromDob(dob || null)
+  if (age === null || age >= 18) return null
+  const name = String(data.get("guardian_name") || "").trim()
+  const phone = String(data.get("guardian_phone") || "").trim()
+  if (!name || !phone || data.get("guardian_consent") !== "on") {
+    throw new Error(
+      "This member is under 18. Enter a parent or guardian's name and phone, and confirm they agreed, before saving.",
+    )
+  }
+  return {
+    guardian_name: name,
+    guardian_phone: phone,
+    guardian_consent_at: prevConsentAt || new Date().toISOString(),
+  }
+}
+
+/** Shown only while the date of birth makes the member under 18. */
+function GuardianFields({ dob, member }: { dob: string; member?: Member | null }) {
+  const age = ageFromDob(dob || null)
+  if (age === null || age >= 18) return null
+  return (
+    <fieldset className="guardian-fields">
+      <legend>Under 18: parent or guardian consent</legend>
+      <p className="muted">
+        The law needs a parent or guardian's consent before a child's details are kept. The member
+        app stays locked until this is recorded.
+      </p>
+      <div className="form-row">
+        <label>
+          Parent or guardian name
+          <Input name="guardian_name" required defaultValue={member?.guardianName} />
+        </label>
+        <label>
+          Their phone number
+          <Input name="guardian_phone" type="tel" required defaultValue={member?.guardianPhone} placeholder="+91" />
+        </label>
+      </div>
+      <label className="check">
+        <input type="checkbox" name="guardian_consent" required defaultChecked={!!member?.guardianConsentAt} />
+        They have agreed to the gym keeping this member's details
+      </label>
+    </fieldset>
+  )
+}
+
+/** Turns ["Poha", "1 bowl", "Tea", "1 cup"] into diet meal items. */
+function mealItems(flat: string[]) {
+  const items: { food_item: string; portion: string }[] = []
+  for (let i = 0; i < flat.length; i += 2) {
+    items.push({ food_item: flat[i], portion: flat[i + 1] ?? "" })
+  }
+  return items
+}
+
+/** Goal, health flags and clearance, shared by the add, edit and safety forms. */
+function GoalSafetyFields({
+  member,
+  readsHealth,
+}: {
+  member?: Member | null
+  readsHealth: boolean
+}) {
+  return (
+    <fieldset className="goal-fields">
+      <legend>Goal and health</legend>
+      <label>
+        Goal
+        <Select name="goal" defaultValue={member?.goal ?? ""}>
+          <option value="">No goal yet</option>
+          {GOALS.map((goal) => (
+            <option key={goal.id} value={goal.id}>
+              {goal.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <div className="health-flags" role="radiogroup" aria-label="Diet preference">
+        <span>Diet preference</span>
+        <div className="flag-grid">
+          {DIET_PREFS.map((pref) => (
+            <label className="check" key={pref.id}>
+              <input
+                type="radio"
+                name="diet_preference"
+                value={pref.id}
+                defaultChecked={member?.dietPreference === pref.id}
+              />
+              {pref.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="health-flags">
+        <span>Health flags</span>
+        {!readsHealth && (
+          <p className="muted">
+            Saved health details are visible to the owner, managers and trainers
+            only. Anything you add here is kept alongside them.
+          </p>
+        )}
+        <div className="flag-grid">
+          {HEALTH_FLAGS.map((flag) => (
+            <label className="check" key={flag.id}>
+              <input
+                type="checkbox"
+                name="health_flags"
+                value={flag.id}
+                defaultChecked={member?.healthFlags?.includes(flag.id)}
+              />
+              {flag.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <label>
+        Doctor clearance date (if recommended)
+        <Input
+          type="date"
+          name="clearance_date"
+          defaultValue={member?.clearanceDate ?? ""}
+        />
+      </label>
+      <p className="muted">
+        Heart condition, pregnancy, recent surgery or starting at 65+ should get a
+        doctor's clearance. General fitness guidance, not medical advice.
+      </p>
+    </fieldset>
+  )
 }
 
 type Module = {
@@ -130,7 +317,7 @@ const modules: Record<string, Module> = {
   Payments: {
     sub: "Track collections, outstanding dues, and receipts",
     action: "Record payment",
-    columns: ["Member", "Description", "Date", "Amount", "Status"],
+    columns: ["Member", "Description", "Date", "Amount", "Method", "Status"],
     rows: [],
     stats: [],
   },
@@ -145,13 +332,6 @@ const modules: Record<string, Module> = {
     sub: "Schedules, responsibilities, and the people behind them",
     action: "Add employee",
     columns: ["Employee", "Role", "Contact", "Joined", "Status"],
-    rows: [],
-    stats: [],
-  },
-  Payroll: {
-    sub: "Review your team’s earnings before payday",
-    action: "Create payroll entry",
-    columns: ["Employee", "Base salary", "Commission", "Net pay", "Status"],
     rows: [],
     stats: [],
   },
@@ -199,6 +379,16 @@ const modules: Record<string, Module> = {
   },
 }
 
+// Newest rows loaded for lists that grow every day.
+const LATEST = 1000
+
+// Two members can share a name, so a picker shows the phone as well.
+const MEMBER_TABS = ["All members", "Active", "Expiring soon", "Expired", "Frozen", "With dues"]
+const inTab = (m: Member, tab: string) =>
+  tab === "All members" || (tab === "With dues" ? !!m.dueMinor : m.status === tab)
+
+const memberOption = (m: Member) => (m.phone ? `${m.name} · ${m.phone}` : m.name)
+
 export default function App() {
   const mainRef = useRef<HTMLElement>(null)
   const { session, signOut } = useAuth()
@@ -217,14 +407,41 @@ export default function App() {
   const [tab, setTab] = useState("All members")
   const [query, setQuery] = useState("")
   const [plan, setPlan] = useState("All plans")
+  const [goalFilter, setGoalFilter] = useState("All goals")
+  const [dietFilter, setDietFilter] = useState("All diets")
+  const [presetReport, setPresetReport] = useState<string[]>([])
   const [selected, setSelected] = useState<string[]>([])
   const [profile, setProfile] = useState<Member | null>(null)
+  const [importRows, setImportRows] = useState<MemberImportRow[]>([])
+  const [importFile, setImportFile] = useState("")
   const [modal, setModal] = useState("")
+  const [leadStatus, setLeadStatus] = useState("contacted")
   const [modalError, setModalError] = useState("")
   const [modalBusy, setModalBusy] = useState(false)
+  // One id per opened form: pressing Save again after a timeout or error
+  // reuses it, so the server can return the first result instead of writing
+  // a second payment, invoice or renewal. A new form gets a new id.
+  const requestId = useRef("")
+  // A member created by this form, kept so a retry after a later step failed
+  // (plan assignment, enquiry update) does not register the person twice.
+  const createdInForm = useRef<string | null>(null)
+  // The date of birth typed in the open member form; drives the guardian fields.
+  const [dobDraft, setDobDraft] = useState("")
+  // Clear the last "what changed" report when a different member is opened.
+  useEffect(() => {
+    setPresetReport([])
+  }, [profile?.memberId])
+  useEffect(() => {
+    requestId.current = crypto.randomUUID()
+    createdInForm.current = null
+    setImportRows([])
+    setImportFile("")
+    setDobDraft(modal === "Edit member" ? (profile?.dob ?? "") : "")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modal])
   const [page, setPage] = useState(1)
   const [moduleTick, setModuleTick] = useState(0)
-  const [openCheckins, setOpenCheckins] = useState<{ id: string; name: string }[]>([])
+  const [openCheckins, setOpenCheckins] = useState<{ id: string; name: string; today: boolean }[]>([])
   const [convertible, setConvertible] = useState<{ id: string; name: string; phone: string }[]>([])
   const [notice, setNotice] = useState("")
   const [plans, setPlans] = useState<MembershipPlan[]>([])
@@ -234,19 +451,31 @@ export default function App() {
   const [staffList, setStaffList] = useState<StaffMember[]>([])
   const [enquiryList, setEnquiryList] = useState<Enquiry[]>([])
   const [roster, setRoster] = useState<OrgMemberRow[]>([])
+  const [inviteStaffId, setInviteStaffId] = useState("")
+  const [invites, setInvites] = useState<StaffInvite[]>([])
   const [reminders, setReminders] = useState<AppNotification[]>([])
   const [workoutPlans, setWorkoutPlans] = useState<WorkoutPlanListRow[]>([])
   const [dietPlans, setDietPlans] = useState<DietPlanListRow[]>([])
   const [invoices, setInvoices] = useState<InvoiceListRow[]>([])
+  const [billNumber, setBillNumber] = useState("")
   const [classes, setClasses] = useState<GymClass[]>([])
   const [classBookings, setClassBookings] = useState<ClassBookingRow[]>([])
+  const [waitlist, setWaitlist] = useState<WaitlistRow[]>([])
+  const [openClassId, setOpenClassId] = useState("")
+  // Which lead each table row is, so a click opens that lead even when names repeat.
+  const [rowIds, setRowIds] = useState<Record<string, string[]>>({})
+  const [openEnquiryId, setOpenEnquiryId] = useState("")
   // Contents of the plan whose Details modal is open. Keyed by plan name so a
   // slow fetch for one plan can never render under another plan's heading.
   const [planDetail, setPlanDetail] = useState<{ name: string; lines: string[] } | null>(null)
   const [removingWorkspace, setRemovingWorkspace] = useState(false)
   const [reports, setReports] = useState<ReportMonth[]>([])
   const [pendingPayments, setPendingPayments] = useState<Payment[]>([])
+  const [refundable, setRefundable] = useState<Payment[]>([])
   const [pendingTarget, setPendingTarget] = useState("")
+  // Same order as records.Payments, so a filtered list can be totalled.
+  const [paymentRows, setPaymentRows] = useState<Payment[]>([])
+  const [receipt, setReceipt] = useState<{ member: Member; amount: string; method: string } | null>(null)
   const [profileVisits, setProfileVisits] = useState<AttendanceRecord[]>([])
   const [profilePayments, setProfilePayments] = useState<Payment[]>([])
   const [profileMemberships, setProfileMemberships] = useState<MemberMembership[]>([])
@@ -283,6 +512,35 @@ export default function App() {
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [bellOpen])
+  // Every dialog closes on Escape, the same as its Cancel or Done button.
+  useEffect(() => {
+    if (!modal) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModal("")
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [modal])
+  // On a phone the on-screen keyboard shrinks the visual viewport without
+  // shrinking the layout viewport, so a fixed dialog can end up under the
+  // keyboard. Publish the visual viewport size; the modal CSS uses it.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const sync = () => {
+      document.documentElement.style.setProperty("--vv-height", `${vv.height}px`)
+      document.documentElement.style.setProperty("--vv-top", `${vv.offsetTop}px`)
+    }
+    sync()
+    vv.addEventListener("resize", sync)
+    vv.addEventListener("scroll", sync)
+    return () => {
+      vv.removeEventListener("resize", sync)
+      vv.removeEventListener("scroll", sync)
+      document.documentElement.style.removeProperty("--vv-height")
+      document.documentElement.style.removeProperty("--vv-top")
+    }
+  }, [])
   // Marking read only touches read_at, so patch the row locally instead of
   // reloading every table in the workspace.
   const unreadCount = reminders.filter((r) => !r.read_at).length
@@ -299,7 +557,12 @@ export default function App() {
     }
   }
   const [records, setRecords] = useState<Record<string, string[][]>>({})
-  const [cart, setCart] = useState<string[]>([])
+  const [recentVisits, setRecentVisits] = useState<AttendanceRecord[]>([])
+  const [paymentMember, setPaymentMember] = useState("")
+  const [waQueue, setWaQueue] = useState<{ name: string; phone: string; message: string }[]>([])
+  const [waSent, setWaSent] = useState(0)
+  const [settingsBusy, setSettingsBusy] = useState(false)
+  const [assignTarget, setAssignTarget] = useState("")
   const notify = (text: string) => {
     setNotice(text)
     window.setTimeout(() => setNotice(""), 4000)
@@ -316,18 +579,176 @@ export default function App() {
     // Re-run the module loader so tables show fresh rows after same-page writes
     setModuleTick((t) => t + 1)
   }
-  // Booking status changes happen inside the Details modal, which has no form.
+  // ---- Needs attention actions -------------------------------------------
+  // Dues reminders carry the member page link only when online payment is on.
+  const [payOnline, setPayOnline] = useState(false)
+  useEffect(() => {
+    void onlinePaymentsEnabled().then(setPayOnline)
+  }, [])
+  const payUrl = payOnline ? `${window.location.origin}/member` : undefined
+  const memberById = (memberId?: string) =>
+    memberId ? members.find((m) => m.memberId === memberId) : undefined
+
+  const messageFor = (item: AttentionItem): string => {
+    const gymName = org?.organization.name ?? "the gym"
+    if (item.kind === "dues") {
+      return reminderMessage("dues", item.name, gymName, {
+        amount: formatMoney(item.amountMinor ?? 0, org?.organization.currency),
+        payUrl,
+      })
+    }
+    if (item.kind === "membership") {
+      return reminderMessage("renewal", item.name, gymName, {
+        plan: item.plan,
+        days: item.days,
+      })
+    }
+    if (item.kind === "absence") {
+      return reminderMessage("absence", item.name, gymName, { days: item.days })
+    }
+    return `Hi ${item.name.split(" ")[0]}, this is ${gymName}. Thanks for your interest. When would be a good time to visit the gym for a quick tour?`
+  }
+
+  const sendWhatsApp = (item: AttentionItem) => {
+    const link = waLink(item.phone, messageFor(item))
+    window.open(link, "_blank", "noopener,noreferrer")
+  }
+
+  const startBulkReminders = (items: AttentionItem[]) => {
+    queueWhatsApp(
+      items
+        .filter((item) => item.kind !== "enquiry")
+        .map((item) => ({
+          name: item.name,
+          phone: item.phone,
+          message: messageFor(item),
+        })),
+    )
+  }
+
+  // Money owed first, then a renewal if it is near. Anyone else gets a plain
+  // greeting to finish in WhatsApp: "ready to renew" is wrong 196 days early.
+  const memberMessage = (m: Member) => {
+    const gymName = org?.organization.name ?? "the gym"
+    if (m.dueMinor) return reminderMessage("dues", m.name, gymName, { amount: m.due, payUrl })
+    const days = m.expiresISO ? daysUntil(m.expiresISO) : undefined
+    if (days !== undefined && days <= 30)
+      return reminderMessage("renewal", m.name, gymName, { plan: m.plan, days })
+    return `Hi ${m.name.split(" ")[0]}, this is ${gymName}. `
+  }
+
+  const queueWhatsApp = (rows: { name: string; phone: string; message: string }[]) => {
+    if (!rows.length) {
+      notify("Nothing to remind right now")
+      return
+    }
+    setWaQueue(rows)
+    setWaSent(0)
+    setModal("Send reminders")
+  }
+
+  const openRenewal = (item: AttentionItem) => {
+    const member = memberById(item.memberId)
+    if (!member) return
+    setProfile(member)
+    setModal("Renew membership")
+  }
+
+  // Money already marked as due is settled, not recorded again: a second row
+  // would count the payment and still leave the due open.
+  const collectFrom = (memberId?: string) => {
+    const owed = pendingPayments.find((p) => p.member_id === memberId)
+    setPaymentMember(memberId ?? "")
+    setPendingTarget(owed?.id ?? "")
+    setModal(owed ? "Settle payment" : "Record payment")
+  }
+
+  const showReceipt = (memberId: string, amountMinor: number, method: PaymentMethod) => {
+    const member = memberById(memberId)
+    if (!member) {
+      setModal("")
+      notify("Payment recorded")
+      return
+    }
+    setReceipt({
+      member,
+      amount: formatMoney(amountMinor, org?.organization.currency),
+      method: PAYMENT_METHODS[method],
+    })
+    setModal("Payment received")
+  }
+
+  const markEnquiryContacted = async (item: AttentionItem) => {
+    if (!item.enquiryId) return
+    try {
+      await api.updateEnquiry(item.enquiryId, {
+        status: "contacted",
+        follow_up_date: dayKey(),
+      })
+      notify(`${item.name} marked as contacted`)
+      setModuleTick((t) => t + 1)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not update that enquiry")
+    }
+  }
+
+  const handleAttention = (
+    item: AttentionItem,
+    action: "renew" | "payment" | "whatsapp" | "contacted",
+  ) => {
+    if (action === "renew") openRenewal(item)
+    else if (action === "payment") collectFrom(item.memberId)
+    else if (action === "whatsapp") sendWhatsApp(item)
+    else void markEnquiryContacted(item)
+  }
+
+  const whatsAppMember = (member: Member, kind: "renewal" | "absence" = "renewal") => {
+    const days = member.expiresISO ? daysUntil(member.expiresISO) : undefined
+    const message = reminderMessage(kind, member.name, org?.organization.name ?? "the gym", {
+      plan: member.plan,
+      days,
+    })
+    window.open(waLink(member.phone, message), "_blank", "noopener,noreferrer")
+  }
+
+
   // Refetch rather than patching local state, so the class count and the
   // attendee list can never drift apart.
+  const memberName = (id: string) => members.find((m) => m.memberId === id)?.name ?? "Member"
+
+  const removeWaiting = async (id: string) => {
+    try {
+      await api.removeFromClassWaitlist(id)
+      notify("Removed from the waitlist")
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Could not change the waitlist")
+    }
+    setModuleTick((t) => t + 1)
+  }
+
   const updateBooking = async (
     bookingId: string,
     status: "booked" | "attended" | "cancelled",
   ) => {
     try {
+      const booking = classBookings.find((b) => b.id === bookingId)
       await api.setClassBookingStatus(bookingId, status)
+      const waiting = waitlist.filter((w) => w.class_id === booking?.class_id)
+      // The database picks who moves up, so read the result instead of guessing.
+      const movedUp =
+        status === "cancelled" && waiting.length && org
+          ? (await api.listClassBookings(org.organization.id)).find(
+              (b) =>
+                b.class_id === booking?.class_id &&
+                b.status === "booked" &&
+                waiting.some((w) => w.member_id === b.member_id),
+            )
+          : undefined
       notify(
         status === "cancelled"
-          ? "Seat released"
+          ? movedUp
+            ? `Seat given to ${memberName(movedUp.member_id)} from the waitlist`
+            : "Seat released"
           : status === "attended"
             ? "Marked attended"
             : "Marked booked",
@@ -357,9 +778,9 @@ export default function App() {
         dbReminders,
         dbReports,
       ] = await Promise.all([
-        // shortcut: loads up to 500 members and paginates client-side;
-        // switch to server-side offset paging when a gym exceeds that
-        api.listMembers(orgId, { limit: 500 }),
+        // shortcut: loads every member and paginates client-side; switch to
+        // server-side search when a gym passes about 5,000
+        api.listMembers(orgId),
         api.listMemberships(orgId),
         api.listPlans(orgId),
         api.listPlans(orgId, { includeInactive: true }),
@@ -367,8 +788,14 @@ export default function App() {
         api.loadDashboardStats(org),
         api.listStaff(orgId),
         api.listEnquiries(orgId),
-        api.listOrgMembers(orgId).catch(() => []),
-        api.listNotifications(orgId).catch(() => []),
+        api.listOrgMembers(orgId).catch(() => {
+          notify("Staff names could not be loaded")
+          return []
+        }),
+        api.listNotifications(orgId).catch(() => {
+          notify("Notifications could not be loaded")
+          return []
+        }),
         api.loadMonthlyReports(orgId, 6),
       ])
 
@@ -396,7 +823,19 @@ export default function App() {
       for (const s of staff) staffMap[s.id] = s.name
       setStaffNames(staffMap)
 
-      const rows: Member[] = dbMembers.map((row) => {
+      // A coach's workspace is only the people assigned to them. The query is
+      // still org-scoped; this narrows what the UI may see and write.
+      const myStaffRow = session
+        ? staff.find((s) => s.user_id === session.user.id)
+        : undefined
+      const scopedMembers =
+        org.role === "trainer"
+          ? myStaffRow
+            ? dbMembers.filter((m) => m.trainer_id === myStaffRow.id)
+            : []
+          : dbMembers
+
+      const rows: Member[] = scopedMembers.map((row) => {
         const ms = membershipByMember.get(row.id)
         const days = ms ? daysUntil(ms.end_date) : null
         const status =
@@ -419,11 +858,23 @@ export default function App() {
           status,
           joined: formatDate(row.joined_on),
           expires: ms ? formatDate(ms.end_date) : "—",
+          expiresISO: ms?.end_date,
+          joinedISO: row.joined_on,
           due: due > 0 ? formatMoney(due) : "₹0",
+          dueMinor: due,
           trainer: row.trainer_id ? (staffMap[row.trainer_id] ?? "Unassigned") : "Unassigned",
+          trainerId: row.trainer_id ?? undefined,
           memberId: row.id,
           membershipId: ms?.id,
           photo: row.photo_url ?? undefined,
+          dob: row.date_of_birth ?? undefined,
+          guardianName: row.guardian_name ?? undefined,
+          guardianPhone: row.guardian_phone ?? undefined,
+          guardianConsentAt: row.guardian_consent_at ?? undefined,
+          goal: row.goal ?? undefined,
+          healthFlags: row.health_flags ?? [],
+          clearanceDate: row.clearance_date ?? undefined,
+          dietPreference: row.diet_preference ?? undefined,
         }
       })
       setMembers(rows)
@@ -461,6 +912,35 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [org])
 
+  // The overview needs recent visits (absence detection) plus today's schedule
+  // (the coach's home). 60 days is enough to name the real last visit instead
+  // of calling anyone past the window "never seen".
+  useEffect(() => {
+    if (!org) return
+    if (active !== "Overview" && active !== "Reports") return
+    const orgId = org.organization.id
+    let cancelled = false
+    const since = new Date(Date.now() - 60 * 86_400_000).toISOString()
+    Promise.all([
+      api.listAttendance(orgId, { since }),
+      api.listClasses(orgId),
+      api.listClassBookings(orgId),
+    ])
+      .then(([visits, classRows, bookings]) => {
+        if (cancelled) return
+        setRecentVisits(visits)
+        setClasses(classRows)
+        setClassBookings(bookings)
+      })
+      .catch(() => {
+        if (!cancelled) notify("Recent attendance or today's schedule could not be loaded")
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org, active, moduleTick])
+
   // Visits, payments and memberships for whoever's drawer is open; cleared so
   // one member's history never shows while another's is loading.
   useEffect(() => {
@@ -476,32 +956,62 @@ export default function App() {
     }
     const orgId = org.organization.id
     let cancelled = false
+    // A failed subresource renders as an empty list, which reads as "no
+    // history"; surface it once instead of silently blanking the drawer.
+    let failed = false
+    const failOnce = () => {
+      if (!cancelled && !failed) {
+        failed = true
+        notify("Part of this member's history could not be loaded")
+      }
+    }
     api
       .listMemberAttendance(orgId, memberId, 10)
       .then((visits) => { if (!cancelled) setProfileVisits(visits) })
-      .catch(() => { if (!cancelled) setProfileVisits([]) })
+      .catch(() => { if (!cancelled) { setProfileVisits([]); failOnce() } })
     api
       .listPayments(orgId, { memberId, limit: 20 })
       .then((rows) => { if (!cancelled) setProfilePayments(rows) })
-      .catch(() => { if (!cancelled) setProfilePayments([]) })
+      .catch(() => { if (!cancelled) { setProfilePayments([]); failOnce() } })
     api
       .listMembershipsForMember(orgId, memberId)
       .then((rows) => { if (!cancelled) setProfileMemberships(rows) })
-      .catch(() => { if (!cancelled) setProfileMemberships([]) })
+      .catch(() => { if (!cancelled) { setProfileMemberships([]); failOnce() } })
     api
       .listRenewals(orgId, memberId, 10)
       .then((rows) => { if (!cancelled) setProfileRenewals(rows) })
-      .catch(() => { if (!cancelled) setProfileRenewals([]) })
+      .catch(() => { if (!cancelled) { setProfileRenewals([]); failOnce() } })
     api
       .listInternalNotes(orgId, memberId, 20)
       .then((rows) => { if (!cancelled) setProfileNotes(rows) })
-      .catch(() => { if (!cancelled) setProfileNotes([]) })
+      .catch(() => { if (!cancelled) { setProfileNotes([]); failOnce() } })
     api
       .listMeasurements(orgId, memberId, 10)
       .then((rows) => { if (!cancelled) setProfileMeasurements(rows) })
-      .catch(() => { if (!cancelled) setProfileMeasurements([]) })
+      .catch(() => { if (!cancelled) { setProfileMeasurements([]); failOnce() } })
     return () => { cancelled = true }
   }, [org, profile?.memberId, moduleTick])
+
+  // A coach assigns plans from the member drawer, which can be opened before the
+  // Workouts or Diet module has ever been visited. Fetch the menus then.
+  useEffect(() => {
+    if (!org || !profile?.memberId || org.role !== "trainer") return
+    const orgId = org.organization.id
+    let cancelled = false
+    Promise.all([api.listWorkoutPlans(orgId), api.listDietPlans(orgId)])
+      .then(([workouts, diets]) => {
+        if (cancelled) return
+        setWorkoutPlans(workouts)
+        setDietPlans(diets)
+      })
+      .catch(() => {
+        if (!cancelled) notify("Training plans could not be loaded for this member")
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org, profile?.memberId])
 
   // A training plan's contents live in child tables, so the Details modal
   // fetches them on open instead of carrying them in every directory row.
@@ -563,11 +1073,152 @@ export default function App() {
   // Client-side guard for the controls only: the write itself is enforced by the
   // "org update owner" RLS policy, so staff edits still fail server-side.
   const isOwner = org?.role === "owner"
+  const isCoach = org?.role === "trainer"
+  // Mirrors the member_health read policy (migration 0033).
+  const readsHealth = !org || ["owner", "manager", "trainer"].includes(org.role)
+  // The plan list rows carry assignee names rather than ids, so the open profile
+  // is matched by name. Two members with the same full name would show the same
+  // plan here; the assignment itself is still per member.
+  const planFor = <T extends {
+    assignments: { status: string; member: { first_name: string; last_name: string } | null }[]
+  }>(rows: T[]) =>
+    profile
+      ? rows.find((plan) =>
+          plan.assignments.some(
+            (a) =>
+              a.status === "active" &&
+              `${a.member?.first_name ?? ""} ${a.member?.last_name ?? ""}`.trim() ===
+                profile.name,
+          ),
+        )
+      : undefined
+  const assignedWorkout = planFor(workoutPlans)
+  const assignedDiet = planFor(dietPlans)
+
+  // Creates the member's workout and diet from the chosen goal template. The
+  // safety rules filter the exercises before they are written, and the report
+  // lists every swap so the coach can explain it to the member.
+  const applyGoalPreset = async () => {
+    if (!org || !profile?.memberId) return
+    const preset = GOALS.find((goal) => goal.id === profile.goal)
+    if (!preset) {
+      notify("Pick a goal for this member first.")
+      return
+    }
+    const pref = profile.dietPreference as DietPref | undefined
+    if (!pref || !DIET_PREFS.some((p) => p.id === pref)) {
+      notify("Pick a diet preference first: veg, non-veg, eggetarian or vegan.")
+      setModal("Goal & safety")
+      return
+    }
+    if (
+      (assignedWorkout || assignedDiet) &&
+      !window.confirm(
+        "This member already has an active workout or diet plan. Replace it with the goal preset?",
+      )
+    ) {
+      return
+    }
+    const orgId = org.organization.id
+    const safety = applySafety(
+      preset.plan.exercises,
+      profile.age || null,
+      profile.healthFlags ?? [],
+    )
+    const changes = safety.changes.map((change) =>
+      change.to ? `${change.from} → ${change.to}` : `${change.from} removed`,
+    )
+    setModalBusy(true)
+    try {
+      const workout = await api.createWorkoutPlan(orgId, {
+        name: `${preset.label} · ${profile.name}`,
+        goal: preset.label,
+        description: `${preset.plan.split} · ${preset.plan.daysPerWeek} days per week. Safety-adjusted.`,
+        exercises: safety.exercises.map((exercise) => ({
+          day_label: exercise.day_label,
+          exercise_name: exercise.exercise_name,
+          sets: exercise.sets,
+          reps: exercise.reps,
+          rest_seconds: exercise.rest_seconds,
+        })),
+      })
+      await api.assignWorkoutPlan(orgId, {
+        member_id: profile.memberId,
+        plan_id: workout.id,
+      })
+      const diet = await api.createDietPlan(orgId, {
+        name: `${preset.label} diet · ${profile.name}`,
+        description: `${preset.diet.calorieApproach} Protein target ${preset.diet.proteinPerKg}. General fitness guidance, not medical advice.`,
+      })
+      for (const meal of preset.diet.sampleDay) {
+        await api.addDietMeal(diet.id, {
+          name: meal.name,
+          timing: meal.timing,
+          items: mealItems(mealFor(meal, pref)),
+        })
+      }
+      await api.assignDietPlan(orgId, {
+        member_id: profile.memberId,
+        plan_id: diet.id,
+      })
+      setPresetReport(changes.length ? changes : ["No safety changes were needed."])
+      await reload()
+      notify(
+        `${preset.label} plan applied${changes.length ? ` with ${changes.length} safety change${changes.length === 1 ? "" : "s"}` : ""}.`,
+      )
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not apply the preset.")
+    } finally {
+      setModalBusy(false)
+    }
+  }
+  // Safety assessment for the open member, shared by the Goal and Safety cards.
+  const profileSafety = profile
+    ? assessSafety(profile.age || null, profile.healthFlags ?? [])
+    : null
+  const profileGoal = goalLabel(profile?.goal)
+  const canManagePlans =
+    org?.role === "owner" || org?.role === "manager" || isCoach
   // The employee record linked to the signed-in login. Only a trainer's view is
   // scoped by it, but resolving it here keeps one lookup as the single source.
   const myStaff = session
     ? staffList.find((s) => s.user_id === session.user.id)
     : undefined
+  // Hiding the nav item is presentation; this guard is what stops a coach who
+  // types /app/finance/payments from landing on the table.
+  useEffect(() => {
+    if (!org || !activeItem) return
+    if (canOpenModule(org.role, activeItem)) return
+    notify("Your role cannot open that area.")
+    navigate(pathFor(DEFAULT_ITEM), { replace: true })
+  }, [org, activeItem, navigate])
+  // The nav a role may see. A coach keeps training and members only.
+  const navCategories = NAV_CATEGORIES.map((category) => ({
+    ...category,
+    items: category.items.filter((item) => canAccess(org?.role, item.label)),
+  })).filter((category) => category.items.length > 0)
+  // Everything generated for the owner's "Needs attention" list, plus the
+  // latest visit per member used for the 14-day absence rule.
+  const lastVisits = lastVisitMap(recentVisits)
+  // Daily attendance for the reports view, newest day first. The overview load
+  // fetches 60 days, enough for a useful front-desk pattern.
+  const dailyVisits = Object.entries(
+    recentVisits.reduce<Record<string, number>>((acc, visit) => {
+      const day = visit.check_in.slice(0, 10)
+      acc[day] = (acc[day] || 0) + 1
+      return acc
+    }, {}),
+  )
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 30)
+  const attention: AttentionItem[] =
+    org && !isCoach
+      ? buildAttention({
+          members,
+          enquiries: enquiryList,
+          lastVisitByMember: lastVisits,
+        })
+      : []
   useEffect(() => {
     const next = org ? themeFromOrg(org.organization) : DEFAULT_THEME
     setTheme(next)
@@ -604,12 +1255,16 @@ export default function App() {
     const loadModule = async () => {
       try {
         if (active === "Attendance") {
-          const rows = await api.listAttendance(orgId, { limit: 100 })
+          const rows = await api.listAttendance(orgId, { limit: LATEST })
           const nameOf = new Map(members.map((m) => [m.memberId, m.name]))
           setOpenCheckins(
             rows
               .filter((r) => !r.check_out)
-              .map((r) => ({ id: r.id, name: nameOf.get(r.member_id) ?? "Member" })),
+              .map((r) => ({
+                id: r.id,
+                name: nameOf.get(r.member_id) ?? "Member",
+                today: dayKey(new Date(r.check_in)) === dayKey(),
+              })),
           )
           const fmt = (iso: string) =>
             new Date(iso).toLocaleString("en-IN", {
@@ -629,9 +1284,10 @@ export default function App() {
             ]),
           }))
         } else if (active === "Classes & PT") {
-          const [allRows, bookings] = await Promise.all([
+          const [allRows, bookings, waiting] = await Promise.all([
             api.listClasses(orgId),
             api.listClassBookings(orgId),
+            api.listClassWaitlist(orgId),
           ])
           // A trainer sees the classes they are assigned to, matched through
           // staff.user_id. Owners, managers and front desk still see everything.
@@ -646,6 +1302,11 @@ export default function App() {
                 : []
           setClasses(rows)
           setClassBookings(bookings)
+          setWaitlist(waiting)
+          const waitingFor = (id: string) => {
+            const count = waiting.filter((w) => w.class_id === id).length
+            return count ? ` (${count} waiting)` : ""
+          }
           const fmt = (iso: string) =>
             new Date(iso).toLocaleString("en-IN", {
               day: "2-digit",
@@ -663,7 +1324,7 @@ export default function App() {
                 bookings.filter(
                   (b) => b.class_id === r.id && b.status !== "cancelled",
                 ).length
-              } / ${r.capacity}`,
+              } / ${r.capacity}${waitingFor(r.id)}`,
               r.status.charAt(0).toUpperCase() + r.status.slice(1),
             ]),
           }))
@@ -686,6 +1347,7 @@ export default function App() {
               .map((r) => ({ id: r.id, name: r.name, phone: r.phone })),
           )
           const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")
+          setRowIds((prev) => ({ ...prev, Enquiries: rows.map((r) => r.id) }))
           setRecords((prev) => ({
             ...prev,
             Enquiries: rows.map((r) => [
@@ -697,18 +1359,35 @@ export default function App() {
             ]),
           }))
         } else if (active === "Follow-ups") {
-          const rows = enquiryList.filter(
-            (r) => r.status === "follow_up" || r.status === "contacted",
-          )
+          const open = (await api.listOpenFollowUps(orgId)) ?? []
+          const booked = new Set(open.map((f) => f.enquiry_id))
+          const items = [
+            ...open.flatMap((f) => {
+              const lead = enquiryList.find((e) => e.id === f.enquiry_id)
+              return lead && lead.status !== "converted" && lead.status !== "lost"
+                ? [{ lead, due: dayKey(new Date(f.due_at)) }]
+                : []
+            }),
+            // Leads saved before 0029 only carry a date on the enquiry itself.
+            ...enquiryList
+              .filter(
+                (r) =>
+                  (r.status === "follow_up" || r.status === "contacted") &&
+                  !booked.has(r.id),
+              )
+              .map((lead) => ({ lead, due: lead.follow_up_date ?? "" })),
+          ].sort((a, b) => (a.due || "9").localeCompare(b.due || "9"))
+          const today = dayKey()
           const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")
+          setRowIds((prev) => ({ ...prev, "Follow-ups": items.map((i) => i.lead.id) }))
           setRecords((prev) => ({
             ...prev,
-            "Follow-ups": rows.map((r) => [
-              r.name,
-              r.phone,
-              r.interest || "—",
-              r.follow_up_date ? formatDate(r.follow_up_date) : "—",
-              cap(r.status),
+            "Follow-ups": items.map(({ lead, due }) => [
+              lead.name,
+              lead.phone,
+              lead.interest || "—",
+              due ? `${formatDate(due)}${due < today ? " (overdue)" : ""}` : "—",
+              cap(lead.status),
             ]),
           }))
         } else if (active === "Reminders") {
@@ -735,10 +1414,11 @@ export default function App() {
             ]),
           }))
         } else if (active === "Payments") {
-          const rows = await api.listPayments(orgId, { limit: 100 })
+          const rows = await api.listPayments(orgId, { limit: LATEST })
           // Open invoices, so a receipt can be applied to one.
           setInvoices(await api.listInvoices(orgId))
           const nameOf = new Map(members.map((m) => [m.memberId, m.name]))
+          setPaymentRows(rows)
           setRecords((prev) => ({
             ...prev,
             Payments: rows.map((r) => [
@@ -746,11 +1426,15 @@ export default function App() {
               r.description || "Membership payment",
               formatDate(r.paid_on),
               formatMoney(r.amount_minor, r.currency),
+              PAYMENT_METHODS[r.method] ?? r.method,
               r.status.charAt(0).toUpperCase() + r.status.slice(1),
             ]),
           }))
         } else if (active === "Trainers & staff") {
           const rows = await api.listStaff(orgId)
+          setStaffList(rows)
+          // Other roles get no rows back, so do not ask for them.
+          if (canWrite) setInvites(await api.listStaffInvites(orgId))
           setRecords((prev) => ({
             ...prev,
             "Trainers & staff": rows.map((r) => [
@@ -941,12 +1625,14 @@ export default function App() {
   }, [active])
   const filtered = members.filter(
     (m) =>
-      (tab === "All members" || m.status === tab) &&
+      inTab(m, tab) &&
       (plan === "All plans" || m.plan === plan) &&
-      `${m.name} ${m.email} ${m.phone}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      (goalFilter === "All goals" ||
+        (goalFilter === "No goal" ? !m.goal : m.goal === goalFilter)) &&
+      (dietFilter === "All diets" || m.dietPreference === dietFilter) &&
+      memberMatches(m, query),
   )
+  const activeFilters = [plan !== "All plans", goalFilter !== "All goals", dietFilter !== "All diets"].filter(Boolean).length
   const PAGE_SIZE = 10
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
@@ -965,6 +1651,23 @@ export default function App() {
         : stats.pendingPaymentsMinor > 0
           ? `${formatMoney(stats.pendingPaymentsMinor, org?.organization.currency)} in dues is still outstanding.`
           : "Every membership is current and nothing is due this week."
+  const downloadCsv = (name: string, rows: string[][]) => {
+    const url = URL.createObjectURL(
+      new Blob(
+        [
+          rows
+            .map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
+            .join("\n"),
+        ],
+        { type: "text/csv" },
+      ),
+    )
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `twoplus-${name}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
   const exportData = () => {
     const rows =
       active === "Members"
@@ -980,13 +1683,14 @@ export default function App() {
           ]
         : active === "Reports"
           ? [
-              ["Month", "Collected", "Pending", "Expenses", "Visits", "New members"],
+              ["Month", "Collected", "Pending", "Expenses", "Visits", "Renewals", "New members"],
               ...reports.map((r) => [
                 r.label,
                 formatMoney(r.collectedMinor, org?.organization.currency),
                 formatMoney(r.pendingMinor, org?.organization.currency),
                 formatMoney(r.expensesMinor, org?.organization.currency),
                 String(r.visits),
+                String(r.renewals),
                 String(r.newMembers),
               ]),
             ]
@@ -995,21 +1699,22 @@ export default function App() {
               ...(modules[active]?.rows || []),
               ...(records[active] || []),
             ]
-    const url = URL.createObjectURL(
-      new Blob(
-        [
-          rows
-            .map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
-            .join("\n"),
-        ],
-        { type: "text/csv" },
-      ),
-    )
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `twoplus-${active.toLowerCase()}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadCsv(active.toLowerCase(), rows)
+    notify("CSV exported")
+  }
+  const exportDailyAttendance = () => {
+    downloadCsv("attendance-by-day", [
+      ["Date", "Check-ins"],
+      ...dailyVisits.map(([day, count]) => [
+        new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
+        String(count),
+      ]),
+    ])
     notify("CSV exported")
   }
   const module = modules[active]
@@ -1039,22 +1744,77 @@ export default function App() {
     Reminders: ["owner", "manager", "trainer", "receptionist", "finance"],
     "Access & roles": ["owner"],
   }
+  const invitable = staffList.filter((s) => !s.user_id && s.employment_status === "active")
+  const removable = roster.filter((r) => r.role !== "owner" && r.user_id !== session?.user.id)
   const canWrite = !!org && (writeRoles[active]?.includes(org.role) ?? false)
+// Voiding an invoice is a money action reserved to owner/manager/finance by
+// RLS (0006). Receptionist may raise invoices but the void button must not
+// appear for them: RLS would silently reject the write.
+const canVoidInvoice = !!org && ["owner", "manager", "finance"].includes(org.role)
+const openBill = invoices.find((i) => i.invoice_number === billNumber)
+// An invoice row opens its bill; every other row opens the plain details.
+const openRow = (row: string[]) => {
+  if (active === "Invoices") return setBillNumber(row[0])
+  // Classes and leads repeat by name, so remember which row was clicked.
+  const index = (records[active] || []).indexOf(row)
+  if (active === "Classes & PT") setOpenClassId(classes[index]?.id ?? "")
+  setOpenEnquiryId(rowIds[active]?.[index] ?? "")
+  setModal(`Details: ${row[0]}`)
+}
+  const chooseImportFile = async (file: File) => {
+    setImportFile(file.name)
+    setModalError("")
+    try {
+      setImportRows(parseMemberCsv(await file.text()))
+    } catch (err) {
+      setImportRows([])
+      setModalError(
+        err instanceof Error ? err.message : "Could not read that CSV file.",
+      )
+    }
+  }
   return (
     <div className={`app ${active === "Overview" ? "summary-view" : ""}`}>
+      {isDemo() && (
+        <div className="demo-banner" role="status">
+          <span>
+            <strong>Demo data</strong>
+            <span className="demo-banner-note">
+              {demoRole() === "coach" ? "Coach view" : "Owner view"} · nothing is saved
+            </span>
+          </span>
+          <button
+            type="button"
+            className="demo-banner-exit"
+            onClick={() => {
+              exitDemo()
+              window.location.assign("/login")
+            }}
+          >
+            Exit demo
+          </button>
+        </div>
+      )}
       <nav className="app-side-nav" aria-label="Main navigation">
         <FloatingDock
           vertical
           activeTitle={activeCat.label}
           desktopClassName="app-side-floating-dock"
           mobileClassName="app-side-mobile"
-          items={NAV_CATEGORIES.map((c) => ({
+          items={navCategories.map((c) => ({
             title: c.label,
             icon: <Icon name={c.icon} size={22} />,
             href: pathFor(c.items[0]),
           }))}
         />
       </nav>
+      {org && (
+        <MobileTabBar
+          categories={navCategories}
+          active={active}
+          isCoach={!!isCoach}
+        />
+      )}
       <header className="unified-header">
         <div className="uh-nav" role="navigation" aria-label={`${activeCat.label} sections`}>
           {(() => {
@@ -1194,26 +1954,30 @@ export default function App() {
                         Platform admin
                       </a>
                     )}
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountOpen(false)
-                        go("Settings")
-                      }}
-                    >
-                      <Icon name="settings" size={15} />
-                      Workspace settings
-                    </button>
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountOpen(false)
-                        go("Access & roles")
-                      }}
-                    >
-                      <Icon name="shield" size={15} />
-                      Access & roles
-                    </button>
+                    {!isCoach && (
+                      <>
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            setAccountOpen(false)
+                            go("Settings")
+                          }}
+                        >
+                          <Icon name="settings" size={15} />
+                          Workspace settings
+                        </button>
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            setAccountOpen(false)
+                            go("Access & roles")
+                          }}
+                        >
+                          <Icon name="shield" size={15} />
+                          Access & roles
+                        </button>
+                      </>
+                    )}
                     <button
                       role="menuitem"
                       className="account-signout"
@@ -1251,6 +2015,18 @@ export default function App() {
             </div>
           )}
         <main ref={mainRef}>
+          {dbError && active !== "Members" && (
+            <div className="workspace-locked" role="alert">
+              <Icon name="shield" size={15} />
+              <div>
+                <strong>The workspace could not refresh</strong>
+                <span>{dbError}</span>
+              </div>
+              <Button secondary onClick={() => reload()}>
+                Retry
+              </Button>
+            </div>
+          )}
           <div className="page-heading">
             <div>
               <div className="eyebrow">
@@ -1266,10 +2042,16 @@ export default function App() {
               </p>
             </div>
             <div className="heading-actions">
+              {active === "Members" && canWrite && (
+                <Button secondary onClick={() => setModal("Import members")}>
+                  <Icon name="members" size={15} />
+                  Import CSV
+                </Button>
+              )}
               {![
-                "Community",
-                "Marketplace",
                 "Member app",
+                "Payroll",
+                "Close day",
                 "Settings",
                 "Workspace manual",
               ].includes(active) && (
@@ -1278,36 +2060,29 @@ export default function App() {
                   Export
                 </Button>
               )}
-              {!["Settings", "Reports", "Workspace manual"].includes(active) && (
+              {!isCoach &&
+                !["Settings", "Reports", "Workspace manual", "Member app", "Payroll", "Close day"].includes(active) &&
+                (active !== "Access & roles" || isOwner) && (
                 <Button
                 disabled={!canWrite}
                 title={canWrite ? undefined : "Your role cannot add records here"}
-                onClick={() =>
-                  active === "Community"
-                    ? setModal("Create group")
-                    : active === "Marketplace"
-                      ? setModal("Review order")
-                      : setModal(
-                          active === "Members"
-                            ? "Add member"
-                            : active === "Overview"
-                              ? "Add member"
-                              : active === "Memberships"
-                                ? "Create plan"
-                                : module?.action || "Add record",
-                        )
-                }
+                onClick={() => {
+                  setPaymentMember("")
+                  setModal(
+                    active === "Members" || active === "Overview"
+                      ? "Add member"
+                      : active === "Memberships"
+                        ? "Create plan"
+                        : module?.action || "Add record",
+                  )
+                }}
               >
                 <Icon name="plus" size={16} />
                 {active === "Members" || active === "Overview"
                   ? "Add member"
-                  : active === "Community"
-                    ? "Create group"
-                    : active === "Marketplace"
-                      ? `Cart (${cart.length})`
-                      : active === "Memberships"
-                        ? "Create plan"
-                        : module?.action || "Add record"}
+                  : active === "Memberships"
+                    ? "Create plan"
+                    : module?.action || "Add record"}
                 </Button>
               )}
             </div>
@@ -1315,19 +2090,109 @@ export default function App() {
 
           {active === "Workspace manual" && <Manual />}
 
-          {active === "Overview" && <SummaryBoard
-            stats={stats}
-            reports={reports}
-            currency={org?.organization.currency ?? "INR"}
-            members={members}
-            loading={loadingData}
-            onAddMember={() => setModal("Add member")}
-            onOpenMembers={() => go("Members")}
-            onOpenPayments={() => go("Payments")}
-          />}
+          {active === "Invoices" && org && canAccess(org.role, active) && openBill && (
+            <InvoiceBill
+              key={openBill.id}
+              invoice={openBill}
+              organization={org.organization}
+              canApply={canVoidInvoice}
+              onSaved={() => setModuleTick((t) => t + 1)}
+              onClose={() => setBillNumber("")}
+              notify={notify}
+            />
+          )}
+
+          {active === "Enquiries" && org && canAccess(org.role, active) && (
+            <LeadFunnel enquiries={enquiryList} />
+          )}
+
+          {active === "Close day" && org && canAccess(org.role, active) && (
+            <DayClose orgId={org.organization.id} currency={org.organization.currency} notify={notify} />
+          )}
+
+          {active === "Payroll" && org && canAccess(org.role, active) && (
+            <Payroll
+              orgId={org.organization.id}
+              currency={org.organization.currency}
+              notify={notify}
+            />
+          )}
+
+          {active === "Overview" &&
+            (isCoach ? (
+              <CoachHome
+                coachName={accountName}
+                trainerId={myStaff?.id}
+                members={members}
+                classes={classes}
+                bookings={classBookings}
+                lastVisits={lastVisits}
+                loading={loadingData}
+                onOpenMember={(member) => {
+                  const full = memberById(member.memberId)
+                  if (full) setProfile(full)
+                }}
+                onMarkAttended={(booking) => void updateBooking(booking.id, "attended")}
+                onWhatsApp={(member) => {
+                  const full = memberById(member.memberId)
+                  if (full) whatsAppMember(full, "absence")
+                }}
+                onAssignWorkout={(member) => {
+                  const full = memberById(member.memberId)
+                  if (!full) return
+                  setProfile(full)
+                  setAssignTarget(full.memberId ?? "")
+                  setModal("Assign workout plan")
+                }}
+                onAssignDiet={(member) => {
+                  const full = memberById(member.memberId)
+                  if (!full) return
+                  setProfile(full)
+                  setAssignTarget(full.memberId ?? "")
+                  setModal("Assign diet plan")
+                }}
+              />
+            ) : (
+              <SummaryBoard
+                stats={stats}
+                reports={reports}
+                currency={org?.organization.currency ?? "INR"}
+                members={members}
+                enquiries={enquiryList}
+                lastVisits={lastVisits}
+                loading={loadingData}
+                onAddMember={() => setModal("Add member")}
+                onOpenMembers={(tab) => {
+                  setTab(tab ?? "All members")
+                  go("Members")
+                }}
+                onOpenPayments={() => {
+                  setPendingTarget("")
+                  go("Payments")
+                }}
+                onOpenExpenses={() => go("Expenses")}
+                onOpenEnquiries={() => go("Enquiries")}
+                onOpenReports={() => go("Reports")}
+                onOpenAttendance={() => go("Attendance")}
+                onAttention={handleAttention}
+                onBulkReminders={() => startBulkReminders(attention)}
+                setup={{
+                  plans: allPlans.filter((p) => p.is_active).length,
+                  coaches: staffList.filter((s) => s.job_role === "Trainer").length,
+                  members: members.length,
+                  onAddPlan: () => go("Memberships"),
+                  onAddCoach: () => {
+                    go("Trainers & staff")
+                    setModal("Add employee")
+                  },
+                  onImport: () => setModal("Import members"),
+                }}
+              />
+            ))}
 
           {active === "Members" && (
             <>
+              <div className="members-stats">
               <Stats
                 items={[
                   [
@@ -1351,25 +2216,18 @@ export default function App() {
                   ["Members with dues", String(members.filter(m => m.due !== "₹0").length), "Pending payments"],
                 ]}
               />
+              </div>
               <section className="directory">
                 <div className="directory-tabs-scroll">
                   <RubberSegment
                     className="directory-tabs"
-                  items={[
-                    "All members",
-                    "Active",
-                    "Expiring soon",
-                    "Expired",
-                    "Frozen",
-                  ].map((t: string) => ({
+                  items={MEMBER_TABS.filter((t) => !isCoach || t !== "With dues").map((t) => ({
                     value: t,
                     label: (
                       <>
                         {t}
                         <span className="segment-count">
-                          {t === "All members"
-                            ? members.length
-                            : members.filter((m) => m.status === t).length}
+                          {members.filter((m) => inTab(m, t)).length}
                         </span>
                       </>
                     ),
@@ -1380,7 +2238,7 @@ export default function App() {
                     setSelected([]);
                     setPage(1);
                   }}
-                  size="sm"
+                  size="md"
                   radius={999}
                   trackColor="transparent"
                   thumbColor="color-mix(in srgb, var(--card-solid) 62%, transparent)"
@@ -1388,12 +2246,13 @@ export default function App() {
                   activeTextColor="var(--text)"
                 />
                 </div>
-                <div className="table-toolbar">
+                <div className="table-toolbar members-toolbar">
                   <div className="search-field">
                     <Icon name="search" size={17} />
                     <Input
                       aria-label="Search members"
-                      placeholder="Search by name, phone, or email..."
+                      type="search"
+                      placeholder="Name or phone"
                       value={query}
                       onChange={(e) => {
                         setQuery(e.target.value)
@@ -1416,19 +2275,59 @@ export default function App() {
                         <option key={p.id}>{p.name}</option>
                       ))}
                     </Select>
+                    <Select
+                      aria-label="Filter goal"
+                      value={goalFilter}
+                      onChange={(e) => {
+                        setGoalFilter(e.target.value)
+                        setPage(1)
+                      }}
+                    >
+                      <option>All goals</option>
+                      <option>No goal</option>
+                      {GOALS.map((goal) => (
+                        <option key={goal.id} value={goal.id}>
+                          {goal.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select
+                      aria-label="Filter diet"
+                      value={dietFilter}
+                      onChange={(e) => {
+                        setDietFilter(e.target.value)
+                        setPage(1)
+                      }}
+                    >
+                      <option>All diets</option>
+                      {DIET_PREFS.map((pref) => (
+                        <option key={pref.id} value={pref.id}>
+                          {pref.short}
+                        </option>
+                      ))}
+                    </Select>
                     <Button
                       secondary
                       onClick={() => setModal("Member filters")}
                     >
                       <Icon name="settings" size={14} />
-                      Filters
+                      Filters{activeFilters ? ` (${activeFilters})` : ""}
                     </Button>
                   </div>
                 </div>
                 {selected.length > 0 && (
                   <div className="selection-bar">
                     {selected.length} selected
-                    <Button secondary onClick={() => setModal("Send reminder")}>
+                    <Button
+                      secondary
+                      onClick={() =>
+                        queueWhatsApp(
+                          members
+                            .filter((m) => selected.includes(m.memberId ?? ""))
+                            .map((m) => ({ name: m.name, phone: m.phone, message: memberMessage(m) })),
+                        )
+                      }
+                    >
                       Send reminder
                     </Button>
                     <Button
@@ -1446,16 +2345,16 @@ export default function App() {
                         type="checkbox"
                         checked={
                           paged.length > 0 &&
-                          paged.every((m) => selected.includes(m.name))
+                          paged.every((m) => selected.includes(m.memberId ?? ""))
                         }
                         onChange={(e) =>
                           setSelected(
                             e.target.checked
                               ? Array.from(
-                                  new Set([...selected, ...paged.map((m) => m.name)]),
+                                  new Set([...selected, ...paged.map((m) => m.memberId ?? "")]),
                                 )
                               : selected.filter(
-                                  (n) => !paged.some((m) => m.name === n),
+                                  (id) => !paged.some((m) => m.memberId === id),
                                 ),
                           )
                         }
@@ -1496,6 +2395,8 @@ export default function App() {
                         onClick={() => {
                           setQuery("")
                           setPlan("All plans")
+                          setGoalFilter("All goals")
+                          setDietFilter("All diets")
                           setTab("All members")
                         }}
                       >
@@ -1513,15 +2414,21 @@ export default function App() {
                       <MemberCard
                         key={m.memberId ?? m.email}
                         member={m}
-                        selected={selected.includes(m.name)}
-                        onSelect={(name) =>
+                        showDues={!isCoach}
+                        canManage={!isCoach}
+                        selected={selected.includes(m.memberId ?? "")}
+                        onSelect={() =>
                           setSelected((prev) =>
-                            prev.includes(name)
-                              ? prev.filter((n) => n !== name)
-                              : [...prev, name],
+                            prev.includes(m.memberId ?? "")
+                              ? prev.filter((id) => id !== m.memberId)
+                              : [...prev, m.memberId ?? ""],
                           )
                         }
                         onOpen={() => setProfile(m)}
+                        onCollect={() => collectFrom(m.memberId)}
+                        onWhatsApp={() =>
+                          window.open(waLink(m.phone, memberMessage(m)), "_blank", "noopener,noreferrer")
+                        }
                         onEdit={() => {
                           setProfile(m)
                           setModal("Edit member")
@@ -1586,6 +2493,7 @@ export default function App() {
           )}
 
           {active === "Reports" && (
+            <>
             <section className="directory">
               <div className="module-table-heading">
                 <div>
@@ -1606,18 +2514,20 @@ export default function App() {
                       <th>Pending</th>
                       <th>Expenses</th>
                       <th>Visits</th>
+                      <th>Renewals</th>
                       <th>New members</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reports.map((r) => (
                       <tr key={r.month}>
-                        <td>{r.label}</td>
-                        <td>{formatMoney(r.collectedMinor, org?.organization.currency)}</td>
-                        <td>{formatMoney(r.pendingMinor, org?.organization.currency)}</td>
-                        <td>{formatMoney(r.expensesMinor, org?.organization.currency)}</td>
-                        <td>{r.visits}</td>
-                        <td>{r.newMembers}</td>
+                        <td data-label="Month">{r.label}</td>
+                        <td data-label="Collected">{formatMoney(r.collectedMinor, org?.organization.currency)}</td>
+                        <td data-label="Pending">{formatMoney(r.pendingMinor, org?.organization.currency)}</td>
+                        <td data-label="Expenses">{formatMoney(r.expensesMinor, org?.organization.currency)}</td>
+                        <td data-label="Visits">{r.visits}</td>
+                        <td data-label="Renewals">{r.renewals}</td>
+                        <td data-label="New members">{r.newMembers}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1633,16 +2543,132 @@ export default function App() {
                 <span>Counts every payment, expense and check-in on record</span>
               </div>
             </section>
+
+            <section className="directory">
+              <div className="module-table-heading">
+                <div>
+                  <Title>Attendance by day</Title>
+                  <p>
+                    Check-ins in the last 60 days, newest day first. Use this to
+                    spot the quiet days before they cost a renewal.
+                  </p>
+                </div>
+                <Button
+                  secondary
+                  disabled={!dailyVisits.length}
+                  onClick={exportDailyAttendance}
+                >
+                  <Icon name="arrow" size={15} />
+                  Export day CSV
+                </Button>
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      <th>Check-ins</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dailyVisits.map(([day, count]) => (
+                      <tr key={day}>
+                        <td data-label="Day">
+                          {new Date(`${day}T00:00:00`).toLocaleDateString(
+                            "en-IN",
+                            {
+                              weekday: "short",
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )}
+                        </td>
+                        <td data-label="Check-ins">{count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!dailyVisits.length && (
+                  <div className="empty">
+                    No check-ins in the last 60 days. Check someone in from
+                    Attendance and the daily pattern appears here.
+                  </div>
+                )}
+              </div>
+              <div className="table-footer">
+                <span>{dailyVisits.length} days with visits</span>
+                <span>
+                  {dailyVisits.reduce((total, [, count]) => total + count, 0)}{" "}
+                  check-ins
+                </span>
+              </div>
+            </section>
+            </>
           )}
 
           {active === "Memberships" && <section className="panel">{allPlans.length ? allPlans.map((p) => <div className="summary-line" key={p.id}><strong>{p.name}</strong><span>{p.duration_days} days · {formatMoney(p.price_minor, org?.organization.currency)}{p.is_active ? "" : " · Archived"}</span><Button secondary disabled={!canWrite} title={canWrite ? undefined : "Your role cannot edit plans"} onClick={() => { setEditPlan(p); setModal("Edit plan") }}>Edit</Button></div>) : <div className="workspace-empty"><Icon name="calendar" size={32} /><Title>No membership plans yet</Title><p>Create your first plan to get started.</p><Button onClick={() => setModal("Create plan")}>Create plan</Button></div>}</section>}
 
-          {active === "Community" && <section className="panel workspace-empty"><Icon name="members" size={32} /><Title>No community conversations yet</Title><p>No groups, members, or messages have been added. Live chat, calls, and encrypted delivery require a connected service.</p><Button secondary onClick={() => setModal("Create group")}>Draft a group</Button></section>}
+          {active === "Trainers & staff" && canWrite && invites.length > 0 && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <Title>Waiting to join</Title>
+                  <p className="muted">
+                    Nothing is emailed. Send each person their message; they sign
+                    up with the email shown.
+                  </p>
+                </div>
+              </div>
+              {invites.map((invite) => {
+                const person = staffList.find((s) => s.id === invite.staff_id)
+                const expired = new Date(invite.expires_at) <= new Date()
+                return (
+                  <div className="summary-line" key={invite.id}>
+                    <strong>{person?.name ?? "Employee"}</strong>
+                    <span>
+                      {invite.email} · {invite.role} ·{" "}
+                      {expired ? "expired" : `until ${formatDate(invite.expires_at)}`}
+                    </span>
+                    {!expired && person && (
+                      <a
+                        className="btn secondary"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={waLink(
+                          person.phone,
+                          `Hi ${person.name.split(" ")[0]}, ${org?.organization.name ?? "our gym"} has invited you to its TwoPlus workspace. Open ${window.location.origin}/join and create your account with ${invite.email}.`,
+                        )}
+                      >
+                        Send on WhatsApp
+                      </a>
+                    )}
+                    {(isOwner || invite.role !== "manager") && (
+                      <Button
+                        secondary
+                        onClick={async () => {
+                          try {
+                            await api.revokeStaffInvite(invite.id)
+                            notify("Invite cancelled")
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : "Could not cancel the invite")
+                          }
+                          setModuleTick((t) => t + 1)
+                        }}
+                      >
+                        Cancel invite
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          )}
 
           {module && active !== "Reports" && (
             <>
               {["Payments", "Reminders", "Access & roles"].includes(active) && (
-                <div className="integration-note">
+                <div className="integration-note" data-module={active}>
                   <Icon name="settings" size={15} />
                   {active === "Payments"
                     ? "Payments are saved to your workspace. Online gateway collection is not connected — record only payments you have actually received."
@@ -1651,13 +2677,12 @@ export default function App() {
                       : "Roles are enforced by the database. Changing a role takes effect for that person on their next sign-in."}
                 </div>
               )}
+              {active === "Attendance" && !!records.Attendance && <HereNow people={openCheckins.filter((c) => c.today)} />}
               <section className="directory">
                 <div className="module-table-heading">
                   <div>
                     <Title>
-                      {active === "Payroll"
-                        ? "Employee payroll"
-                        : `${active} directory`}
+                      {`${active} directory`}
                     </Title>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1674,7 +2699,7 @@ export default function App() {
                         }
                         onClick={() => setModal("Check out member")}
                       >
-                        Check out member
+                        Check out
                       </Button>
                     )}
                     {active === "Enquiries" && (
@@ -1688,7 +2713,10 @@ export default function App() {
                               ? undefined
                               : "No enquiries to update"
                         }
-                        onClick={() => setModal("Update enquiry")}
+                        onClick={() => {
+                          setLeadStatus("contacted")
+                          setModal("Update enquiry")
+                        }}
                       >
                         Update status
                       </Button>
@@ -1725,6 +2753,35 @@ export default function App() {
                         Edit employee
                       </Button>
                     )}
+                    {active === "Trainers & staff" && (
+                      <Button
+                        secondary
+                        disabled={!invitable.length || !canWrite}
+                        title={
+                          !canWrite
+                            ? "Your role cannot invite staff"
+                            : invitable.length
+                              ? undefined
+                              : "Every active employee already has a login. Add an employee first."
+                        }
+                        onClick={() => {
+                          setInviteStaffId("")
+                          setModal("Invite to app")
+                        }}
+                      >
+                        Invite to app
+                      </Button>
+                    )}
+                    {active === "Access & roles" && isOwner && (
+                      <Button
+                        secondary
+                        disabled={!removable.length}
+                        title={removable.length ? undefined : "Nobody else has access yet"}
+                        onClick={() => setModal("Remove access")}
+                      >
+                        Remove access
+                      </Button>
+                    )}
                     {active === "Payments" && (
                       <Button
                         secondary
@@ -1741,16 +2798,30 @@ export default function App() {
                         Settle payment
                       </Button>
                     )}
-                    {active === "Invoices" && (
+                    {active === "Payments" && canVoidInvoice && (
                       <Button
                         secondary
-                        disabled={!invoices.length || !canWrite}
+                        onClick={async () => {
+                          try {
+                            if (!org) return
+                            setRefundable(await api.listPayments(org.organization.id, { status: "paid", limit: 50 }))
+                            setModal("Refund payment")
+                          } catch (e) {
+                            notify(e instanceof Error ? e.message : "Could not load payments")
+                          }
+                        }}
+                      >
+                        Refund payment
+                      </Button>
+                    )}
+                    {active === "Invoices" && canVoidInvoice && (
+                      <Button
+                        secondary
+                        disabled={!invoices.length}
                         title={
-                          !canWrite
-                            ? "Your role cannot void invoices"
-                            : invoices.length
-                              ? undefined
-                              : "Raise an invoice first"
+                          invoices.length
+                            ? undefined
+                            : "Raise an invoice first"
                         }
                         onClick={() => setModal("Void invoice")}
                       >
@@ -1853,11 +2924,28 @@ export default function App() {
                     />
                   </div>
                   <span className="muted">
-                    {[...module.rows, ...(records[active] || [])].length}{" "}
-                    records
+                    {["Payments", "Attendance"].includes(active) &&
+                    (records[active] || []).length === LATEST
+                      ? `Latest ${LATEST} records`
+                      : `${[...module.rows, ...(records[active] || [])].length} records`}
+                    {active === "Payments" && (
+                      <strong className="list-total">
+                        {formatMoney(
+                          paymentRows
+                            .filter(
+                              (p, i) =>
+                                p.status === "paid" &&
+                                (records.Payments?.[i] ?? []).join(" ").toLowerCase().includes(query.toLowerCase()),
+                            )
+                            .reduce((sum, p) => sum + p.amount_minor, 0),
+                          org?.organization.currency,
+                        )}{" "}
+                        received{query ? " in this search" : ""}
+                      </strong>
+                    )}
                   </span>
                 </div>
-                <div className="table-scroll">
+                <div className="table-scroll" data-module={active}>
                   <table>
                     <thead>
                       <tr>
@@ -1877,11 +2965,11 @@ export default function App() {
                         .map((r, i) => (
                           <tr key={i}>
                             {r.map((c, j) => (
-                              <td key={j}>
+                              <td key={j} data-label={module.columns[j]}>
                                 {j === 0 ? (
                                   <button
                                     className="table-name"
-                                    onClick={() => setModal(`Details: ${r[0]}`)}
+                                    onClick={() => openRow(r)}
                                   >
                                     {c}
                                   </button>
@@ -1895,11 +2983,11 @@ export default function App() {
                                 )}
                               </td>
                             ))}
-                            <td>
+                            <td data-label="Actions">
                               <button
                                 className="row-more"
                                 aria-label={`View ${r[0]}`}
-                                onClick={() => setModal(`Details: ${r[0]}`)}
+                                onClick={() => openRow(r)}
                               >
                                 ···
                               </button>
@@ -1925,18 +3013,16 @@ export default function App() {
             </>
           )}
 
-          {active === "Marketplace" && <section className="panel workspace-empty"><Icon name="shop" size={32} /><Title>No products available</Title><p>A supplier catalog is not connected. Products, pricing, ratings, and ordering will appear once a real catalog is available.</p></section>}
-
           {active === "Member app" && (
             <>
-              <section className="panel workspace-empty"><Icon name="members" size={32} /><Title>No member app connected</Title><p>Connect member accounts to show their memberships, workouts, classes, and payments here.</p></section>
               <section className="panel">
                 <div className="panel-heading">
                   <div>
-                    <Title>Share this workspace</Title>
+                    <Title>Share the member app</Title>
                     <p className="muted">
-                      Members open the same sign-in page. Send the link or let
-                      them scan the code.
+                      Members see their own membership, payments, workouts, diet
+                      and classes. Send the link or let them scan the code. They
+                      sign up with the email saved on their member record.
                     </p>
                   </div>
                 </div>
@@ -2046,10 +3132,103 @@ export default function App() {
               <section className="panel">
                 <div className="panel-heading">
                   <div>
-                    <Title>Workspace contact</Title>
+                    <Title>Gym details</Title>
                     <p className="muted">
-                      What this workspace publishes. The phone number and
-                      address are the ones saved on the workspace.
+                      The name, phone, address and logo members see. Edit these
+                      whenever the gym changes; nothing is locked to setup.
+                    </p>
+                  </div>
+                  <Badge>{isOwner ? "Owner" : "View only"}</Badge>
+                </div>
+                <form
+                  className="settings-form"
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (!org) return
+                    const data = new FormData(event.currentTarget)
+                    setSettingsBusy(true)
+                    try {
+                      await api.updateOrganization(org.organization.id, {
+                        name: String(data.get("name") || "").trim(),
+                        phone: String(data.get("phone") || "").trim() || null,
+                        address: String(data.get("address") || "").trim() || null,
+                        logo_url: String(data.get("logo_url") || "").trim() || null,
+                      })
+                      await reloadOrg()
+                      notify("Gym details saved")
+                    } catch (err) {
+                      notify(
+                        err instanceof Error ? err.message : "Could not save the gym details",
+                      )
+                    } finally {
+                      setSettingsBusy(false)
+                    }
+                  }}
+                >
+                  <fieldset disabled={!isOwner || settingsBusy}>
+                    <div className="form-row">
+                      <label>
+                        Gym name
+                        <Input name="name" required defaultValue={org?.organization.name ?? ""} />
+                      </label>
+                      <label>
+                        Phone
+                        <Input name="phone" type="tel" defaultValue={org?.organization.phone ?? ""} placeholder="+91" />
+                      </label>
+                    </div>
+                    <label>
+                      Address
+                      <textarea name="address" defaultValue={org?.organization.address ?? ""} rows={2} />
+                    </label>
+                    <label>
+                      Logo URL
+                      <span className="settings-logo-row">
+                        {org?.organization.logo_url && (
+                          <img
+                            className="settings-logo"
+                            src={org.organization.logo_url}
+                            alt="Gym logo preview"
+                          />
+                        )}
+                        <Input
+                          name="logo_url"
+                          type="url"
+                          defaultValue={org?.organization.logo_url ?? ""}
+                          placeholder="https://"
+                        />
+                      </span>
+                    </label>
+                    <div className="settings-actions">
+                      <Button type="submit" disabled={!isOwner || settingsBusy}>
+                        {settingsBusy ? "Saving…" : "Save gym details"}
+                      </Button>
+                      <Button secondary type="button" onClick={() => go("Memberships")}>
+                        Plans &amp; prices
+                      </Button>
+                      <span className="muted">
+                        {org?.organization.currency ?? "INR"} · prices are edited with each plan
+                      </span>
+                    </div>
+                  </fieldset>
+                </form>
+              </section>
+
+              {org && (
+                <GstSettings
+                  organization={org.organization}
+                  isOwner={isOwner}
+                  onSaved={reloadOrg}
+                  notify={notify}
+                />
+              )}
+
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <Title>Published contact</Title>
+                    <p className="muted">
+                      Saved on the workspace and used by the call, map and
+                      sign-in actions.
                     </p>
                   </div>
                 </div>
@@ -2156,17 +3335,169 @@ export default function App() {
                   <strong>{v}</strong>
                 </div>
               ))}
-              <Title>Membership & payments</Title>
+              <Title>Goal</Title>
+              <div className="detail-line">
+                <span>Goal</span>
+                <strong>{profileGoal ?? "Not set"}</strong>
+              </div>
+              <div className="detail-line">
+                <span>Diet</span>
+                <strong>{dietPrefLabel(profile.dietPreference) || "Not set"}</strong>
+              </div>
+              {profileSafety?.band && (
+                <div className="detail-line">
+                  <span>Age band</span>
+                  <strong>
+                    {AGE_BANDS.find((band) => band.id === profileSafety.band)?.label}
+                  </strong>
+                </div>
+              )}
+              <div className="profile-actions">
+                <Button secondary onClick={() => setModal("Goal & safety")}>
+                  Edit goal &amp; safety
+                </Button>
+                {canManagePlans && profile.goal && (
+                  <Button onClick={applyGoalPreset} disabled={modalBusy}>
+                    Apply preset plan
+                  </Button>
+                )}
+              </div>
+              {presetReport.length > 0 && (
+                <div className="goal-report">
+                  <strong>Preset applied. What changed:</strong>
+                  <ul>
+                    {presetReport.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {profileSafety && !readsHealth && (
+                <p className="muted">
+                  Health and safety details are visible to the owner, managers and
+                  trainers only.
+                </p>
+              )}
+              {profileSafety && readsHealth && (
+                <>
+                  <Title>Safety</Title>
+                  <div className="detail-line">
+                    <span>Health flags</span>
+                    <strong>
+                      {HEALTH_FLAGS.filter((flag) =>
+                        profileSafety.flags.includes(flag.id),
+                      )
+                        .map((flag) => flag.label)
+                        .join(", ") || "None"}
+                    </strong>
+                  </div>
+                  <div className="detail-line">
+                    <span>What to avoid</span>
+                    <strong>{profileSafety.avoid.join(", ") || "Nothing specific"}</strong>
+                  </div>
+                  {profileSafety.swaps.length > 0 && (
+                    <div className="safety-block">
+                      <span>Safer swaps</span>
+                      <ul className="safety-list">
+                        {profileSafety.swaps.map((swap) => (
+                          <li key={swap.from}>
+                            {swap.from} → {swap.to}
+                            <span className="muted"> {swap.reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profileSafety.intensityCaps.length > 0 && (
+                    <div className="safety-block">
+                      <span>Intensity</span>
+                      <ul className="safety-list">
+                        {profileSafety.intensityCaps.map((cap) => (
+                          <li key={cap}>{cap}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profileSafety.mustDo.length > 0 && (
+                    <div className="safety-block">
+                      <span>Must do</span>
+                      <ul className="safety-list">
+                        {profileSafety.mustDo.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profileSafety.doctorClearance && (
+                    <div className="safety-block">
+                      <Badge>Doctor clearance recommended</Badge>
+                      <p className="muted">
+                        {profile.clearanceDate
+                          ? `Recorded ${formatDate(profile.clearanceDate)}.`
+                          : "Not recorded yet."}
+                      </p>
+                      <Button
+                        secondary
+                        onClick={() => setModal("Goal & safety")}
+                      >
+                        Record clearance
+                      </Button>
+                    </div>
+                  )}
+                  <p className="muted">
+                    General fitness guidance, not medical advice.
+                  </p>
+                </>
+              )}
+              <Title>{isCoach ? "Membership" : "Membership & payments"}</Title>
               {[
                 ["Current plan", profile.plan],
                 ["Valid until", profile.expires],
-                ["Outstanding balance", profile.due],
+                ...(isCoach ? [] : [["Outstanding balance", profile.due]]),
               ].map(([k, v]) => (
                 <div className="detail-line" key={k}>
                   <span>{k}</span>
                   <strong>{v}</strong>
                 </div>
               ))}
+              {isCoach && (
+                <>
+                  <Title>Training plans</Title>
+                  {[
+                    ["Workout", assignedWorkout?.name],
+                    ["Diet", assignedDiet?.name],
+                  ].map(([k, v]) => (
+                    <div className="detail-line" key={k}>
+                      <span>{k}</span>
+                      <strong>{v ?? "Not assigned yet"}</strong>
+                    </div>
+                  ))}
+                  <div className="profile-actions">
+                    <Button
+                      onClick={() => {
+                        setAssignTarget(profile.memberId ?? "")
+                        setModal("Assign workout plan")
+                      }}
+                    >
+                      Assign workout
+                    </Button>
+                    <Button
+                      secondary
+                      onClick={() => {
+                        setAssignTarget(profile.memberId ?? "")
+                        setModal("Assign diet plan")
+                      }}
+                    >
+                      Assign diet
+                    </Button>
+                    <Button secondary onClick={() => whatsAppMember(profile, "absence")}>
+                      WhatsApp
+                    </Button>
+                  </div>
+                </>
+              )}
+              {!isCoach && (
+                <>
               <Title>Outstanding payments</Title>
               {[
                 ...pendingPayments.filter((p) => p.member_id === profile.memberId),
@@ -2242,6 +3573,9 @@ export default function App() {
               ) : (
                 <p className="muted">No payment has been recorded for this member.</p>
               )}
+                </>
+              )}
+              {!isCoach && (
               <div className="profile-actions">
                 <Button
                   disabled={!profile.membershipId}
@@ -2257,7 +3591,14 @@ export default function App() {
                 <Button secondary onClick={() => setModal("Edit member")}>
                   Edit details
                 </Button>
-                <Button secondary onClick={() => setModal("Send reminder")}>
+                <Button
+                  secondary
+                  onClick={() =>
+                    queueWhatsApp([
+                      { name: profile.name, phone: profile.phone, message: memberMessage(profile) },
+                    ])
+                  }
+                >
                   Send reminder
                 </Button>
                 <Button
@@ -2275,6 +3616,7 @@ export default function App() {
                     : "Archive member"}
                 </Button>
               </div>
+              )}
               <Title>Body measurements</Title>
               {profileMeasurements.length ? (
                 profileMeasurements.map((m) => (
@@ -2300,9 +3642,8 @@ export default function App() {
               >
                 Record measurement
               </Button>
-              {/* Notes are read and written only by owner and manager (RLS in
-                  0006), so other roles never see this section at all. */}
-              {(org?.role === "owner" || org?.role === "manager") && (
+              {/* Notes are staff-only (RLS in 0023: owner, manager, trainer). */}
+              {(org?.role === "owner" || org?.role === "manager" || isCoach) && (
                 <>
                   <Title>Internal notes</Title>
                   <p className="muted">
@@ -2345,16 +3686,19 @@ export default function App() {
               ) : (
                 <p className="muted">No attendance recorded for this member.</p>
               )}
+              {!isCoach && (
               <Button
                 secondary
                 onClick={async () => {
                   if (!profile?.membershipId) return
                   try {
-                    await api.setMembershipStatus(
-                      profile.membershipId,
-                      profile.status === "Frozen" ? "active" : "frozen",
-                    )
-                    notify("Membership status updated")
+                    if (profile.status === "Frozen") {
+                      await api.resumeMembership(profile.membershipId)
+                      notify("Membership unfrozen")
+                    } else {
+                      await api.freezeMembership(profile.membershipId)
+                      notify("Membership frozen")
+                    }
                     reload()
                   } catch (err) {
                     notify(
@@ -2365,6 +3709,7 @@ export default function App() {
               >
                 {profile.status === "Frozen" ? "Unfreeze" : "Freeze"} membership
               </Button>
+              )}
             </div>
           </section>
         </div>
@@ -2387,9 +3732,11 @@ export default function App() {
                 <p>
                   {modal.startsWith("Details:")
                     ? "Record details"
-                    : modal === "Member filters" || modal === "Review order"
-                      ? "Changes stay in this session. Reloading clears them."
-                      : "Saved securely to your gym workspace."}
+                    : modal === "Import members"
+                      ? "Nothing is saved until you press Import. Existing phone numbers and member codes are skipped."
+                      : modal === "Member filters"
+                        ? "Changes stay in this session. Reloading clears them."
+                        : "Saved securely to your gym workspace."}
                 </p>
               </div>
               <Button
@@ -2415,97 +3762,47 @@ export default function App() {
                 <label>
                   Status
                   <Select value={tab} onChange={(e) => setTab(e.target.value)}>
-                    {[
-                      "All members",
-                      "Active",
-                      "Expiring soon",
-                      "Expired",
-                      "Frozen",
-                    ].map((s) => (
+                    {MEMBER_TABS.filter((s) => !isCoach || s !== "With dues").map((s) => (
                       <option key={s}>{s}</option>
                     ))}
                   </Select>
                 </label>
-                <Button onClick={() => setModal("")}>Apply filters</Button>
-              </div>
-            ) : modal === "Review order" ? (
-              <div className="modal-body">
-                {cart.length ? (
-                  cart.map((p, i) => (
-                    <div className="summary-line" key={i}>
-                      {p}
-                      <button
-                        className="text-button"
-                        onClick={() => setCart(cart.filter((_, j) => i !== j))}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))
-                ) : (
-                  <p>Your cart is empty. Add equipment to start a quote.</p>
-                )}
-                <div className="integration-note">
-                  This is a sample cart. Supplier quotes, shipping, and checkout
-                  are not connected. No order will be placed.
-                </div>
-                <Button secondary onClick={() => setModal("")}>
-                  Continue browsing
-                </Button>
-              </div>
-            ) : modal === "Send reminder" ? (
-              <form
-                className="modal-body"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  setModal("")
-                  notify("Delivery provider not connected — nothing was sent or saved")
-                }}
-              >
                 <label>
-                  Recipient
-                  <Input
-                    value={
-                      profile?.name ||
-                      `${selected.length || 1} selected member(s)`
-                    }
-                    readOnly
-                  />
-                </label>
-                <label>
-                  Channel
-                  <Select>
-                    <option>Member app + SMS</option>
-                    <option>Member app</option>
-                    <option>SMS</option>
+                  Goal
+                  <Select
+                    value={goalFilter}
+                    onChange={(e) => {
+                      setGoalFilter(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option>All goals</option>
+                    <option>No goal</option>
+                    {GOALS.map((goal) => (
+                      <option key={goal.id} value={goal.id}>
+                        {goal.label}
+                      </option>
+                    ))}
                   </Select>
                 </label>
                 <label>
-                  Message
-                  <textarea
-                    required
-                    defaultValue="Hi! A friendly reminder that your CoreFit membership is due for renewal. We’d love to keep you moving with us."
-                  />
+                  Diet
+                  <Select
+                    value={dietFilter}
+                    onChange={(e) => {
+                      setDietFilter(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option>All diets</option>
+                    {DIET_PREFS.map((pref) => (
+                      <option key={pref.id} value={pref.id}>
+                        {pref.short}
+                      </option>
+                    ))}
+                  </Select>
                 </label>
-                <div className="integration-note">
-                  Delivery provider not connected. Save a draft to preview this
-                  workflow.
-                </div>
-                <Button type="submit">Save reminder draft</Button>
-              </form>
-            ) : modal === "Online class" ? (
-              <div className="modal-body">
-                <p>
-                  Online classes need a video provider to create and host the
-                  meeting. None is connected, so nothing can be scheduled here
-                  yet. Use <strong>Schedule class</strong> to create an in-person
-                  session.
-                </p>
-                <div className="modal-footer">
-                  <Button type="button" onClick={() => setModal("")}>
-                    Close
-                  </Button>
-                </div>
+                <Button onClick={() => setModal("")}>Show {filtered.length} members</Button>
               </div>
             ) : modal.startsWith("Details:") ? (
               <div className="modal-body">
@@ -2545,23 +3842,9 @@ export default function App() {
                   <>
                     <Title>Booked members</Title>
                     {(() => {
-                      // The modal is keyed by name, so a repeated class name
-                      // (e.g. a weekly 6am yoga) cannot be narrowed to one
-                      // session. Say so instead of showing another day's list.
-                      const matches = classes.filter(
-                        (c) => c.name === modal.slice(9),
-                      )
-                      if (matches.length !== 1)
-                        return (
-                          <p className="muted">
-                            {matches.length > 1
-                              ? `${matches.length} sessions share this name. Bookings are listed per session once class names are unique.`
-                              : "No bookings for this class."}
-                          </p>
-                        )
                       const booked = classBookings.filter(
                         (b) =>
-                          b.class_id === matches[0].id &&
+                          b.class_id === openClassId &&
                           b.status !== "cancelled",
                       )
                       if (!booked.length)
@@ -2612,7 +3895,24 @@ export default function App() {
                         </div>
                       ))
                     })()}
+                    <ClassWaitlist
+                      rows={waitlist.filter((w) => w.class_id === openClassId)}
+                      nameOf={memberName}
+                      canEdit={canWrite}
+                      onRemove={(id) => void removeWaiting(id)}
+                    />
                   </>
+                )}
+                {(active === "Enquiries" || active === "Follow-ups") && openEnquiryId && (
+                  <LeadHistory
+                    enquiryId={openEnquiryId}
+                    canEdit={canWrite}
+                    notify={notify}
+                    onChanged={() => {
+                      setModuleTick((t) => t + 1)
+                      reload()
+                    }}
+                  />
                 )}
                 <p className="muted">Saved to your workspace.</p>
                 <Button secondary onClick={() => setModal("")}>
@@ -2630,23 +3930,79 @@ export default function App() {
                   setModalError("")
                   setModalBusy(true)
                   try {
-                    if (modal === "Add member") {
+                    if (modal === "Import members") {
+                      // Match on phone or member code before each write. A retry
+                      // after a lost response therefore skips the row the server
+                      // already created, and a partial file can be re-imported.
+                      const fresh = await api.listMembers(orgId)
+                      const phones = new Set(fresh.map((m) => phoneKey(m.phone)))
+                      const codes = new Set(
+                        fresh.map((m) => m.member_code.toLowerCase()),
+                      )
+                      let imported = 0
+                      const next = importRows.map((r) => ({ ...r }))
+                      for (const row of next) {
+                        if (row.error || row.state) continue
+                        const phone = phoneKey(row.phone)
+                        const code = row.member_code.toLowerCase()
+                        if (phones.has(phone) || (code && codes.has(code))) {
+                          row.state = "skipped"
+                          row.result = "Already in this workspace"
+                          continue
+                        }
+                        try {
+                          const created = await api.createMember(orgId, {
+                            first_name: row.first_name,
+                            last_name: row.last_name,
+                            phone: row.phone,
+                            email: row.email || undefined,
+                            joined_on: row.joined_on || undefined,
+                            member_code: row.member_code || undefined,
+                          })
+                          row.state = "imported"
+                          row.result = created.member_code
+                          phones.add(phone)
+                          if (code) codes.add(code)
+                          imported++
+                        } catch (err) {
+                          row.error =
+                            err instanceof Error
+                              ? err.message
+                              : "Could not import this row"
+                        }
+                      }
+                      setImportRows(next)
+                      if (imported) {
+                        notify(
+                          `${imported} member${imported === 1 ? "" : "s"} imported`,
+                        )
+                        reload()
+                      } else if (!next.some((r) => r.state === "imported")) {
+                        setModalError("No new rows were imported.")
+                      }
+                    } else if (modal === "Add member") {
                       const rawName = String(data.get("name") || "").trim()
                       const [first, ...rest] = rawName.split(/\s+/)
                       const planName = String(data.get("plan") || "Unassigned")
                       const chosen = plans.find((p) => p.name === planName)
-                      const created = await api.createMember(orgId, {
-                        first_name: first || rawName,
-                        last_name: rest.join(" "),
-                        email: String(data.get("email") || "") || undefined,
-                        phone: String(data.get("phone") || ""),
-                        date_of_birth: String(data.get("dob") || "") || undefined,
-                        joined_on: String(data.get("joined") || "") || undefined,
-                        photo_url: String(data.get("photo") || "").trim() || undefined,
-                      })
+                      const dob = String(data.get("dob") || "")
+                      const guardian = guardianPatch(data, dob)
+                      const created = createdInForm.current
+                        ? { id: createdInForm.current }
+                        : await api.createMember(orgId, {
+                            first_name: first || rawName,
+                            last_name: rest.join(" "),
+                            email: String(data.get("email") || "") || undefined,
+                            phone: String(data.get("phone") || ""),
+                            date_of_birth: String(data.get("dob") || "") || undefined,
+                            joined_on: String(data.get("joined") || "") || undefined,
+                            photo_url: String(data.get("photo") || "").trim() || undefined,
+                          })
+                      createdInForm.current = created.id
+                      if (guardian) await api.updateMember(created.id, guardian)
                       if (chosen) {
                         const start = String(data.get("joined") || "") ||
-                          new Date().toISOString().slice(0, 10)
+                          dayKey()
                         const end = String(data.get("expires") || "") || start
                         await api.assignMembership(orgId, {
                           member_id: created.id,
@@ -2657,8 +4013,37 @@ export default function App() {
                           end_date: end,
                         })
                       }
+                      await api.saveMemberGoal(created.id, {
+                        goal: String(data.get("goal") || "") || null,
+                        healthFlags: data.getAll("health_flags").map(String),
+                        clearanceDate: String(data.get("clearance_date") || "") || null,
+                        dietPreference: String(data.get("diet_preference") || "") || null,
+                      })
                       setModal("")
                       notify("Member saved to your workspace")
+                      reload()
+                    } else if (modal === "Goal & safety" && profile?.memberId) {
+                      const goal = String(data.get("goal") || "") || null
+                      const healthFlags = data.getAll("health_flags").map(String)
+                      const clearanceDate =
+                        String(data.get("clearance_date") || "") || null
+                      const dietPreference =
+                        String(data.get("diet_preference") || "") || null
+                      await api.saveMemberGoal(profile.memberId, {
+                        goal,
+                        healthFlags,
+                        clearanceDate,
+                        dietPreference,
+                      })
+                      setProfile({
+                        ...profile,
+                        goal: goal ?? undefined,
+                        healthFlags,
+                        clearanceDate: clearanceDate ?? undefined,
+                        dietPreference: dietPreference ?? undefined,
+                      })
+                      setModal("")
+                      notify("Goal and safety details updated")
                       reload()
                     } else if (modal === "Renew membership" && profile?.membershipId) {
                       const rupees = Number(String(data.get("amount") || "0"))
@@ -2669,6 +4054,7 @@ export default function App() {
                         {
                           amount_minor: Math.round(rupees * 100),
                           note: String(data.get("note") || "") || undefined,
+                          request_id: requestId.current,
                         },
                       )
                       setModal("")
@@ -2683,23 +4069,29 @@ export default function App() {
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Freeze memberships") {
                       const ids = members
-                        .filter((m) => selected.includes(m.name) && m.membershipId)
+                        .filter(
+                          (m) =>
+                            selected.includes(m.memberId ?? "") &&
+                            m.membershipId &&
+                            m.status !== "Frozen",
+                        )
                         .map((m) => m.membershipId as string)
-                      await Promise.all(
-                        ids.map((id) =>
-                          api.setMembershipStatus(
-                            id,
-                            profile?.status === "Frozen" ? "active" : "frozen",
-                          ),
-                        ),
+                      if (!ids.length) throw new Error("None of the selected members can be frozen")
+                      const results = await Promise.allSettled(
+                        ids.map((id) => api.freezeMembership(id)),
                       )
+                      const failed = results.filter((r) => r.status === "rejected")
+                      reload()
+                      if (failed.length === ids.length) throw failed[0].reason
                       setModal("")
                       setSelected([])
-                      notify(`${ids.length} membership(s) updated`)
-                      reload()
+                      notify(
+                        failed.length
+                          ? `${ids.length - failed.length} frozen, ${failed.length} could not be frozen`
+                          : `${ids.length} membership(s) frozen`,
+                      )
                     } else if (modal === "Record payment") {
-                      const name = String(data.get("member") || "")
-                      const target = members.find((m) => m.name === name)
+                      const target = memberById(String(data.get("member") || ""))
                       if (!target?.memberId) throw new Error("Select a member")
                       const rupees = Number(String(data.get("amount") || "0"))
                       if (!(rupees > 0)) throw new Error("Enter a valid amount")
@@ -2709,17 +4101,23 @@ export default function App() {
                         if (invoice && invoice.member_id !== target.memberId)
                           throw new Error("That invoice belongs to a different member")
                       }
+                      const method = String(data.get("method") || "cash") as PaymentMethod
+                      const status = String(data.get("status") || "paid") as "paid" | "pending"
                       await api.recordPayment(orgId, {
                         member_id: target.memberId,
                         membership_id: target.membershipId ?? null,
                         invoice_id: invoiceId || null,
                         amount_minor: Math.round(rupees * 100),
-                        method: String(data.get("method") || "cash") as PaymentMethod,
-                        status: String(data.get("status") || "paid") as "paid" | "pending",
+                        method,
+                        status,
                         description: String(data.get("description") || "") || undefined,
+                        request_id: requestId.current,
                       })
-                      setModal("")
-                      notify("Payment recorded")
+                      if (status === "paid") showReceipt(target.memberId, Math.round(rupees * 100), method)
+                      else {
+                        setModal("")
+                        notify(`${target.name} now has ${formatMoney(Math.round(rupees * 100), org.organization.currency)} due`)
+                      }
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Raise invoice") {
@@ -2727,15 +4125,17 @@ export default function App() {
                       if (!memberId) throw new Error("Select a member")
                       const rupees = Number(String(data.get("total") || "0"))
                       if (!(rupees > 0)) throw new Error("Enter a total above zero")
-                      await api.createInvoice(orgId, {
+                      const raised = await api.createInvoice(orgId, {
                         member_id: memberId,
                         total_minor: Math.round(rupees * 100),
                         issued_on: String(data.get("issued") || "") || undefined,
                         due_on: String(data.get("due") || "") || undefined,
                         notes: String(data.get("notes") || "") || undefined,
+                        request_id: requestId.current,
                       })
                       setModal("")
                       notify("Invoice raised")
+                      setBillNumber(raised.invoice_number)
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Void invoice") {
                       const invoiceId = String(data.get("invoice") || "")
@@ -2745,22 +4145,33 @@ export default function App() {
                       notify("Invoice voided")
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Check in member") {
-                      const name = String(data.get("member") || "")
-                      const target = members.find((m) => m.name === name)
+                      const target = memberById(String(data.get("member") || ""))
                       if (!target?.memberId) throw new Error("Select a member")
                       await api.checkInMember(orgId, target.memberId, org.branch?.id)
                       setModal("")
-                      notify("Check-in recorded")
+                      notify(
+                        `Check-in recorded for ${target.name}${!isCoach && target.dueMinor ? `. ${target.due} is due` : ""}`,
+                      )
                       go("Attendance")
+                    } else if (modal === "Refund payment") {
+                      const paymentId = String(data.get("payment") || "")
+                      if (!paymentId) throw new Error("Select a payment to refund")
+                      const target = refundable.find((p) => p.id === paymentId)
+                      await api.refundPayment(paymentId, String(data.get("reason") || ""))
+                      setModal("")
+                      notify(
+                        `Refund of ${formatMoney(target?.amount_minor ?? 0, target?.currency)} recorded. Return the money to the member yourself.`,
+                      )
+                      setModuleTick((t) => t + 1)
+                      reload()
                     } else if (modal === "Settle payment") {
                       const paymentId = String(data.get("payment") || "")
                       if (!paymentId) throw new Error("Select a pending payment")
-                      await api.settlePayment(paymentId, {
-                        method: String(data.get("method") || "cash") as PaymentMethod,
-                      })
-                      setModal("")
+                      const method = String(data.get("method") || "cash") as PaymentMethod
+                      const settled = pendingPayments.find((p) => p.id === paymentId)
+                      await api.settlePayment(paymentId, { method })
                       setPendingTarget("")
-                      notify("Payment marked as received")
+                      showReceipt(settled?.member_id ?? "", settled?.amount_minor ?? 0, method)
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Add enquiry") {
@@ -2819,13 +4230,19 @@ export default function App() {
                       // shortcut: capacity is checked in the browser, so two
                       // simultaneous bookings can both pass; a DB trigger is the
                       // real fix if overbooking ever happens.
-                      if (!alreadyOn && target && taken >= target.capacity)
+                      const full = !alreadyOn && !!target && taken >= target.capacity
+                      if (full && data.get("full") !== "waitlist")
                         throw new Error(
                           `${target.name} is full (${taken} of ${target.capacity} seats)`,
                         )
-                      await api.bookMemberIntoClass(orgId, classId, memberId)
+                      if (full) await api.addToClassWaitlist(classId, memberId)
+                      else await api.bookMemberIntoClass(orgId, classId, memberId)
                       setModal("")
-                      notify("Member booked into the class")
+                      notify(
+                        full
+                          ? "Class is full. Member added to the waitlist"
+                          : "Member booked into the class",
+                      )
                       setModuleTick((t) => t + 1)
                     } else if (modal === "Add branch") {
                       await api.createBranch(orgId, {
@@ -2864,6 +4281,7 @@ export default function App() {
                         description: String(data.get("description") || "") || undefined,
                         duration_days: duration,
                         price_minor: Math.round(priceRupees * 100),
+                        ...planGst(data),
                       })
                       setModal("")
                       notify("Plan created")
@@ -2871,13 +4289,26 @@ export default function App() {
                     } else if (modal === "Edit member" && profile?.memberId) {
                       const rawName = String(data.get("name") || "").trim()
                       const [first, ...rest] = rawName.split(/\s+/)
+                      const guardian = guardianPatch(
+                        data,
+                        String(data.get("dob") || ""),
+                        profile.guardianConsentAt,
+                      )
                       await api.updateMember(profile.memberId, {
+                        ...guardian,
                         first_name: first || rawName,
                         last_name: rest.join(" "),
                         email: String(data.get("email") || "") || null,
                         phone: String(data.get("phone") || ""),
                         date_of_birth: String(data.get("dob") || "") || null,
                         photo_url: String(data.get("photo") || "").trim() || null,
+                        trainer_id: String(data.get("trainer") || "") || null,
+                      })
+                      await api.saveMemberGoal(profile.memberId, {
+                        goal: String(data.get("goal") || "") || null,
+                        healthFlags: data.getAll("health_flags").map(String),
+                        clearanceDate: String(data.get("clearance_date") || "") || null,
+                        dietPreference: String(data.get("diet_preference") || "") || null,
                       })
                       setModal("")
                       setProfile(null)
@@ -2910,18 +4341,41 @@ export default function App() {
                       const enquiry = convertible.find((e) => e.id === enquiryId)
                       if (!enquiry) throw new Error("Select an enquiry to convert")
                       const [first, ...rest] = enquiry.name.trim().split(/\s+/)
-                      const created = await api.createMember(orgId, {
-                        first_name: first || enquiry.name,
-                        last_name: rest.join(" "),
-                        phone: enquiry.phone,
-                      })
                       const chosen = plans.find(
                         (p) => p.name === String(data.get("plan") || "Unassigned"),
                       )
+                      const joined =
+                        String(data.get("joined") || "") ||
+                        dayKey()
+                      // One transaction on databases with 0018; a retry returns
+                      // the same member.
+                      const converted = await api.convertEnquiry({
+                        enquiry_id: enquiryId,
+                        first_name: first || enquiry.name,
+                        last_name: rest.join(" "),
+                        plan_id: chosen?.id ?? null,
+                        start_date: joined,
+                        end_date: String(data.get("expires") || "") || null,
+                      })
+                      if (converted) {
+                        setModal("")
+                        notify("Enquiry converted to a member")
+                        setModuleTick((t) => t + 1)
+                        reload()
+                        return
+                      }
+                      const created = createdInForm.current
+                        ? { id: createdInForm.current }
+                        : await api.createMember(orgId, {
+                            first_name: first || enquiry.name,
+                            last_name: rest.join(" "),
+                            phone: enquiry.phone,
+                          })
+                      createdInForm.current = created.id
                       if (chosen) {
                         const start =
                           String(data.get("joined") || "") ||
-                          new Date().toISOString().slice(0, 10)
+                          dayKey()
                         const end = String(data.get("expires") || "") || start
                         await api.assignMembership(orgId, {
                           member_id: created.id,
@@ -2944,9 +4398,18 @@ export default function App() {
                       const enquiryId = String(data.get("enquiry") || "")
                       const target = enquiryList.find((e) => e.id === enquiryId)
                       if (!target) throw new Error("Select an enquiry to update")
-                      await api.updateEnquiry(enquiryId, {
-                        status: String(data.get("status") || "new") as Enquiry["status"],
-                      })
+                      const status = String(data.get("status") || "new") as Enquiry["status"]
+                      if (status === "trial_booked") {
+                        const trialAt = String(data.get("trial_at") || "")
+                        if (!trialAt) throw new Error("Pick the trial date and time")
+                        await api.bookTrial(enquiryId, new Date(trialAt).toISOString())
+                      } else if (status === "lost") {
+                        const reason = String(data.get("lost_reason") || "").trim()
+                        if (!reason) throw new Error("Write why they did not join")
+                        await api.markEnquiryLost(enquiryId, reason)
+                      } else {
+                        await api.updateEnquiry(enquiryId, { status })
+                      }
                       setModal("")
                       notify("Enquiry status updated")
                       setModuleTick((t) => t + 1)
@@ -2957,13 +4420,11 @@ export default function App() {
                       if (!target) throw new Error("Select an enquiry to follow up")
                       const date = String(data.get("date") || "")
                       if (!date) throw new Error("Pick a follow-up date")
-                      await api.updateEnquiry(enquiryId, {
-                        status: "follow_up",
-                        follow_up_date: date,
-                        notes: String(data.get("notes") || "") || target.notes,
-                      })
+                      await api.scheduleFollowUp(enquiryId, dueAt(date))
+                      const notes = String(data.get("notes") || "")
+                      if (notes) await api.updateEnquiry(enquiryId, { notes })
                       setModal("")
-                      notify("Follow-up saved to the enquiry")
+                      notify("Follow-up booked")
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Edit plan") {
@@ -2978,6 +4439,7 @@ export default function App() {
                         duration_days: duration,
                         price_minor: Math.round(price * 100),
                         is_active: String(data.get("active") || "yes") === "yes",
+                        ...planGst(data),
                       })
                       setModal("")
                       setEditPlan(null)
@@ -3019,6 +4481,26 @@ export default function App() {
                       setModal("")
                       notify("Employee updated")
                       go("Trainers & staff")
+                    } else if (modal === "Invite to app") {
+                      const staffId = String(data.get("staff") || "")
+                      if (!staffId) throw new Error("Select an employee")
+                      await api.createStaffInvite(orgId, {
+                        staff_id: staffId,
+                        email: String(data.get("email") || "").trim().toLowerCase(),
+                        role: String(data.get("role") || "trainer") as StaffInvite["role"],
+                      })
+                      setModal("")
+                      notify("Invite ready. Send it to them from Waiting to join.")
+                      setModuleTick((t) => t + 1)
+                    } else if (modal === "Remove access") {
+                      const target = removable.find(
+                        (r) => r.user_id === String(data.get("member") || ""),
+                      )
+                      if (!target) throw new Error("Select a team member")
+                      await api.removeOrgMember(orgId, target.user_id)
+                      setModal("")
+                      notify(`${target.full_name || "That person"} can no longer open this workspace`)
+                      reload()
                     } else if (modal === "Change role") {
                       const target = roster.find(
                         (r) => r.user_id === String(data.get("member") || ""),
@@ -3044,11 +4526,6 @@ export default function App() {
                       setModal("")
                       notify("Reminder saved to your notifications")
                       reload()
-                    } else if (modal === "Create group") {
-                      setModal("")
-                      notify(
-                        "Community groups need a messaging service — nothing was created",
-                      )
                     } else if (modal === "Create workout") {
                       await api.createWorkoutPlan(orgId, {
                         name: String(data.get("name") || ""),
@@ -3110,6 +4587,35 @@ export default function App() {
                     } else if (modal === "Add exercise") {
                       const planId = String(data.get("plan") || "")
                       if (!planId) throw new Error("Select a workout plan")
+                      const exerciseName = String(data.get("exercise") || "").trim()
+                      // Warn, do not block: a coach may have a reason, but they
+                      // should see the safety rule and the safer swap first.
+                      const warnings: string[] = []
+                      const planRow = workoutPlans.find((plan) => plan.id === planId)
+                      for (const assignment of planRow?.assignments ?? []) {
+                        const member = memberById(assignment.member_id)
+                        if (!member) continue
+                        const warning = avoidedReason(
+                          exerciseName,
+                          member.age || null,
+                          member.healthFlags ?? [],
+                        )
+                        if (warning) {
+                          warnings.push(
+                            `${member.name}: ${warning.reason}${
+                              warning.swap ? ` Safer swap: ${warning.swap.to}.` : ""
+                            }`,
+                          )
+                        }
+                      }
+                      if (
+                        warnings.length > 0 &&
+                        !window.confirm(
+                          `Safety warning for this plan:\n\n${warnings.join("\n\n")}\n\nAdd the exercise anyway?`,
+                        )
+                      ) {
+                        return
+                      }
                       const intOrNull = (key: string) => {
                         const raw = String(data.get(key) || "").trim()
                         if (!raw) return null
@@ -3120,7 +4626,7 @@ export default function App() {
                       }
                       await api.addWorkoutExercise(planId, {
                         day_label: String(data.get("day") || "") || undefined,
-                        exercise_name: String(data.get("exercise") || ""),
+                        exercise_name: exerciseName,
                         sets: intOrNull("sets"),
                         reps: String(data.get("reps") || "") || undefined,
                         rest_seconds: intOrNull("rest"),
@@ -3195,7 +4701,94 @@ export default function App() {
                   }
                 }}
               >
-                {modal === "Add member" ? (
+                {modal === "Import members" ? (
+                  <>
+                    <label>
+                      CSV file
+                      <Input
+                        type="file"
+                        accept=".csv,text/csv"
+                        onChange={(e) => {
+                          const file = e.currentTarget.files?.[0]
+                          if (file) void chooseImportFile(file)
+                        }}
+                      />
+                    </label>
+                    <p>
+                      Columns: name (or first name and last name), phone,
+                      email, member code and joined date. The first row must be
+                      a header. Nothing is written until you press Import.
+                    </p>
+                    {importFile && (
+                      <div className="detail-line">
+                        <span>{importFile}</span>
+                        <strong>
+                          {importRows.filter((r) => !r.error && !r.state).length}{" "}
+                          ready
+                          {importRows.some((r) => r.error) &&
+                            `, ${importRows.filter((r) => r.error).length} with errors`}
+                        </strong>
+                      </div>
+                    )}
+                    {importRows.some((r) => r.error) && (
+                      <Button
+                        secondary
+                        onClick={() => {
+                          const url = URL.createObjectURL(
+                            new Blob([rejectedRowsCsv(importRows)], { type: "text/csv" }),
+                          )
+                          const a = document.createElement("a")
+                          a.href = url
+                          a.download = "members-to-fix.csv"
+                          a.click()
+                          URL.revokeObjectURL(url)
+                        }}
+                      >
+                        Download rows with errors
+                      </Button>
+                    )}
+                    {importRows.length > 0 && (
+                      <div className="table-scroll import-preview">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Row</th>
+                              <th>Name</th>
+                              <th>Phone</th>
+                              <th>Email</th>
+                              <th>Code</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {importRows.map((row) => (
+                              <tr key={row.line}>
+                                <td data-label="Row">{row.line}</td>
+                                <td data-label="Name">
+                                  {`${row.first_name} ${row.last_name}`.trim()}
+                                </td>
+                                <td data-label="Phone">{row.phone}</td>
+                                <td data-label="Email">{row.email || "—"}</td>
+                                <td data-label="Code">{row.member_code || "—"}</td>
+                                <td data-label="Status">
+                                  <span className={row.error ? "import-error" : undefined}>
+                                    {row.error
+                                      ? row.error
+                                      : row.state === "imported"
+                                        ? `Imported as ${row.result}`
+                                        : row.state === "skipped"
+                                          ? row.result
+                                          : "Ready"}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                ) : modal === "Add member" ? (
                   <>
                     <label>
                       Full name
@@ -3228,8 +4821,16 @@ export default function App() {
                     </div>
                     <label>
                       Date of birth
-                      <Input type="date" name="dob" />
+                      <Input
+                        type="date"
+                        name="dob"
+                        required
+                        value={dobDraft}
+                        onChange={(e) => setDobDraft(e.target.value)}
+                      />
                     </label>
+                    <GuardianFields dob={dobDraft} />
+                    <GoalSafetyFields readsHealth={readsHealth} />
                     <label>
                       Membership plan
                       <Select name="plan">
@@ -3239,7 +4840,7 @@ export default function App() {
                         ))}
                       </Select>
                     </label>
-                    <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={new Date().toISOString().slice(0,10)} /></label><label>Expiry date<Input type="date" name="expires" required /></label></div>
+                    <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={dayKey()} /></label><label>Expiry date<Input type="date" name="expires" required /></label></div>
                     <label>
                       Profile photo URL (optional)
                       <Input
@@ -3274,31 +4875,37 @@ export default function App() {
                   </>
                 ) : modal === "Record payment" ? (
                   <>
+                    <MemberPicker
+                      members={members}
+                      defaultValue={paymentMember}
+                      showDues
+                      onPick={setPaymentMember}
+                    />
+                    {pendingPayments.some((p) => p.member_id === paymentMember) && (
+                      <div className="due-hint">
+                        <span>
+                          {memberById(paymentMember)?.due} is already marked as due. If this
+                          is that money, settle it instead.
+                        </span>
+                        <Button secondary onClick={() => collectFrom(paymentMember)}>
+                          Settle due
+                        </Button>
+                      </div>
+                    )}
                     <label>
-                      Member
-                      <Select name="member" required>
-                        <option value="">Select a member…</option>
-                        {members.map((m) => (
-                          <option key={m.memberId} value={m.name}>{m.name}</option>
-                        ))}
-                      </Select>
+                      Amount (₹)
+                      <Input
+                        name="amount"
+                        className="amount-input"
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        step="1"
+                        required
+                        placeholder="1500"
+                      />
                     </label>
-                    <div className="form-row">
-                      <label>
-                        Amount (₹)
-                        <Input name="amount" type="number" min="1" step="1" required placeholder="1500" />
-                      </label>
-                      <label>
-                        Method
-                        <Select name="method" defaultValue="cash">
-                          <option value="cash">Cash</option>
-                          <option value="upi">UPI</option>
-                          <option value="card">Card</option>
-                          <option value="bank_transfer">Bank transfer</option>
-                          <option value="other">Other</option>
-                        </Select>
-                      </label>
-                    </div>
+                    <MethodPicker legend="Paid by" />
                     <label>
                       Status
                       <Select name="status" defaultValue="paid">
@@ -3306,6 +4913,8 @@ export default function App() {
                         <option value="pending">Pending — not yet received</option>
                       </Select>
                     </label>
+                    <details className="more-fields">
+                    <summary>Add a note or link an invoice</summary>
                     <label>
                       Description
                       <Input name="description" placeholder="e.g. Monthly membership fee" />
@@ -3328,6 +4937,7 @@ export default function App() {
                           ))}
                       </Select>
                     </label>
+                    </details>
                     <div className="integration-note">
                       <Icon name="settings" size={15} />
                       Online payment gateway is not connected. Record only payments
@@ -3335,15 +4945,61 @@ export default function App() {
                     </div>
                   </>
                 ) : modal === "Check in member" ? (
-                  <label>
-                    Member
-                    <Select name="member" required>
-                      <option value="">Select a member…</option>
-                      {members.map((m) => (
-                        <option key={m.memberId} value={m.name}>{m.name}</option>
-                      ))}
-                    </Select>
-                  </label>
+                  <MemberPicker members={members} showDues={!isCoach} />
+                ) : modal === "Payment received" && receipt ? (
+                  <div className="receipt">
+                    <span className="receipt-mark">
+                      <Icon name="check" size={30} />
+                    </span>
+                    <strong>{receipt.amount}</strong>
+                    <p>
+                      {receipt.member.name} paid by {receipt.method}
+                    </p>
+                    <Button
+                      onClick={() =>
+                        window.open(
+                          waLink(
+                            receipt.member.phone,
+                            receiptMessage(receipt.member.name, org?.organization.name ?? "the gym", {
+                              amount: receipt.amount,
+                              method: receipt.method,
+                              date: formatDate(dayKey()),
+                            }),
+                          ),
+                          "_blank",
+                          "noopener,noreferrer",
+                        )
+                      }
+                    >
+                      <Icon name="message" size={16} />
+                      Send receipt on WhatsApp
+                    </Button>
+                  </div>
+                ) : modal === "Refund payment" ? (
+                  <>
+                    <label>
+                      Confirmed payment
+                      <Select name="payment" required defaultValue="">
+                        <option value="">Select a payment…</option>
+                        {refundable.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {members.find((m) => m.memberId === p.member_id)?.name ?? "Member"} ·{" "}
+                            {formatMoney(p.amount_minor, p.currency)} · {p.method.replace("_", " ")} ·{" "}
+                            {formatDate(p.paid_on)}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <label>
+                      Reason
+                      <Input name="reason" required minLength={3} maxLength={500} placeholder="For example: member moved city" />
+                    </label>
+                    <div className="integration-note">
+                      <Icon name="settings" size={15} />
+                      The whole payment is refunded and the member's balance goes back up
+                      by that amount. TwoPlus does not send money: return it yourself.
+                    </div>
+                  </>
                 ) : modal === "Settle payment" ? (
                   <>
                     <label>
@@ -3363,16 +5019,7 @@ export default function App() {
                         })}
                       </Select>
                     </label>
-                    <label>
-                      Received by
-                      <Select name="method" defaultValue="cash">
-                        <option value="cash">Cash</option>
-                        <option value="upi">UPI</option>
-                        <option value="card">Card</option>
-                        <option value="bank_transfer">Bank transfer</option>
-                        <option value="other">Other</option>
-                      </Select>
-                    </label>
+                    <MethodPicker legend="Paid by" />
                     <div className="integration-note">
                       <Icon name="settings" size={15} />
                       No payment gateway is connected. Only mark this once the money
@@ -3405,7 +5052,11 @@ export default function App() {
                       <Select name="source" defaultValue="walk_in">
                         <option value="walk_in">Walk-in</option>
                         <option value="referral">Referral</option>
-                        <option value="social">Social media</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="google">Google</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="social">Other social media</option>
                         <option value="website">Website</option>
                         <option value="phone">Phone</option>
                         <option value="other">Other</option>
@@ -3461,7 +5112,7 @@ export default function App() {
                     </div>
                     <label>
                       Date
-                      <Input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+                      <Input name="date" type="date" required defaultValue={dayKey()} />
                     </label>
                     <label>
                       Description
@@ -3489,9 +5140,16 @@ export default function App() {
                         <option value="">Select a member…</option>
                         {members.map((m) => (
                           <option key={m.memberId} value={m.memberId}>
-                            {m.name}
+                            {memberOption(m)}
                           </option>
                         ))}
+                      </Select>
+                    </label>
+                    <label>
+                      If the class is full
+                      <Select name="full" defaultValue="waitlist">
+                        <option value="waitlist">Add them to the waitlist</option>
+                        <option value="stop">Don't add them</option>
                       </Select>
                     </label>
                     <p>
@@ -3577,6 +5235,7 @@ export default function App() {
                         <Input name="price" type="number" min="0" step="1" required placeholder="12000" />
                       </label>
                     </div>
+                    {org?.organization.gstin && <PlanGstFields />}
                     <label>
                       Description
                       <textarea name="description" placeholder="What does this plan include?" />
@@ -3584,9 +5243,9 @@ export default function App() {
                   </>
                 ) : modal === "Freeze memberships" ? (
                   <p>
-                    Freeze {selected.length} selected membership(s)? Frozen
-                    members keep their remaining days and can be unfrozen any
-                    time.
+                    Freeze {selected.length} selected membership(s)? The days
+                    spent frozen are added to the end date when you unfreeze
+                    them from the member's profile.
                   </p>
                 ) : modal === "Edit member" ? (
                   <>
@@ -3621,7 +5280,27 @@ export default function App() {
                     </div>
                     <label>
                       Date of birth
-                      <Input type="date" name="dob" />
+                      <Input
+                        type="date"
+                        name="dob"
+                        value={dobDraft}
+                        onChange={(e) => setDobDraft(e.target.value)}
+                      />
+                    </label>
+                    <GuardianFields dob={dobDraft} member={profile} />
+                    <GoalSafetyFields member={profile} readsHealth={readsHealth} />
+                    <label>
+                      Coach
+                      <Select name="trainer" defaultValue={profile?.trainerId ?? ""}>
+                        <option value="">No coach assigned</option>
+                        {staffList
+                          .filter((s) => s.job_role === "Trainer")
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                      </Select>
                     </label>
                     <label>
                       Profile photo URL (optional)
@@ -3634,8 +5313,16 @@ export default function App() {
                     </label>
                     <p>
                       Plan changes are handled through renewals. This edits
-                      contact details only.
+                      contact details, goal and safety notes.
                     </p>
+                  </>
+                ) : modal === "Goal & safety" ? (
+                  <>
+                    <div className="detail-line">
+                      <span>Member</span>
+                      <strong>{profile?.name}</strong>
+                    </div>
+                    <GoalSafetyFields member={profile} readsHealth={readsHealth} />
                   </>
                 ) : modal === "Archive member" ? (
                   <p>
@@ -3688,7 +5375,7 @@ export default function App() {
                           type="date"
                           name="joined"
                           required
-                          defaultValue={new Date().toISOString().slice(0, 10)}
+                          defaultValue={dayKey()}
                         />
                       </label>
                       <label>
@@ -3707,7 +5394,7 @@ export default function App() {
                       Enquiry
                       <Select name="enquiry" required>
                         <option value="">Select an enquiry…</option>
-                        {enquiryList.map((e) => (
+                        {enquiryList.filter((e) => e.status !== "converted").map((e) => (
                           <option key={e.id} value={e.id}>
                             {e.name} · {e.phone} ·{" "}
                             {e.status.charAt(0).toUpperCase() + e.status.slice(1).replace("_", " ")}
@@ -3717,13 +5404,32 @@ export default function App() {
                     </label>
                     <label>
                       New status
-                      <Select name="status" defaultValue="contacted" required>
+                      <Select
+                        name="status"
+                        value={leadStatus}
+                        onChange={(e) => setLeadStatus(e.target.value)}
+                        required
+                      >
                         <option value="new">New — not contacted yet</option>
                         <option value="contacted">Contacted — waiting on a decision</option>
                         <option value="follow_up">Follow up — needs another call</option>
+                        <option value="trial_booked">Trial booked</option>
+                        <option value="trial_done">Trial done</option>
                         <option value="lost">Lost — not joining</option>
                       </Select>
                     </label>
+                    {leadStatus === "trial_booked" && (
+                      <label>
+                        Trial date and time
+                        <Input type="datetime-local" name="trial_at" required />
+                      </label>
+                    )}
+                    {leadStatus === "lost" && (
+                      <label>
+                        Why they did not join
+                        <Input name="lost_reason" maxLength={300} required />
+                      </label>
+                    )}
                     <div className="integration-note">
                       <Icon name="settings" size={15} />
                       This only changes the lead's status in your workspace. No
@@ -3796,6 +5502,7 @@ export default function App() {
                         />
                       </label>
                     </div>
+                    {org?.organization.gstin && <PlanGstFields plan={editPlan} />}
                     <label>
                       Availability
                       <Select
@@ -3883,6 +5590,69 @@ export default function App() {
                       <Icon name="settings" size={15} />
                       Linking an employee to their login is what shows a trainer
                       only the classes assigned to them.
+                    </div>
+                  </>
+                ) : modal === "Invite to app" ? (
+                  <>
+                    <label>
+                      Employee
+                      <Select
+                        name="staff"
+                        required
+                        value={inviteStaffId}
+                        onChange={(e) => setInviteStaffId(e.target.value)}
+                      >
+                        <option value="">Select an employee…</option>
+                        {invitable.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} · {s.job_role}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <label>
+                      Their email
+                      <Input
+                        key={inviteStaffId}
+                        name="email"
+                        type="email"
+                        required
+                        defaultValue={invitable.find((s) => s.id === inviteStaffId)?.email ?? ""}
+                        placeholder="coach@example.com"
+                      />
+                    </label>
+                    <label>
+                      What they can do
+                      <Select name="role" defaultValue="trainer" required>
+                        <option value="trainer">Trainer: own members, plans, classes</option>
+                        <option value="receptionist">Receptionist: members, check-in, payments</option>
+                        <option value="finance">Finance: payments, invoices, expenses</option>
+                        {isOwner && <option value="manager">Manager: everything except ownership</option>}
+                      </Select>
+                    </label>
+                    <div className="integration-note">
+                      <Icon name="settings" size={15} />
+                      Only someone who signs in with this exact email can join.
+                      The invite lasts 7 days and replaces any earlier one.
+                    </div>
+                  </>
+                ) : modal === "Remove access" ? (
+                  <>
+                    <label>
+                      Team member
+                      <Select name="member" required>
+                        <option value="">Select a team member…</option>
+                        {removable.map((r) => (
+                          <option key={r.user_id} value={r.user_id}>
+                            {r.full_name || r.email} · {r.role}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <div className="integration-note">
+                      <Icon name="settings" size={15} />
+                      They lose access to this workspace straight away. Their
+                      employee record and past work stay.
                     </div>
                   </>
                 ) : modal === "Change role" ? (
@@ -4027,13 +5797,13 @@ export default function App() {
                   <>
                     <label>
                       Member
-                      <Select name="member" required>
+                      <Select name="member" required defaultValue={assignTarget}>
                         <option value="">Select a member…</option>
                         {members
                           .filter((m) => m.memberId)
                           .map((m) => (
                             <option key={m.memberId} value={m.memberId}>
-                              {m.name} · {m.plan}
+                              {memberOption(m)} · {m.plan}
                             </option>
                           ))}
                       </Select>
@@ -4066,13 +5836,13 @@ export default function App() {
                   <>
                     <label>
                       Member
-                      <Select name="member" required>
+                      <Select name="member" required defaultValue={assignTarget}>
                         <option value="">Select a member…</option>
                         {members
                           .filter((m) => m.memberId)
                           .map((m) => (
                             <option key={m.memberId} value={m.memberId}>
-                              {m.name} · {m.plan}
+                              {memberOption(m)} · {m.plan}
                             </option>
                           ))}
                       </Select>
@@ -4106,7 +5876,7 @@ export default function App() {
                           .filter((m) => m.memberId)
                           .map((m) => (
                             <option key={m.memberId} value={m.memberId}>
-                              {m.name}
+                              {memberOption(m)}
                             </option>
                           ))}
                       </Select>
@@ -4280,7 +6050,7 @@ export default function App() {
                         <option value="">Select a member…</option>
                         {members.map((m) => (
                           <option key={m.memberId} value={m.memberId}>
-                            {m.name}
+                            {memberOption(m)}
                           </option>
                         ))}
                       </Select>
@@ -4338,6 +6108,51 @@ export default function App() {
                       cannot be undone.
                     </p>
                   </>
+                ) : modal === "Send reminders" ? (
+                  <div className="wa-queue">
+                    <p className="wa-counter">
+                      <strong>{waSent}</strong> of {waQueue.length} sent
+                    </p>
+                    {waQueue.length === 0 || waSent >= waQueue.length ? (
+                      <p>
+                        All reminders opened. WhatsApp keeps a draft for each one, so nothing
+                        sends until you press send there.
+                      </p>
+                    ) : (
+                      <>
+                        <p>
+                          Next: <strong>{waQueue[waSent].name}</strong> ·{" "}
+                          {waQueue[waSent].phone}
+                        </p>
+                        <Button
+                          onClick={() => {
+                            window.open(
+                              waLink(waQueue[waSent].phone, waQueue[waSent].message),
+                              "_blank",
+                              "noopener,noreferrer",
+                            )
+                            setWaSent((count) => count + 1)
+                          }}
+                        >
+                          Open WhatsApp for {waQueue[waSent].name.split(" ")[0]}
+                        </Button>
+                      </>
+                    )}
+                    <ol className="wa-list">
+                      {waQueue.map((row, index) => (
+                        <li key={`${row.phone}-${index}`} className={index < waSent ? "is-sent" : ""}>
+                          <span>
+                            {index < waSent ? "Sent" : `${index + 1}`}
+                          </span>
+                          {row.name}
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="muted">
+                      This opens WhatsApp with the message ready. TwoPlus never sends messages
+                      on its own.
+                    </p>
+                  </div>
                 ) : module ? (
                   module.columns.map((c, i) => (
                     <label key={c}>
@@ -4352,15 +6167,11 @@ export default function App() {
                 ) : (
                   <>
                     <label>
-                      {modal === "Create group" ? "Group name" : "Name"}
+                      Name
                       <Input
                         name="name"
                         required
-                        placeholder={
-                          modal === "Create group"
-                            ? "e.g. Weekend runners"
-                            : "Enter a name"
-                        }
+                        placeholder="Enter a name"
                       />
                     </label>
                     <label>
@@ -4379,6 +6190,12 @@ export default function App() {
                   </div>
                 )}
                 <div className="modal-footer">
+                  {modal === "Send reminders" || modal === "Payment received" ? (
+                    <Button secondary={modal === "Payment received"} onClick={() => setModal("")}>
+                      {modal === "Payment received" ? "Done" : "Close"}
+                    </Button>
+                  ) : (
+                  <>
                   <Button secondary type="button" onClick={() => setModal("")}>
                     Cancel
                   </Button>
@@ -4390,7 +6207,9 @@ export default function App() {
                   <Button type="submit" disabled={modalBusy}>
                     {modalBusy
                       ? "Saving…"
-                      : modal === "Add member"
+                      : modal === "Import members"
+                        ? "Import members"
+                        : modal === "Add member"
                         ? "Add member"
                         : modal === "Create plan"
                           ? "Create plan"
@@ -4402,6 +6221,14 @@ export default function App() {
                             ? "Freeze memberships"
                             : modal === "Restore member"
                                 ? "Restore member"
+                                : modal === "Check in member"
+                                  ? "Check in"
+                                : modal === "Record payment"
+                                  ? "Save payment"
+                                : modal === "Settle payment"
+                                  ? "Mark as paid"
+                                : modal === "Refund payment"
+                                  ? "Record refund"
                                 : modal === "Check out member"
                                   ? "Check out"
                                   : modal === "Convert enquiry"
@@ -4414,8 +6241,10 @@ export default function App() {
                                           ? "Save plan"
                                           : modal === "Edit employee"
                                             ? "Save employee"
-                                            : modal === "Change role"
-                                              ? "Change role"
+                                            : ["Change role", "Remove access"].includes(modal)
+                                              ? modal
+                                            : modal === "Invite to app"
+                                              ? "Create invite"
                                               : modal === "Create reminder"
                                                 ? "Create reminder"
                                                 : modal === "Create workout" ||
@@ -4438,6 +6267,8 @@ export default function App() {
                                                                 ? "Save note"
                                                                 : "Save changes"}
                   </Button>
+                  )}
+                  </>
                   )}
                 </div>
               </form>

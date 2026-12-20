@@ -860,6 +860,24 @@ html[data-mode="light"] .floating-rail .rail-active {
   max-width: 62ch;
 }
 
+/* The heading sits straight on the gym photo: a soft halo in the mode's
+   canvas colour keeps it legible over bright and busy parts of the image. */
+.page-heading {
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+html[data-mode="light"] .page-heading {
+  text-shadow: 0 0 14px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+html[data-mode="light"] .page-heading p {
+  color: var(--text);
+}
+
+.page-heading .heading-actions {
+  text-shadow: none;
+}
+
 .heading-actions {
   display: flex;
   align-items: center;
@@ -1658,7 +1676,25 @@ html[data-mode="light"] .badge.red {
   font-size: 34px;
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--text-2);
+  color: rgba(255, 255, 255, 0.3);
+  background: #23414a;
+}
+
+/* Deep enough that the white name and status always read, in either mode. */
+.member-card-fallback.tone-1 {
+  background: #5a3a28;
+}
+
+.member-card-fallback.tone-2 {
+  background: #3a4a2c;
+}
+
+.member-card-fallback.tone-3 {
+  background: #55303a;
+}
+
+.member-card-fallback.tone-4 {
+  background: #2a3f5c;
 }
 
 .member-card-scrim {
@@ -1702,6 +1738,25 @@ html[data-mode="light"] .badge.red {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Goal preset badge, top-right over the photo. */
+.member-card-goal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  max-width: 55%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(10, 15, 17, 0.62);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 10.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
 }
 
 .member-card-face--back {
@@ -1886,6 +1941,33 @@ html[data-mode="light"] .badge.red {
 
 .board-chart-card {
   min-height: 232px;
+}
+
+.board-goals {
+  grid-column: 1 / -1;
+}
+
+.board-goal-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-goal-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12.5px;
+}
+
+.board-goal-list strong {
+  font-variant-numeric: tabular-nums;
 }
 
 .board-table {
@@ -2402,6 +2484,205 @@ html[data-mode="light"] .badge.red {
   gap: 12px;
 }
 
+/* Under-18 guardian consent, inside the member forms. */
+.guardian-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.guardian-fields legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Payroll: the form above the month table, and its row buttons. */
+.payroll-form,
+.day-close-saved {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.day-close-saved p {
+  margin: 0;
+}
+
+.day-close-totals {
+  margin: 0;
+  padding: 0 18px 12px;
+}
+
+.day-close-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.day-close-totals dt,
+.day-close-totals dd {
+  margin: 0;
+}
+
+.day-close-totals dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day-close-total {
+  font-weight: 600;
+}
+
+.payroll-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.payroll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel:has(> .gst-bill) {
+  scroll-margin-top: 90px;
+}
+
+.gst-bill {
+  display: grid;
+  gap: 18px;
+  max-width: 640px;
+  padding: 18px;
+  font-size: 13px;
+}
+
+.gst-bill > header,
+.gst-bill > footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.gst-bill > div,
+.gst-bill > header > div {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+
+.gst-bill dl {
+  margin: 0;
+}
+
+.gst-bill dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.gst-bill dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gst-bill > footer {
+  padding-top: 36px;
+}
+
+/* Printing with a bill open prints only the bill, black on white. */
+.gst-print {
+  display: none;
+}
+
+@media print {
+  body:has(> .gst-print) > #root {
+    display: none;
+  }
+
+  body:has(> .gst-print),
+  html:has(.gst-print) {
+    background: #fff !important;
+  }
+
+  .gst-print {
+    display: block;
+    color: #000;
+  }
+
+  .gst-print .gst-bill {
+    max-width: none;
+  }
+}
+
+/* Goal and health fields, inside the member forms. */
+.goal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.goal-fields legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.health-flags > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.flag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.goal-report {
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 12px;
+}
+.goal-report ul,
+.safety-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+.goal-report li,
+.safety-list li {
+  margin: 2px 0;
+}
+.safety-block {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.safety-block > span {
+  display: block;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.modal-body label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
 .form-submit {
   display: flex;
   justify-content: flex-end;
@@ -2698,6 +2979,16 @@ html[data-mode="light"] .badge.red {
 }
 
 @media (max-width: 480px) {
+  /* Export + Add member were 50/50 and cramped on a phone; stack them. */
+  .heading-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .heading-actions .btn {
+    width: 100%;
+  }
+
   .board-hero-stats strong {
     font-size: 20px;
   }
@@ -2934,27 +3225,26 @@ html[data-mode="light"] .app-side-floating-dock {
      middle column take the leftover space and scroll, instead of sizing to its
      content and spilling past the header on both sides. */
   .unified-header {
-    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     padding: 8px 10px;
     margin: 10px 12px 16px;
   }
 
-  /* Below md the vertical dock renders its mobile button instead, so the fixed
-     rail box is empty but still positioned. Park it in the header's reserved
-     first column (34-82px). Top-align rather than centre: the header is 64px
-     tall on Overview and 100px when a section nav wraps, so a fixed centre
-     offset would fall outside one of them. */
+  /* The side rail is replaced by the bottom tab bar on phones, so its fixed
+     box would otherwise leave an empty gutter and a dead menu button. */
   .app-side-nav {
-    left: 38px;
-    top: 32px;
-    transform: none;
+    display: none;
+  }
+
+  .top-actions {
+    grid-column: 2;
   }
 
   /* The dock becomes a single 40px button on mobile, so the 96px rail gutter
-     only squeezes the header. */
+     only squeezes the header. Extra bottom padding clears the tab bar. */
   .app {
-    padding: 10px 12px 24px;
+    padding: 10px 12px calc(84px + env(safe-area-inset-bottom));
   }
 
   .app-side-nav ~ .main-shell {
@@ -2962,6 +3252,7 @@ html[data-mode="light"] .app-side-floating-dock {
   }
 
   .uh-nav {
+    grid-column: 1;
     gap: 6px;
     justify-self: stretch;
     justify-content: flex-start;
@@ -3261,4 +3552,2044 @@ html[data-mode="light"] .spotlight-nav a[data-active="false"]:hover {
   padding: 0 !important;
 }
 
+/* ---------- 27. Premium glass pass ----------
+   Added at the end so it wins: thicker frost, a lit top rim, and a two-layer
+   shadow. Each block leaves colour to the dark theme only. */
 
+/* 1. Frosted panels. The inset rim is written twice: --inset-hi first so a
+   theme can override it, then the literal edge. */
+.board-card,
+.board-chart-card,
+.board-side,
+.board-table {
+  border-color: var(--hairline-2);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 24px 60px -12px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    var(--inset-hi);
+}
+
+/* 2. Hover: a 2px lift and a longer shadow. Only on devices with a real
+   pointer, so a tap does not leave a card stuck in the lifted state. */
+@media (hover: hover) {
+  .board-card,
+  .board-chart-card,
+  .board-side {
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .board-card:hover,
+  .board-chart-card:hover,
+  .board-side:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--hairline-2) 60%, #fff 40%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.09) inset,
+      0 32px 72px -14px rgba(0, 0, 0, 0.62),
+      0 4px 12px rgba(0, 0, 0, 0.34),
+      var(--inset-hi);
+  }
+}
+
+/* 3. Figures: bigger, tighter, optically aligned. 700 rather than the house
+   650 because at 44px the lighter weight starts to look soft. */
+.board-hero-stats strong {
+  font-size: clamp(34px, 3.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+.board-hero-stats > div {
+  padding: 20px 22px;
+  gap: 4px;
+}
+
+.board-hero-stats span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The band itself gets the same rim, so it reads as one continuous surface. */
+.board-hero {
+  border: 1px solid var(--hairline-2);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 30px 70px -16px rgba(0, 0, 0, 0.6);
+}
+
+/* 4. Filter pills: active state gets a white halo rather than a fill change,
+   which would fight the glass around it. */
+html[data-mode="dark"] .board-filter:hover {
+  border-color: color-mix(in srgb, var(--hairline-2) 55%, #fff 45%);
+  background: var(--field-hover);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+html[data-mode="dark"] .board-filter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.1) inset;
+}
+
+/* The chart's own line and area sit on the frost: lift the accent and soften
+   the grid so the data reads above the surface texture. */
+.board-grid {
+  stroke: color-mix(in srgb, var(--hairline) 70%, transparent);
+}
+
+.board-line-accent {
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lime) 35%, transparent));
+}
+
+/* Row rules inside the table card: one step dimmer than the card edge. */
+.board-row {
+  border-top-color: color-mix(in srgb, var(--hairline) 64%, transparent);
+}
+
+/* ---------- 27. Premium glass pass ----------
+   Added at the end so it wins: thicker frost, a lit top rim, and a two-layer
+   shadow. Each block leaves colour to the dark theme only. */
+
+/* 1. Frosted panels. The inset rim is written twice: --inset-hi first so a
+   theme can override it, then the literal edge. */
+.board-card,
+.board-chart-card,
+.board-side,
+.board-table {
+  border-color: var(--hairline-2);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 24px 60px -12px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    var(--inset-hi);
+}
+
+/* 2. Hover: a 2px lift and a longer shadow. Only on devices with a real
+   pointer, so a tap does not leave a card stuck in the lifted state. */
+@media (hover: hover) {
+  .board-card,
+  .board-chart-card,
+  .board-side {
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .board-card:hover,
+  .board-chart-card:hover,
+  .board-side:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--hairline-2) 60%, #fff 40%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.09) inset,
+      0 32px 72px -14px rgba(0, 0, 0, 0.62),
+      0 4px 12px rgba(0, 0, 0, 0.34),
+      var(--inset-hi);
+  }
+}
+
+/* 3. Figures: bigger, tighter, optically aligned. 700 rather than the house
+   650 because at 44px the lighter weight starts to look soft. */
+.board-hero-stats strong {
+  font-size: clamp(34px, 3.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+.board-hero-stats > div {
+  padding: 20px 22px;
+  gap: 4px;
+}
+
+.board-hero-stats span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The band itself gets the same rim, so it reads as one continuous surface. */
+.board-hero {
+  border: 1px solid var(--hairline-2);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 30px 70px -16px rgba(0, 0, 0, 0.6);
+}
+
+/* 4. Filter pills: active state gets a white halo rather than a fill change,
+   which would fight the glass around it. */
+html[data-mode="dark"] .board-filter:hover {
+  border-color: color-mix(in srgb, var(--hairline-2) 55%, #fff 45%);
+  background: var(--field-hover);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+html[data-mode="dark"] .board-filter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.1) inset;
+}
+
+/* The chart's own line and area sit on the frost: lift the accent and soften
+   the grid so the data reads above the surface texture. */
+.board-grid {
+  stroke: color-mix(in srgb, var(--hairline) 70%, transparent);
+}
+
+.board-line-accent {
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lime) 35%, transparent));
+}
+
+/* Row rules inside the table card: one step dimmer than the card edge. */
+.board-row {
+  border-top-color: color-mix(in srgb, var(--hairline) 64%, transparent);
+}
+
+/* ---------- 28. Staff workspace on phones ----------
+   At 375px every workspace module has to stay usable: tables fold into cards,
+   the page never scrolls sideways, and a dialog is bounded by the visible
+   viewport so the on-screen keyboard cannot cover the field being typed in. */
+
+@media (max-width: 640px) {
+  .main-shell,
+  .main-shell > main,
+  .directory,
+  .panel,
+  .module-table-heading,
+  .table-toolbar,
+  .page-heading,
+  .detail-line {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .directory,
+  .panel {
+    overflow-wrap: anywhere;
+  }
+
+  .page-heading h1,
+  .detail-line {
+    overflow-wrap: anywhere;
+  }
+
+  .detail-line {
+    flex-wrap: wrap;
+  }
+
+  /* Tables become one card per row. */
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  .table-scroll table {
+    min-width: 0;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table-scroll thead {
+    display: none;
+  }
+
+  .table-scroll tbody,
+  .table-scroll tr,
+  .table-scroll td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-scroll tr {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--card-solid) 40%, transparent);
+  }
+
+  .table-scroll td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 5px 0;
+    border: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .table-scroll td[data-label="Actions"] {
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+
+  .table-scroll td[data-label="Actions"]::before {
+    content: none;
+  }
+
+  .import-preview {
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .import-error {
+    color: var(--red, #e5484d);
+    font-weight: 500;
+  }
+
+  /* The dialog is a full-screen sheet on a phone; its header and footer stay
+     pinned so the title and the Save action never scroll away. The height
+     follows the visual viewport, so the keyboard shrinks the scrolling body
+     instead of covering the focused input or the footer. */
+  .modal-overlay {
+    padding: 0;
+    align-items: flex-start;
+  }
+
+  .modal {
+    width: 100%;
+    height: var(--vv-height, 100dvh);
+    max-height: var(--vv-height, 100dvh);
+    border: 0;
+    border-radius: 0;
+    margin-top: var(--vv-top, 0);
+  }
+
+  .modal-heading {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--card-solid);
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+
+  .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--card-solid);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .modal-body {
+    padding-bottom: 20px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  /* iOS zooms the page when a focused control is under 16px. */
+  .modal-body input,
+  .modal-body select,
+  .modal-body textarea,
+  .search-field input {
+    font-size: 16px;
+  }
+
+  .modal-footer .btn {
+    flex: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Owner attention list, setup checklist, coach home and the demo banner.
+   Everything below uses the theme tokens only, so all 26 palette blocks keep
+   working without another override.
+   --------------------------------------------------------------------------- */
+
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 8px clamp(12px, 3vw, 28px);
+  border-bottom: 1px solid var(--hairline-2);
+  background: var(--glass-bg-strong, var(--card-solid));
+  color: var(--text);
+  backdrop-filter: blur(var(--glass-blur, 14px));
+}
+
+.demo-banner > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.demo-banner-note {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.demo-banner-exit {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.demo-banner-exit:hover {
+  background: var(--field-hover);
+}
+
+/* KPI cells are real buttons: the whole figure is the link to its list. */
+.board-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.board-kpi:hover small {
+  text-decoration: underline;
+}
+
+.board-quick-strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.board-quick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.board-quick:hover {
+  background: var(--card-hover);
+}
+
+.board-quick span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.board-quick strong {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-quick small {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.board-figures > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.board-figures > button:hover strong {
+  text-decoration: underline;
+}
+
+/* Needs attention ---------------------------------------------------------- */
+
+.attn {
+  grid-column: 1 / -1;
+  padding: 16px 18px;
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.attn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.attn-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.attn-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.attn-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.attn-skeleton i {
+  display: block;
+  height: 44px;
+  margin-top: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--field);
+}
+
+.attn-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attn-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.attn-row:first-child {
+  border-top: 0;
+}
+
+.attn-kind {
+  padding: 4px 9px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* --focus is a ring colour (dark teal in dark mode) and failed as text there. */
+.attn-kind-membership {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+
+.attn-kind-dues,
+.attn-kind-absence {
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 40%, transparent);
+}
+
+.attn-kind-enquiry {
+  color: var(--text-2);
+}
+
+.attn-main {
+  min-width: 0;
+}
+
+.attn-main strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.attn-main small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.attn-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.attn-actions .board-filter,
+.attn-head .board-filter,
+.setup-list .board-filter {
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.attn-more {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* Empty gym checklist ------------------------------------------------------ */
+
+.setup-board {
+  grid-column: 1 / -1;
+  padding: 16px 18px;
+  border: 1px solid var(--hairline-2);
+  border-left: 3px solid var(--focus);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.setup-board-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setup-board h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.setup-board p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.setup-progress {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-list li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.setup-list li > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 50%;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.setup-list li.is-done > span {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.setup-list strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.setup-list small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* Coach panel -------------------------------------------------------------- */
+
+.coach-home {
+  display: grid;
+  gap: 14px;
+}
+
+.coach-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.coach-eyebrow {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.coach-hero h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.coach-hero .muted {
+  margin: 4px 0 0;
+}
+
+.coach-kpis {
+  display: flex;
+  gap: 22px;
+}
+
+.coach-kpis > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.coach-kpis strong {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.coach-kpis span {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.coach-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.coach-card {
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.coach-card-wide,
+.coach-plans {
+  grid-column: 1 / -1;
+}
+
+.coach-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.coach-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.coach-card-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.coach-card-head svg {
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+
+.coach-sessions,
+.coach-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-session {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.coach-session:first-child,
+.coach-list li:first-child {
+  border-top: 0;
+}
+
+.coach-session-time {
+  flex: 0 0 58px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.coach-session-main {
+  min-width: 0;
+}
+
+.coach-session-main strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.coach-session-main small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.coach-attendees {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.coach-attendee {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  font-size: 12px;
+}
+
+.coach-attendee .btn {
+  min-height: 44px;
+}
+
+.coach-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.coach-list li > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coach-list li > button:hover strong {
+  text-decoration: underline;
+}
+
+.coach-list strong {
+  display: block;
+  font-size: 13px;
+}
+
+.coach-list small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.coach-member-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Coach home: members grouped by goal preset. */
+.coach-goal-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.coach-goal-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.coach-goal-group:first-child h4 {
+  margin-top: 10px;
+}
+
+.coach-member {
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.coach-member-name {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coach-member-name:hover strong {
+  text-decoration: underline;
+}
+
+.coach-member-name strong {
+  display: block;
+  font-size: 13px;
+}
+
+.coach-member-name small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.coach-member-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.coach-member-actions .btn {
+  min-height: 44px;
+}
+
+.coach-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 110px;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px dashed var(--hairline-2);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.coach-empty p {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.coach-skeleton {
+  min-height: 140px;
+  border-radius: var(--radius-lg);
+  background: var(--field);
+  animation: coach-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes coach-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-skeleton {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .board-quick-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .attn-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .attn-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .attn {
+    padding: 14px;
+  }
+
+  .coach-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coach-hero {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .coach-kpis {
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .coach-kpis strong {
+    font-size: 20px;
+  }
+
+  .setup-list li {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+
+  .setup-list li .board-filter {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .attn-head .board-filter {
+    width: 100%;
+  }
+}
+
+.wa-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wa-counter strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-list {
+  max-height: 34vh;
+  margin: 4px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.wa-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+}
+
+.wa-list li > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+
+.wa-list li.is-sent {
+  color: var(--text-3);
+}
+
+.wa-list li.is-sent > span {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+
+.settings-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-logo-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-logo {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  object-fit: contain;
+  padding: 4px;
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+}
+
+.workspace-locked {
+  flex-wrap: wrap;
+}
+
+.workspace-locked > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.workspace-locked > .btn {
+  margin-left: auto;
+}
+
+/* ---------- 32. Phone bottom tab bar ---------- */
+
+/* Below the md breakpoint the fixed rail becomes a bottom bar: five tap
+   targets, role aware, with every other section in the More sheet. It is drawn
+   above page content but below dialogs. */
+.mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--hairline-2);
+    background: color-mix(in srgb, var(--card-solid) 86%, transparent);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    animation: tabbar-in 200ms ease both;
+  }
+
+  @keyframes tabbar-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  .mobile-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    color: var(--text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+
+  .mobile-tab span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-tab.is-active {
+    color: var(--text);
+    background: color-mix(in srgb, var(--lime) 13%, transparent);
+  }
+
+  .mobile-tab.is-active svg {
+    color: var(--lime);
+  }
+
+  .mobile-more-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 81;
+    background: rgba(4, 8, 10, 0.5);
+  }
+
+  /* Sits just above the bar so the bar stays usable while the sheet is open.
+     Above the demo banner too, or the banner hides the sheet's own header. */
+  .mobile-more {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 82;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 88px);
+    border: 1px solid var(--hairline-2);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    background: var(--card-solid);
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.4);
+    animation: more-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes more-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  .mobile-more-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--hairline);
+    background: var(--card-solid);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .mobile-more-close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px 0;
+    border-radius: 10px;
+    color: var(--text-2);
+  }
+
+  .mobile-more-body {
+    overflow-y: auto;
+    padding: 4px 10px 16px;
+    overscroll-behavior: contain;
+  }
+
+  .mobile-more-group > span {
+    display: block;
+    margin: 14px 6px 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .mobile-more-group a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--text-2);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .mobile-more-group a.is-active {
+    color: var(--text);
+    background: var(--field);
+  }
+
+  .mobile-more-group a.is-active svg {
+    color: var(--lime);
+  }
+
+  /* Phone controls stay finger sized at every width below the rail swap. */
+  .btn,
+  .input,
+  .icon-button,
+  .tabs button,
+  .member-card-action,
+  .member-card-icon,
+  .account-trigger,
+  .board-filter,
+  .page-footer button {
+    min-height: 44px;
+  }
+
+  .bell-toggle__button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* iOS zooms the page when a focused control is under 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* The toast must clear the tab bar, not hide behind it. */
+  .toast {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* One compact row: the demo banner should take a bar, not a screen. */
+  .demo-banner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .demo-banner > span {
+    min-width: 0;
+  }
+
+  .demo-banner-note {
+    display: none;
+  }
+
+  .demo-banner-exit {
+    flex: none;
+  }
+
+  /* The member drawer header stays put while the record scrolls. */
+  .drawer-top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--card-solid);
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+
+  .profile-details {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tabbar,
+  .mobile-more {
+    animation: none;
+  }
+}
+
+/* ---------- Front desk: pickers, receipt, who is in ---------- */
+
+/* Save stays in view while a long form scrolls. The negative margins cancel
+   the body padding that sticky respects. */
+.modal-body > .modal-footer {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  margin: auto -16px -16px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--card-solid);
+}
+
+.member-picker,
+.method-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.member-picker legend,
+.method-picker legend {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.modal-body .member-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 12px;
+  background: var(--field);
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.member-option:has(input:checked),
+.method-picker label:has(input:checked) {
+  border-color: var(--text);
+  background: var(--field-hover);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.member-option:has(input:focus-visible),
+.method-picker label:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.member-option input,
+.method-picker input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--text);
+}
+
+.member-option-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.member-option-main strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.member-option-main span {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.member-option-side {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.member-option-side .is-due {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.method-picker {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* Cash and UPI are nearly every payment at an Indian gym, so they get the
+   large tiles; the other three share the row below. */
+.modal-body .method-picker label {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 6px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.modal-body .method-picker label:nth-of-type(-n + 2) {
+  grid-column: span 3;
+  min-height: 60px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.method-picker label:nth-of-type(n + 3) input {
+  position: absolute;
+  opacity: 0;
+}
+
+.modal-body .amount-input {
+  min-height: 56px;
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.due-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.due-hint .btn {
+  flex: none;
+}
+
+.more-fields summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.more-fields[open] label {
+  margin-bottom: 12px;
+}
+
+.receipt {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 0 16px;
+  text-align: center;
+}
+
+.receipt-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--card-solid);
+  animation: receipt-pop 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.receipt-mark path {
+  stroke-dasharray: 24;
+  animation: receipt-draw 280ms 140ms ease-out both;
+}
+
+@keyframes receipt-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes receipt-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+.receipt strong {
+  font-size: 40px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-body .receipt p {
+  margin-bottom: 16px;
+  font-size: 14.5px;
+}
+
+.receipt .btn {
+  width: 100%;
+  min-height: 52px;
+}
+
+.list-total {
+  margin-left: 10px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.here-now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-strong);
+}
+
+.here-now > strong {
+  font-size: 44px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.here-now > div:nth-of-type(1) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.here-now b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.here-now div > span:not(.avatar) {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.here-now-faces {
+  display: flex;
+  flex: none;
+}
+
+.here-now-faces .avatar {
+  box-shadow: 0 0 0 2px var(--card-solid);
+}
+
+.here-now-faces .avatar + .avatar {
+  margin-left: -6px;
+}
+
+.member-card-action.is-collect {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--card-solid);
+}
+
+.member-card-select {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  /* The main action comes first and takes the width; file jobs share the rest. */
+  .heading-actions {
+    flex-flow: row wrap;
+  }
+
+  .heading-actions .btn {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .heading-actions .btn:not(.secondary) {
+    order: -1;
+    flex-basis: 60%;
+    min-height: 48px;
+  }
+
+  .heading-actions:has(.secondary + .secondary) .btn:not(.secondary) {
+    flex-basis: 100%;
+  }
+
+  .app:not(.summary-view) .page-heading p {
+    display: none;
+  }
+
+  /* The tabs below already carry these counts. */
+  .members-stats,
+  .integration-note[data-module="Payments"],
+  .members-toolbar .filter-group .input {
+    display: none;
+  }
+
+  .members-toolbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .members-toolbar .search-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .members-toolbar .filter-group {
+    flex: none;
+    width: auto;
+  }
+
+  .search-field {
+    min-height: 48px;
+  }
+
+  .uh-nav > * {
+    padding-top: 0;
+  }
+
+  .directory-tabs-scroll {
+    padding: 8px 8px 0;
+  }
+
+  /* Filter chips are tapped one-handed at the desk: 44px, not the 30px default. */
+  .directory-tabs {
+    --rs-h: 50px !important;
+  }
+
+  /* The form fills the sheet, so its buttons sit at the bottom edge where the
+     thumb is. */
+  .modal-body {
+    flex: 1;
+  }
+
+  .modal-body > .modal-footer {
+    bottom: -20px;
+    margin: auto -16px -20px;
+    border-radius: 0;
+  }
+
+  .member-card-fallback {
+    place-items: center end;
+    padding-right: 16px;
+    font-size: 64px;
+    color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* A desk scans a list. The portrait card showed one member per screen. */
+  .member-card-flipcard,
+  .member-card-skeleton-face {
+    aspect-ratio: auto;
+    height: 124px !important;
+  }
+
+  .member-card-face--front img {
+    object-position: center 25%;
+  }
+
+  .member-card-front-foot span {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .member-card-actions {
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .member-card-action {
+    flex: 1 0 auto;
+    padding: 0 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .member-card-icon {
+    width: 36px;
+  }
+
+  .member-card-rows span {
+    font-size: 12.5px;
+  }
+
+  /* Payments and check-ins read as statement lines: who and how much, then
+     the detail. The whole line opens the record. */
+  :is(.table-scroll[data-module="Payments"], .table-scroll[data-module="Attendance"]) {
+    tbody tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+      margin: 0;
+      padding: 12px 16px;
+      border: 0;
+      border-top: 1px solid var(--hairline);
+      border-radius: 0;
+      background: none;
+    }
+
+    td {
+      display: block;
+      width: auto;
+      padding: 0;
+      font-size: 12.5px;
+      color: var(--text-2);
+      text-align: left;
+    }
+
+    td::before {
+      content: none;
+    }
+
+    td:nth-child(even) {
+      justify-self: end;
+      text-align: right;
+    }
+
+    td[data-label="Actions"] {
+      display: none;
+    }
+
+    td[data-label="Member"] {
+      grid-area: 1 / 1;
+    }
+
+    .table-name {
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .table-name::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    td[data-label="Status"] {
+      grid-column: 2;
+      justify-self: end;
+    }
+  }
+
+  .table-scroll[data-module="Payments"] {
+    tbody tr {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    td[data-label="Member"] {
+      grid-area: 1 / 1 / auto / span 2;
+    }
+
+    td[data-label="Amount"] {
+      grid-area: 1 / 3;
+      font-size: 16px;
+      font-weight: 650;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    td[data-label="Description"] {
+      grid-area: 2 / 1 / auto / span 2;
+      justify-self: start;
+      text-align: left;
+    }
+
+    td[data-label="Status"] {
+      grid-area: 2 / 3 / span 2;
+      align-self: center;
+    }
+
+    td[data-label="Date"] {
+      grid-area: 3 / 1;
+    }
+
+    td[data-label="Method"] {
+      grid-area: 3 / 2;
+      justify-self: start;
+      text-align: left;
+    }
+  }
+
+  .table-scroll[data-module="Attendance"] {
+    td[data-label="Status"] {
+      grid-row: 1;
+    }
+
+    td[data-label="Check-in"] {
+      grid-area: 2 / 1;
+      justify-self: start;
+      text-align: left;
+    }
+
+    td[data-label="Check-out"] {
+      grid-area: 3 / 1;
+    }
+
+    td[data-label="Check-in"]::before {
+      content: "In ";
+    }
+
+    td[data-label="Check-out"]::before {
+      content: "Out ";
+    }
+
+    td::before {
+      flex: none;
+      font-size: inherit;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    td[data-label="Method"] {
+      grid-area: 2 / 2;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-mark,
+  .receipt-mark path {
+    animation: none;
+  }
+}
+
+/* Desk ledger (docs/product/DESIGN_DIRECTIONS.md): larger type for a bright
+   lobby, and solid cards on phones, where blur over the photo costs frames
+   and contrast. Placed last so it wins over the per-component sizes above. */
+body {
+  font-size: 14px;
+}
+
+td,
+.btn,
+.input {
+  font-size: 13.5px;
+}
+
+td,
+.stat > strong {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .panel,
+  .board-chart-card,
+  .board-side,
+  .board-table,
+  .board-card,
+  .member-card,
+  .empty,
+  .stat,
+  .main-shell,
+  html[data-mode="light"] .main-shell {
+    background: var(--card-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* The segment thumb is card-coloured, so on a solid card it needs a tint
+     to show which tab is selected. */
+  .directory-tabs {
+    --rs-thumb: color-mix(in srgb, var(--text) 9%, var(--card-solid)) !important;
+  }
+}
+
+@theme inline {
+  /* shadcn-style tokens for Magic UI components; the landing page sets them. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --animate-shiny-text: shiny-text 8s infinite;
+  @keyframes shiny-text {
+  0%, 90%, 100% {
+    background-position: calc(-100% - var(--shiny-width)) 0;
+    }
+  30%, 60% {
+    background-position: calc(100% + var(--shiny-width)) 0;
+    }
+  }
+  --animate-orbit: orbit calc(var(--duration)*1s) linear infinite;
+  --animate-ripple: ripple var(--duration,2s) ease calc(var(--i, 0)*.2s) infinite
+;
+  @keyframes orbit {
+  0% {
+    transform: rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--radius) * 1px)) rotate(calc(var(--angle) * -1deg));
+    }
+  100% {
+    transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(calc(var(--radius) * 1px)) rotate(calc((var(--angle) * -1deg) - 360deg));
+    }
+  }
+  @keyframes ripple {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    }
+  50% {
+    transform: translate(-50%, -50%) scale(0.9);
+    }
+  }}

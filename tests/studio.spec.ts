@@ -11,14 +11,14 @@ test.skip(
 );
 
 test("two-level navigation follows the URL", async ({ page }) => {
-  await page.goto("/app/finance/payroll", { waitUntil: "networkidle" });
-  await expect(page.locator("main h1")).toHaveText("Payroll");
+  await page.goto("/app/finance/expenses", { waitUntil: "networkidle" });
+  await expect(page.locator("main h1")).toHaveText("Expenses");
   // The category is carried by the section nav and the side dock, not a title.
   await expect(page.locator('.uh-nav[aria-label="Finance sections"]')).toBeVisible();
   await expect(page.locator(".app-side-nav")).toBeVisible();
   // Refresh keeps the same module (state derives from the URL).
   await page.reload({ waitUntil: "networkidle" });
-  await expect(page.locator("main h1")).toHaveText("Payroll");
+  await expect(page.locator("main h1")).toHaveText("Expenses");
 });
 
 test("shell holds at every width in both modes", async ({ page }) => {

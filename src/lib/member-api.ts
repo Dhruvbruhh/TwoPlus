@@ -3,9 +3,11 @@
 // Every query relies on the RLS policies added by migrations 0007 and 0009:
 // a member can only ever read their own rows (or the plans assigned to them),
 // so no extra client-side filtering is needed. All functions are read-only.
+import { removeStoredFiles } from "./stored-files";
 import { getSupabase } from "./supabase";
 import type {
   AttendanceRecord,
+  Invoice,
   Member,
   MemberMembership,
   Payment,
@@ -45,6 +47,30 @@ export async function getMyMemberships(
     .order("end_date", { ascending: false });
   throwIf(error, "Could not load your memberships");
   return (data ?? []) as MemberMembership[];
+}
+
+export type MyInvoice = Invoice & { balance_minor: number };
+
+// Invoices the member still owes on. The Worker works out the amount again when
+// an order is created, so this balance is for display only.
+export async function getMyOpenInvoices(orgId: string, memberId: string): Promise<MyInvoice[]> {
+  const { data, error } = await getSupabase()
+    .from("invoices")
+    .select("*, payments(amount_minor, status)")
+    .eq("organization_id", orgId)
+    .eq("member_id", memberId)
+    .in("status", ["issued", "partial"])
+    .order("issued_on", { ascending: false });
+  throwIf(error, "Could not load your invoices");
+  type Row = Invoice & { payments: { amount_minor: number; status: string }[] };
+  return ((data ?? []) as Row[])
+    .map(({ payments, ...invoice }) => ({
+      ...invoice,
+      balance_minor:
+        invoice.total_minor -
+        payments.reduce((sum, p) => (p.status === "paid" ? sum + p.amount_minor : sum), 0),
+    }))
+    .filter((invoice) => invoice.balance_minor > 0);
 }
 
 export async function getMyPayments(
@@ -334,6 +360,25 @@ export function homePathFor(state: {
   return state.gymName ? "/onboarding" : "/member";
 }
 
+// Staff invites addressed to this login's confirmed email (migration 0035).
+export type MyStaffInvite = {
+  id: string;
+  gym_name: string;
+  role: string;
+  expires_at: string;
+};
+
+export async function myStaffInvites(): Promise<MyStaffInvite[]> {
+  const { data, error } = await getSupabase().rpc("my_staff_invites");
+  if (error) throw new Error("Could not load your invites. Try again.");
+  return (data ?? []) as MyStaffInvite[];
+}
+
+export async function acceptStaffInvite(id: string): Promise<void> {
+  const { error } = await getSupabase().rpc("accept_staff_invite", { p_invite_id: id });
+  if (error) throw new Error(error.message || "Could not accept the invite.");
+}
+
 export async function myHomePath(): Promise<string> {
   const { data: user } = await getSupabase().auth.getUser();
   if (!user.user) return "/login";
@@ -344,6 +389,12 @@ export async function myHomePath(): Promise<string> {
     .select("organization_id")
     .eq("user_id", user.user.id)
     .limit(1);
+
+  if (!error && !staffRows?.length) {
+    // A failed lookup must not lock anyone out of their normal home.
+    const invites = await myStaffInvites().catch(() => []);
+    if (invites.length) return "/join";
+  }
 
   const member = error ? null : await getMyMember().catch(() => null);
   return homePathFor({
@@ -521,6 +572,8 @@ export type BookableClass = {
   booked: number;
   /** The caller's booking id when they hold a seat, otherwise null. */
   my_booking: string | null;
+  /** The caller's place in the queue, 0 when not waiting, null before migration 0037. */
+  my_place: number | null;
 };
 
 export async function getBookableClasses(
@@ -562,6 +615,11 @@ export async function getBookableClasses(
     ]),
   );
 
+  const { data: places, error: placesError } = await getSupabase().rpc("my_class_waitlist");
+  const placeOf = new Map(
+    ((places ?? []) as { class_id: string; place: number }[]).map((p) => [p.class_id, p.place]),
+  );
+
   return rows.map((r) => {
     const mine = r.bookings.find((b) => b.member_id === memberId && b.status === "booked");
     return {
@@ -574,6 +632,7 @@ export async function getBookableClasses(
       trainer: r.trainer?.name ?? null,
       booked: taken.get(r.id) ?? 0,
       my_booking: mine?.id ?? null,
+      my_place: placesError ? null : (placeOf.get(r.id) ?? 0),
     };
   });
 }
@@ -588,6 +647,16 @@ export async function cancelClassBooking(classId: string): Promise<void> {
     p_class_id: classId,
   });
   throwIf(error, "Could not cancel that booking");
+}
+
+export async function joinClassWaitlist(classId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("join_class_waitlist", { p_class_id: classId });
+  throwIf(error, "Could not join the waitlist");
+}
+
+export async function leaveClassWaitlist(classId: string): Promise<void> {
+  const { error } = await getSupabase().rpc("leave_class_waitlist", { p_class_id: classId });
+  throwIf(error, "Could not leave the waitlist");
 }
 
 // --- Progress photos -------------------------------------------------------
@@ -613,7 +682,7 @@ export async function getMyProgressPhotos(
 ): Promise<ProgressPhoto[]> {
   const { data, error } = await getSupabase()
     .from("member_progress_photos")
-    .select("id, taken_on, storage_path, note")
+    .select("id, taken_on, storage_path, note:notes")
     .eq("organization_id", orgId)
     .eq("member_id", memberId)
     .order("taken_on", { ascending: false })
@@ -642,6 +711,13 @@ export async function uploadProgressPhoto(input: {
   takenOn: string;
   note?: string;
 }): Promise<void> {
+  // The bucket enforces the same limits (migration 0033); this says so before
+  // a long upload.
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(input.file.type)) {
+    throw err("Choose a JPG, PNG, WebP or HEIC photo");
+  }
+  if (input.file.size > 10 * 1024 * 1024) throw err("Choose a photo under 10 MB");
+
   const ext = (input.file.name.split(".").pop() ?? "jpg")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
@@ -658,7 +734,7 @@ export async function uploadProgressPhoto(input: {
     member_id: input.memberId,
     taken_on: input.takenOn,
     storage_path: path,
-    note: input.note?.trim() || null,
+    notes: input.note?.trim() || null,
   });
 
   if (error) {
@@ -715,6 +791,13 @@ export async function exportMyData(): Promise<void> {
     getMyMeasurements(orgId, memberId, EXPORT_LIMIT),
     getMyProgressPhotos(orgId, memberId, EXPORT_LIMIT),
   ]);
+  const { data: health, error: healthError } = await getSupabase()
+    .from("member_health")
+    .select("health_flags, clearance_date")
+    .eq("member_id", memberId)
+    .maybeSingle();
+  // The table arrives in migration 0033.
+  if (healthError?.code !== "PGRST205") throwIf(healthError, "Could not load your health details");
 
   const payload = {
     exported_at: new Date().toISOString(),
@@ -732,6 +815,10 @@ export async function exportMyData(): Promise<void> {
       emergency_contact_phone: member.emergency_contact_phone,
       member_since: member.joined_on,
       status: member.status,
+      goal: member.goal,
+      diet_preference: member.diet_preference,
+      health_flags: health?.health_flags ?? member.health_flags ?? [],
+      clearance_date: health?.clearance_date ?? member.clearance_date ?? null,
     },
     memberships,
     payments,
@@ -757,18 +844,20 @@ export async function exportMyData(): Promise<void> {
 
 // Ends the relationship: identity and health data are erased, the sign-in is
 // deleted, and money records stay attached to an anonymised row. The work
-// happens in one database function (0016) so it cannot half-apply.
+// happens in one database function (0033) so it cannot half-apply. Stored
+// photos go first: only the Storage API can remove the files themselves.
 export async function deleteMyAccount(): Promise<{
   member_erased: boolean;
   photos_removed: number;
 }> {
+  const photos_removed = await removeStoredFiles(getSupabase());
   const { data, error } = await getSupabase().rpc("delete_my_account");
   if (error) {
     // The function refuses gym owners with a readable sentence; surface it
     // rather than the generic fallback.
     throw err(error.message || "Could not delete your account");
   }
-  return data as { member_erased: boolean; photos_removed: number };
+  return { ...(data as { member_erased: boolean }), photos_removed };
 }
 
 export { personalRecords } from "./workout-stats";

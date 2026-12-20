@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pay your gym | TwoPlus</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1012; color: #f2f4f3; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 22rem; padding: 2rem 1.5rem; text-align: center; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  p { color: #a9b1ae; margin: 0 0 1.25rem; }
+  button { min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 999px; background: #f2f4f3; color: #0b1012; font: 600 1rem system-ui, sans-serif; }
+  button[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Opening payment</h1>
+  <p id="note">One moment.</p>
+  <button id="retry" type="button" hidden>Pay now</button>
+</main>
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script src="/pay.js" defer></script>
+</body>
+</html>
