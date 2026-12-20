@@ -6,6 +6,7 @@
  * Gateway secrets and the Supabase service key exist only in `env`.
  */
 import { verifyWebhookSignature } from "./razorpay.js";
+import { handleAssistant } from "./assistant.js";
 
 const jsonHeaders = { "content-type": "application/json" };
 
@@ -170,6 +171,9 @@ export default {
     }
     if (request.method === "POST" && url.pathname === "/api/payments/razorpay/webhook") {
       return webhook(request, env);
+    }
+    if (request.method === "POST" && url.pathname === "/api/assistant") {
+      return handleAssistant(request, env, json);
     }
     if (request.method === "GET" && url.pathname === "/api/payments/config") {
       return json({ razorpay: razorpayConfigured(env), key_id: env.RAZORPAY_KEY_ID ?? null });

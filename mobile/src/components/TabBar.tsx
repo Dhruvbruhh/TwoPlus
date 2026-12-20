@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { Tabs } from "expo-router";
+import { useRouter, type Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, font, glass, motion, theme, themed } from "../lib/theme";
@@ -19,6 +19,24 @@ const PILL_W = 56;
 
 export type TabIcon = keyof typeof Ionicons.glyphMap;
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>>[0];
+
+/** Floating "Ask Plus" button that sits just above the bar, on every tab. */
+function AskPlus({ style }: { style: { right: number } }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        router.push("/assistant");
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Ask Plus, the app assistant"
+      style={[s.askPlus, style]}
+    >
+      <Ionicons name="sparkles" size={22} color={color.onAccent} />
+    </Pressable>
+  );
+}
 
 export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
@@ -52,6 +70,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
         style={[s.floating, { bottom: Math.max(insets.bottom, 10) }]}
         accessibilityRole="tablist"
       >
+        <AskPlus style={{ right: 0 }} />
         {routes.map((route) => {
           const { options } = descriptors[route.key];
           // found < 0 means the current route is not a tab: draw none active.
@@ -99,6 +118,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
+      <AskPlus style={{ right: 14 }} />
       {itemW && found >= 0 ? <Animated.View pointerEvents="none" style={[s.indicator, pill]} /> : null}
       {routes.map((route) => {
         const { options } = descriptors[route.key];
@@ -145,6 +165,17 @@ const s = themed(() => StyleSheet.create({
     paddingHorizontal: 6,
   },
   // Glass themes: a frosted pill floating over the content.
+  askPlus: {
+    position: "absolute",
+    top: -64,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.accent,
+    boxShadow: "0 8px 22px rgba(0,0,0,0.28)",
+  },
   floating: {
     ...glass.bar,
     position: "absolute",

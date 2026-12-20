@@ -64,6 +64,16 @@ export default function ExerciseScreen() {
             ))}
           </Row>
         ) : null}
+        {exerciseName ? (
+          <Button
+            label="How do I do this? Ask Plus"
+            icon="sparkles-outline"
+            variant="secondary"
+            compact
+            onPress={() => router.push({ pathname: "/assistant", params: { q: `How do I do ${exerciseName} with good form?` } })}
+            style={{ marginTop: space.md, alignSelf: "flex-start" }}
+          />
+        ) : null}
       </View>
 
       <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.huge, gap: space.md }}>

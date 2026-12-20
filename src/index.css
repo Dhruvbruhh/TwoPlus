@@ -860,6 +860,24 @@ html[data-mode="light"] .floating-rail .rail-active {
   max-width: 62ch;
 }
 
+/* The heading sits straight on the gym photo: a soft halo in the mode's
+   canvas colour keeps it legible over bright and busy parts of the image. */
+.page-heading {
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+html[data-mode="light"] .page-heading {
+  text-shadow: 0 0 14px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+html[data-mode="light"] .page-heading p {
+  color: var(--text);
+}
+
+.page-heading .heading-actions {
+  text-shadow: none;
+}
+
 .heading-actions {
   display: flex;
   align-items: center;
@@ -4130,9 +4148,10 @@ html[data-mode="dark"] .board-filter:focus-visible {
   white-space: nowrap;
 }
 
+/* --focus is a ring colour (dark teal in dark mode) and failed as text there. */
 .attn-kind-membership {
-  color: var(--focus);
-  border-color: color-mix(in srgb, var(--focus) 40%, transparent);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
 }
 
 .attn-kind-dues,

@@ -137,6 +137,7 @@ function Gate() {
       <Stack.Screen name="scan" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
       <Stack.Screen name="exercise" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       <Stack.Screen name="import" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+      <Stack.Screen name="assistant" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
     </Stack>
   );
 }

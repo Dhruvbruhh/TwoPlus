@@ -61,7 +61,8 @@
           "locationWhenInUsePermission": "TwoPlus uses your location only while you track a run, to measure distance and pace. The route stays on your phone."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-asset"
     ],
     "extra": {
       "router": {

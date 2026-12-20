@@ -1,7 +1,7 @@
 import React from "react";
 import { View } from "react-native";
 import Svg, { Circle, Rect } from "react-native-svg";
-import { color, space, theme } from "../lib/theme";
+import { color, space } from "../lib/theme";
 import type { MuscleGroup, MuscleVolume } from "../lib/muscles";
 import { T } from "./ui";
 
@@ -49,7 +49,9 @@ function Figure({ regions, vol, max, label }: { regions: Region[]; vol: Map<Musc
     const v = vol.get(g) ?? 0;
     if (v <= 0 || max <= 0) return color.sunken;
     const o = 0.24 + 0.76 * (v / max);
-    return theme.dark ? `rgba(244,238,228,${o.toFixed(2)})` : `rgba(14,43,58,${o.toFixed(2)})`;
+    // Theme text colour (always #RRGGBB) at rising opacity: reads on every canvas.
+    const t = color.text;
+    return `rgba(${parseInt(t.slice(1, 3), 16)},${parseInt(t.slice(3, 5), 16)},${parseInt(t.slice(5, 7), 16)},${o.toFixed(2)})`;
   };
   return (
     <View style={{ alignItems: "center", flex: 1 }}>

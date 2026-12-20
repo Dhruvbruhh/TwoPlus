@@ -1,7 +1,7 @@
 // Muscle mapping and per-exercise history / PRs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { musclesFor, musclesWorked } from "../src/lib/muscles.ts";
+import { exercisesFor, musclesFor, musclesWorked, SUGGESTED } from "../src/lib/muscles.ts";
 import { exerciseHistory } from "../src/lib/fitness.ts";
 
 test("musclesFor: common names map to the right group", () => {
@@ -50,4 +50,24 @@ test("exerciseHistory: groups by session, PRs are the best seen", () => {
   assert.equal(pr.heaviestKg, 62.5);
   assert.equal(pr.bestSetVolume, 8 * 55); // 440 beats 5*62.5=312.5
   assert.ok(pr.bestOneRm > 62.5); // Epley on the 5x62.5 set
+});
+
+test("SUGGESTED: every suggestion maps back to its own group", () => {
+  for (const [group, names] of Object.entries(SUGGESTED)) {
+    for (const n of names) assert.ok(musclesFor(n).includes(group), `${n} -> ${musclesFor(n)} not ${group}`);
+  }
+});
+
+test("exercisesFor: groups distinct names, most sets first", () => {
+  const sets = ["Bench Press", "bench press", "Cable Fly", "Back Squat", "Bench Press"].map((exercise_name) => ({ exercise_name }));
+  assert.deepEqual(exercisesFor("chest", sets), [
+    { name: "Bench Press", sets: 3 },
+    { name: "Cable Fly", sets: 1 },
+  ]);
+  assert.deepEqual(exercisesFor("calves", sets), []);
+});
+
+test("musclesFor: wrist curl is forearms, not biceps", () => {
+  assert.deepEqual(musclesFor("Wrist Curl"), ["forearms"]);
+  assert.deepEqual(musclesFor("Barbell Curl"), ["biceps"]);
 });

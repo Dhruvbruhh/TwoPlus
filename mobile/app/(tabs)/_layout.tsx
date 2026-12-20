@@ -90,8 +90,11 @@ function tabIcon(on: TabIcon, off: TabIcon) {
  * so the last card must clear the pill too.
  */
 export function tabBarSpace(insetBottom: number) {
-  return theme.style === "glass" ? space.xxxl + 76 + Math.max(insetBottom, 10) : space.xxxl;
+  // + ASK_PLUS_CLEAR: the Ask Plus button floats above the bar, so the last card must clear it too.
+  return (theme.style === "glass" ? space.xxxl + 76 + Math.max(insetBottom, 10) : space.xxxl) + ASK_PLUS_CLEAR;
 }
+
+const ASK_PLUS_CLEAR = 64;
 
 export function Spacer() {
   return <View style={{ height: 12 }} />;

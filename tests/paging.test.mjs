@@ -18,7 +18,15 @@ globalThis.fetch = async (input) => {
     : Array.from({ length: TOTAL }, (_, i) => ({ id: `row-${i}` })).slice(offset, offset + Math.min(limit, 1000));
   return new Response(JSON.stringify(rows), { status: 200, headers: { "content-type": "application/json" } });
 };
-const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
+// configFile: false skips the Cloudflare plugin, whose local Worker runtime
+// kept the test process alive after vite.close(). Only the "@" alias is needed.
+const vite = await createServer({
+  configFile: false,
+  resolve: { alias: { "@": new URL("../src", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1") } },
+  server: { middlewareMode: true },
+  appType: "custom",
+  logLevel: "error",
+});
 after(() => vite.close());
 const api = await vite.ssrLoadModule("/src/lib/api.ts");
 

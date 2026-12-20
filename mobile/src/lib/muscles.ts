@@ -42,6 +42,7 @@ const RULES: { re: RegExp; groups: MuscleGroup[] }[] = [
   { re: /deadlift/, groups: ["back", "glutes", "legs"] },
   { re: /leg curl|hamstring/, groups: ["legs"] },
   { re: /calf|calve/, groups: ["calves"] },
+  { re: /wrist curl|reverse curl|farmer/, groups: ["forearms"] }, // before the bare "curl" below
   { re: /tricep|pushdown|push.?down|skull|close.?grip|overhead ext|french press/, groups: ["triceps"] },
   { re: /curl|bicep|chin.?up|preacher/, groups: ["biceps"] },
   { re: /lateral|side raise|front raise|rear delt|arnold|overhead press|shoulder|ohp|delt/, groups: ["shoulders"] },
@@ -52,6 +53,36 @@ const RULES: { re: RegExp; groups: MuscleGroup[] }[] = [
   { re: /plank|crunch|sit.?up|ab\b|abs\b|core|russian|leg raise|hanging|oblique/, groups: ["core"] },
   { re: /forearm|wrist|grip/, groups: ["forearms"] },
 ];
+
+/**
+ * Standard exercises to suggest for a group. Each name maps back to its own
+ * group through musclesFor (tests/muscles.test.mjs checks it).
+ */
+export const SUGGESTED: Record<MuscleGroup, string[]> = {
+  chest: ["Barbell bench press", "Incline dumbbell press", "Cable fly", "Push-up"],
+  back: ["Pull-up", "Barbell row", "Lat pulldown", "Seated cable row"],
+  shoulders: ["Overhead press", "Lateral raise", "Rear delt fly", "Arnold press"],
+  biceps: ["Barbell curl", "Hammer curl", "Preacher curl", "Chin-up"],
+  triceps: ["Cable triceps pushdown", "Overhead extension", "Close-grip bench press", "Skull crusher"],
+  legs: ["Back squat", "Leg press", "Walking lunge", "Leg curl"],
+  glutes: ["Hip thrust", "Romanian deadlift", "Glute bridge"],
+  core: ["Plank", "Hanging leg raise", "Cable crunch", "Russian twist"],
+  calves: ["Standing calf raise", "Seated calf raise"],
+  forearms: ["Wrist curl", "Reverse curl", "Farmer's carry"],
+};
+
+/** Distinct exercises in `sets` that train `group`, most sets first. */
+export function exercisesFor(group: MuscleGroup, sets: { exercise_name: string }[]): { name: string; sets: number }[] {
+  const acc = new Map<string, { name: string; sets: number }>();
+  for (const s of sets) {
+    if (!musclesFor(s.exercise_name).includes(group)) continue;
+    const key = s.exercise_name.trim().toLowerCase();
+    const cur = acc.get(key) ?? { name: s.exercise_name.trim(), sets: 0 };
+    cur.sets += 1;
+    acc.set(key, cur);
+  }
+  return [...acc.values()].sort((a, b) => b.sets - a.sets);
+}
 
 /** Muscle groups an exercise name trains, or [] when unrecognised. */
 export function musclesFor(name: string): MuscleGroup[] {
