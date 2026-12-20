@@ -571,6 +571,7 @@ export default function App() {
     }
   }
   const [records, setRecords] = useState<Record<string, string[][]>>({})
+  const [rowCap, setRowCap] = useState({ active: "", n: 100 })
   const [recentVisits, setRecentVisits] = useState<AttendanceRecord[]>([])
   const [paymentMember, setPaymentMember] = useState("")
   const [waQueue, setWaQueue] = useState<{ name: string; phone: string; message: string }[]>([])
@@ -1569,10 +1570,11 @@ export default function App() {
         ".panel, .directory, .attention, .integration-note",
         main,
       )
-      const rows = gsap.utils.toArray<HTMLElement>(
-        ".directory tbody tr",
-        main,
-      )
+      // Only the first screenful staggers: 780 attendance rows at 35ms each
+      // left the bottom of the list invisible for about 27 seconds.
+      const rows = gsap.utils
+        .toArray<HTMLElement>(".directory tbody tr", main)
+        .slice(0, 12)
       const timeline = gsap.timeline({
         defaults: { ease: "power3.out" },
       })
@@ -1735,6 +1737,12 @@ export default function App() {
     notify("CSV exported")
   }
   const module = modules[active]
+  const moduleRows = [...(module?.rows ?? []), ...(records[active] || [])].filter((r) =>
+    r.join(" ").toLowerCase().includes(query.toLowerCase()),
+  )
+  // Long lists (attendance holds up to 1,000 visits) render 100 rows until
+  // asked; search still covers every row because it filters before the cap.
+  const rowLimit = rowCap.active === active ? rowCap.n : 100
   // Mirrors the RLS write roles in 0001_init.sql so the UI explains a refusal
   // before the request fails. The database stays the real boundary.
   const writeRoles: Record<string, OrgRole[]> = {
@@ -2973,12 +2981,8 @@ const openRow = (row: string[]) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {[...module.rows, ...(records[active] || [])]
-                        .filter((r) =>
-                          r.join(" ")
-                            .toLowerCase()
-                            .includes(query.toLowerCase()),
-                        )
+                      {moduleRows
+                        .slice(0, rowLimit)
                         .map((r, i) => (
                           <tr key={i}>
                             {r.map((c, j) => (
@@ -3013,6 +3017,14 @@ const openRow = (row: string[]) => {
                         ))}
                     </tbody>
                   </table>
+                  {moduleRows.length > rowLimit && (
+                    <div className="empty">
+                      Showing {rowLimit} of {moduleRows.length}.{" "}
+                      <Button secondary onClick={() => setRowCap({ active, n: moduleRows.length })}>
+                        Show all {moduleRows.length}
+                      </Button>
+                    </div>
+                  )}
                   {!(records[active] || []).length && (
                     <div className="empty">
                       {active === "Classes & PT" && org?.role === "trainer"
@@ -3058,8 +3070,7 @@ const openRow = (row: string[]) => {
                   <div>
                     <Title>Appearance</Title>
                     <p className="muted">
-                      Light or dark. The gym photograph is the backdrop either
-                      way.
+                      Light or dark, saved for the whole gym. Only the owner can change it.
                     </p>
                   </div>
                   {org && (

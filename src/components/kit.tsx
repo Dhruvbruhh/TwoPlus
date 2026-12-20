@@ -110,7 +110,14 @@ export function Stats({ items }: { items: string[][] }) {
             {/* The registry rolls digits, so anything that is not a plain
                 integer (₹0, "—", "12.4k") prints as-is instead of vanishing. */}
             {/^\d+$/.test(value) ? (
-              <AnimatedNumber value={Number(value)} />
+              // The rolling strip keeps all ten digits in the DOM, so screen
+              // readers get the plain figure instead.
+              <>
+                <span aria-hidden="true">
+                  <AnimatedNumber value={Number(value)} />
+                </span>
+                <span className="sr-only">{value}</span>
+              </>
             ) : (
               value
             )}
