@@ -5809,3 +5809,93 @@ html[data-mode] .main-shell {
 .member-card-actions {
   flex-wrap: wrap;
 }
+
+/* ---------- Shell, 2026-12-20: labelled rail, flat page, tight header ----------
+   The floating magnify dock hid every label behind a hover and floated mid
+   screen; the bordered main box put each card inside a second card. */
+@media (min-width: 768px) {
+  .app {
+    --shell-pad-left: 108px;
+  }
+  .app-side-nav.app-rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    transform: none;
+    width: 84px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 8px;
+    overflow-y: auto;
+    background: var(--card);
+    border-right: 1px solid var(--hairline);
+  }
+  .app-side-nav ~ .main-shell {
+    margin-left: 0;
+  }
+  .unified-header {
+    margin: 4px 0 8px;
+    min-height: 48px;
+    padding: 0;
+  }
+}
+.rail-brand {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  margin-bottom: 12px;
+}
+.rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 2px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.rail-item:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+.rail-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--focus) 16%, transparent);
+  color: var(--text);
+  font-weight: 650;
+}
+.rail-item[aria-current="page"] svg {
+  color: var(--focus);
+}
+.rail-item:focus-visible,
+.rail-brand:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+html[data-mode] .main-shell {
+  background: transparent;
+  border-color: transparent;
+}
+/* Red is kept for money at risk (expired, dues); a member who has stopped
+   coming is a nudge, so it reads neutral instead of alarming. */
+.attn-kind.attn-kind-expired {
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 40%, transparent);
+}
+.attn-kind.attn-kind-absence {
+  color: var(--text-2);
+  border-color: var(--hairline);
+}
+/* One badge width, so every name in the list starts on the same line. */
+@media (min-width: 768px) {
+  .attn-row .attn-kind {
+    min-width: 76px;
+    justify-content: center;
+    text-align: center;
+  }
+}

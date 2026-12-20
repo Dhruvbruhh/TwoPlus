@@ -5,7 +5,7 @@
 // Class names (.board-*, .board-hero-stats) are the vocabulary the 26 theme
 // blocks in index.css target, so the composition changed and the hooks stayed.
 import { Icon } from "../icons"
-import { buildAttention, type AttentionEnquiry, type AttentionItem } from "@/lib/attention"
+import { attentionLabel, buildAttention, type AttentionEnquiry, type AttentionItem } from "@/lib/attention"
 import { DIET_PREFS, GOALS } from "@/lib/goal-presets"
 import { formatMoney, type DashboardStats, type ReportMonth } from "@/lib/types"
 
@@ -57,12 +57,6 @@ function plot(values: number[], w: number, h: number, pad: { l: number; r: numbe
   return { d, top, x, y, mid: top / 2 }
 }
 
-const KIND_LABEL: Record<AttentionItem["kind"], string> = {
-  membership: "Renewal",
-  dues: "Dues",
-  enquiry: "Enquiry",
-  absence: "Absent",
-}
 
 export function SummaryBoard({
   stats,
@@ -125,6 +119,7 @@ export function SummaryBoard({
   const noGoalCount = members.filter((member) => !member.goal).length
 
   const attention = buildAttention({ members, enquiries, lastVisitByMember: lastVisits })
+  const expired = attention.filter((i) => i.kind === "membership" && (i.days ?? 0) < 0).length
 
   const money = (minor: number) => formatMoney(minor, currency)
   const chart = plot(visits, 300, 120, { l: 30, r: 6, t: 10, b: 18 })
@@ -154,7 +149,11 @@ export function SummaryBoard({
     {
       label: "Expiring in 7 days",
       value: stats ? String(stats.expiringSoon) : "",
-      note: stats?.expiringSoon ? "renewal conversations" : "nothing urgent",
+      note: expired
+        ? `${expired} already expired`
+        : stats?.expiringSoon
+          ? "renewal conversations"
+          : "nothing urgent",
       onClick: () => onOpenMembers("Expiring soon"),
       aria: "Open memberships expiring this week",
     },
@@ -292,7 +291,7 @@ export function SummaryBoard({
           <ul className="attn-list">
             {attention.slice(0, 12).map((item) => (
               <li key={item.id} className={`attn-row attn-${item.kind}`}>
-                <span className={`attn-kind attn-kind-${item.kind}`}>{KIND_LABEL[item.kind]}</span>
+                <span className={`attn-kind attn-kind-${attentionLabel(item) === "Expired" ? "expired" : item.kind}`}>{attentionLabel(item)}</span>
                 <div className="attn-main">
                   <strong>{item.name}</strong>
                   <small>

@@ -39,3 +39,19 @@ test("different members and enquiries stay separate rows", () => {
   assert.deepEqual(rows.map((r) => r.name), ["Kabir Nair", "Diya Sharma", "Lead"]);
   assert.equal(rows[1].also, undefined);
 });
+
+test("summary names an expired membership instead of saying all is current", async () => {
+  const { attentionSummary, attentionLabel } = await import("../src/lib/attention.ts");
+  const rows = [
+    { id: "m", kind: "membership", days: -17, name: "A", phone: "", detail: "", priority: 0, also: ["absence"] },
+    { id: "b", kind: "absence", name: "B", phone: "", detail: "", priority: 3 },
+  ];
+  assert.equal(
+    attentionSummary(rows),
+    "1 membership has expired and 2 members have not visited in 2 weeks.",
+  );
+  assert.equal(attentionSummary([]), null);
+  assert.equal(attentionLabel(rows[0]), "Expired");
+  assert.equal(attentionLabel(rows[1]), "No visits");
+  assert.equal(attentionLabel({ ...rows[1], days: 20 }), "Away");
+});

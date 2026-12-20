@@ -224,3 +224,36 @@ export function lastVisitMap(
   }
   return map;
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The Overview headline, read off the same rows the owner sees below it so
+ * the two never disagree. Null when nothing needs attention.
+ */
+export function attentionSummary(items: AttentionItem[]): string | null {
+  const has = (i: AttentionItem, kind: AttentionKind) => i.kind === kind || !!i.also?.includes(kind);
+  const expired = items.filter((i) => i.kind === "membership" && (i.days ?? 0) < 0).length;
+  const ending = items.filter((i) => i.kind === "membership" && (i.days ?? 0) >= 0).length;
+  const dues = items.filter((i) => has(i, "dues")).length;
+  const away = items.filter((i) => has(i, "absence")).length;
+  const leads = items.filter((i) => i.kind === "enquiry").length;
+  const parts = [
+    expired && plural(expired, "membership has expired", "memberships have expired"),
+    ending && plural(ending, "ends this week", "end this week"),
+    dues && plural(dues, "member owes dues", "members owe dues"),
+    away && plural(away, "member has not visited in 2 weeks", "members have not visited in 2 weeks"),
+    leads && plural(leads, "enquiry needs a follow-up", "enquiries need a follow-up"),
+  ].filter(Boolean) as string[];
+  if (!parts.length) return null;
+  // Two facts read at a glance; the list below carries the rest.
+  const lead = parts.slice(0, 2).join(" and ");
+  return parts.length > 2 ? `${lead}. ${parts.length - 2} more below.` : `${lead}.`;
+}
+
+/** Short label for the row's badge; says what happened, not a category. */
+export function attentionLabel(item: AttentionItem): string {
+  if (item.kind === "membership") return (item.days ?? 0) < 0 ? "Expired" : "Renewal";
+  if (item.kind === "absence") return item.days === undefined ? "No visits" : "Away";
+  return item.kind === "dues" ? "Dues" : "Enquiry";
+}

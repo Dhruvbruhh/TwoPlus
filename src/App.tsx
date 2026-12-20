@@ -14,7 +14,6 @@ import { Payroll } from "@/components/Payroll"
 import { DayClose } from "@/components/DayClose"
 import { planGst } from "@/lib/gst"
 import { useNavigate, useParams } from "react-router-dom"
-import { FloatingDock } from "@/components/ui/floating-dock"
 import { MobileTabBar } from "@/components/MobileTabBar"
 import { HereNow, MemberPicker, MethodPicker } from "@/components/FrontDesk"
 import { memberMatches } from "@/lib/member-search"
@@ -40,6 +39,7 @@ import { useOrg } from "@/lib/org"
 import { usePlatformAdmin } from "@/lib/use-platform-admin"
 import { canAccess, canOpenModule } from "@/lib/access"
 import {
+  attentionSummary,
   buildAttention,
   lastVisitMap,
   type AttentionItem,
@@ -1665,11 +1665,10 @@ export default function App() {
     ? "Loading today's figures."
     : stats.totalMembers === 0
       ? "No members yet. Add the first one and these figures start counting."
-      : stats.expiringSoon > 0
-        ? `${stats.expiringSoon} ${stats.expiringSoon === 1 ? "membership ends" : "memberships end"} in the next 7 days.`
-        : stats.pendingPaymentsMinor > 0
+      : attentionSummary(attention) ??
+        (stats.pendingPaymentsMinor > 0
           ? `${formatMoney(stats.pendingPaymentsMinor, org?.organization.currency)} in dues is still outstanding.`
-          : "Every membership is current and nothing is due this week."
+          : "Nothing needs you today. Every membership is current and no dues are open.")
   const downloadCsv = (name: string, rows: string[][]) => {
     const url = URL.createObjectURL(
       new Blob(
@@ -1820,18 +1819,34 @@ const openRow = (row: string[]) => {
           </button>
         </div>
       )}
-      <nav className="app-side-nav" aria-label="Main navigation">
-        <FloatingDock
-          vertical
-          activeTitle={activeCat.label}
-          desktopClassName="app-side-floating-dock"
-          mobileClassName="app-side-mobile"
-          items={navCategories.map((c) => ({
-            title: c.label,
-            icon: <Icon name={c.icon} size={22} />,
-            href: pathFor(c.items[0]),
-          }))}
-        />
+      <nav className="app-side-nav app-rail" aria-label="Main navigation">
+        <a
+          className="rail-brand"
+          href={pathFor(DEFAULT_ITEM)}
+          aria-label="TwoPlus overview"
+          onClick={(e) => {
+            e.preventDefault()
+            go(DEFAULT_ITEM.label)
+          }}
+        >
+          <img src="/favicon.svg" alt="" width={32} height={32} />
+        </a>
+        {/* Labels stay visible: icons alone made staff hover to learn the map. */}
+        {navCategories.map((c) => (
+          <a
+            key={c.id}
+            href={pathFor(c.items[0])}
+            className="rail-item"
+            aria-current={c.id === activeCat.id ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              go(c.items[0].label)
+            }}
+          >
+            <Icon name={c.icon} size={20} />
+            <span>{c.label === "Communication" ? "Messages" : c.label}</span>
+          </a>
+        ))}
       </nav>
       {org && (
         <MobileTabBar
@@ -2055,7 +2070,7 @@ const openRow = (row: string[]) => {
           <div className="page-heading">
             <div>
               <div className="eyebrow">
-                {(org?.organization.name ?? "YOUR GYM").toUpperCase()} <span>/</span> {branch.toUpperCase()}
+                {org?.organization.name ?? "Your gym"} <span>/</span> {branch}
               </div>
               <h1>{active === "Members" ? "Members" : active}</h1>
               <p>
