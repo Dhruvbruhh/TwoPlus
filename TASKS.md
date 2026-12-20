@@ -1,0 +1,37 @@
+# TASKS: feat/product-upgrade
+
+One commit per stage. Gate for every stage: web `npx tsc -b`, `npm run lint`, `npm run test:unit`, `npx vite build` (and the app's `npx tsc --noEmit` + `npm test` when `mobile/` changes), all exit 0; browser check at 1280x720 and 375x812 in demo/sample mode with 0 uncaught console errors and 0 failed 4xx/5xx requests on the affected screens.
+
+## Stage 0: carry over uncommitted work
+- [x] Commit work already done on `premium-ux-pass` before this run (landing flow-field backdrops, B&W favicon/app icons, iOS test workflow) plus SPEC.md and TASKS.md. The profile hub is held for Stage 4.
+- Verification Proof: `npx tsc -b` exit 0; `npm run lint` exit 0 (warnings only); `npm run test:unit` 56 pass / 0 fail; `npx vite build` exit 0. Landing already verified live on twoplus.fit (deploy 1f187560) with 0 page errors.
+
+## Stage 1: CRM visual foundation (main app interface)
+Scope: `src/index.css` token block, glass/backdrop rules, pill radii, uppercase labels.
+- [ ] Done when: no element inside `.app` has a computed `backdrop-filter` other than `none`; body has no background image; buttons and badges have border-radius at most 10px; Overview heading contrast at least 4.5:1 in light and dark; focus ring visible on rail links.
+- Verification Proof:
+
+## Stage 2: Needs attention, one row per member (core user journey)
+Scope: `src/lib/attention.ts`, its renderer, new `tests/attention.test.mjs`.
+- [ ] Done when: a member with dues and an expiring membership produces one item that names both and leads with Record payment; unit test proves it; demo Overview shows Kabir Nair once.
+- Verification Proof:
+
+## Stage 3: Member directory scannability (search and navigation)
+Scope: members directory view and its CSS.
+- [ ] Done when: full member names are never truncated at 1280 and 375; at least 12 members visible at 1280x720; existing search, select and actions still work in demo.
+- Verification Proof:
+
+## Stage 4: Member app account hub (onboarding and account/settings)
+Scope: `mobile/app/(tabs)/profile.tsx`, `mobile/app/(tabs)/me.tsx`, `mobile/app/(tabs)/_layout.tsx`, `mobile/tests/localdata.test.mjs`.
+- [ ] Done when: every hub row opens its own page or the appearance sheet; back returns to the hub; sign out, export and typed DELETE flow unchanged; app tests pass.
+- Verification Proof:
+
+## Stage 5: Member app type and buttons (member app interface)
+Scope: `mobile/src/components/ui.tsx`, `mobile/src/lib/theme.ts`.
+- [ ] Done when: no `T` caption or label renders in a monospace family; primary and secondary buttons use `radius.md`; sample-mode screens render without layout breaks.
+- Verification Proof:
+
+## Stage 6: Marketing site and responsive polish
+Scope: `src/pages/Marketing.tsx`, `src/pages/landing.css`.
+- [ ] Done when: no italic accent spans in headlines, no pill buttons, no monospace labels, no purple/indigo gradient fields; page renders at 1280 and 375 with no horizontal scroll and 0 console errors.
+- Verification Proof:

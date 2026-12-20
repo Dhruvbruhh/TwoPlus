@@ -25,6 +25,14 @@ import {
 import { AnimatedBeam } from "@/components/ui/animated-beam";
 import { BlurFade } from "@/components/ui/blur-fade";
 import { TwoPlusMark } from "@/components/ui/twoplus-mark";
+import { FlowField } from "@/components/ui/flow-field";
+
+// Section light, modelled on feralui Gradient Builder presets (our own palettes and renderer).
+const IRIDESCENT = ["#1e50a2", "#895b8a", "#f09199", "#7fa2e3"];
+const LAGOON = ["#0f6f86", "#2f9e9a", "#1e50a2", "#9fd3d0"];
+const OPAL = ["#c7d7f2", "#e6d3ee", "#f6e1dc", "#bfe3e0"];
+const MIDNIGHT_BLOOM = ["#3a2a7a", "#895b8a", "#f09199", "#1e50a2"];
+const ROSE_GOLD = ["#f09199", "#f4c3a1", "#895b8a", "#c7d7f2"];
 import { MagicCard } from "@/components/ui/magic-card";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
 import { Ripple } from "@/components/ui/ripple";
@@ -437,6 +445,7 @@ function Hero() {
 
   return (
     <section className="lp-hero">
+      <FlowField className="lp-flow" colors={IRIDESCENT} />
       <div className="lp-wrap lp-hero-grid">
         <div className="lp-hero-copy">
           <motion.h1 className="lp-h1 lp-h1--hero" {...rise(0.05)}>
@@ -562,6 +571,7 @@ function Card({ className = "", children, delay = 0 }: { className?: string; chi
 function Features() {
   return (
     <section className="lp-section lp-bg-mesh" id="product">
+      <FlowField className="lp-flow" colors={LAGOON} />
       <div className="lp-wrap">
         <div className="lp-section-head">
           <span className="lp-eyebrow">The desk</span>
@@ -898,6 +908,7 @@ function MemberApp() {
 
   return (
     <section className="lp-section lp-bg-waves" id="members">
+      <FlowField className="lp-flow" colors={MIDNIGHT_BLOOM} />
       <div className="lp-wrap">
         <div className="lp-section-head">
           <span className="lp-eyebrow">The member app</span>
@@ -977,6 +988,7 @@ const FLOOR = [
 function Floor() {
   return (
     <section className="lp-section lp-bg-mist">
+      <FlowField className="lp-flow" colors={OPAL} />
       <div className="lp-wrap">
         <div className="lp-section-head">
           <span className="lp-eyebrow">Made for the floor</span>
@@ -1151,6 +1163,7 @@ function Talk() {
   return (
     <section className="lp-wrap" id="talk" aria-labelledby="lp-talk-title">
       <div className="lp-cta">
+        <FlowField className="lp-flow lp-flow--card" colors={ROSE_GOLD} />
         <div className="relative grid content-start gap-5">
           <span className="lp-eyebrow">Request a demo</span>
           <h2 id="lp-talk-title" className="lp-h2">
