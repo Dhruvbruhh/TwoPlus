@@ -3658,7 +3658,6 @@ html[data-mode="dark"] .board-filter:focus-visible {
   border-top-color: color-mix(in srgb, var(--hairline) 64%, transparent);
 }
 
-
 /* ---------- 27. Premium glass pass ----------
    Added at the end so it wins: thicker frost, a lit top rim, and a two-layer
    shadow. Each block leaves colour to the dark theme only. */
@@ -5559,5 +5558,17 @@ td,
      to show which tab is selected. */
   .directory-tabs {
     --rs-thumb: color-mix(in srgb, var(--text) 9%, var(--card-solid)) !important;
+  }
+}
+
+@theme inline {
+  --animate-shiny-text: shiny-text 8s infinite;
+  @keyframes shiny-text {
+  0%, 90%, 100% {
+    background-position: calc(-100% - var(--shiny-width)) 0;
+    }
+  30%, 60% {
+    background-position: calc(100% + var(--shiny-width)) 0;
+    }
   }
 }

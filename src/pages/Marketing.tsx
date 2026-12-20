@@ -1,17 +1,52 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { AsciiBackground } from "@/components/marketing/AsciiBackground";
-import { DecryptedText } from "@/components/marketing/DecryptedText";
-import { Marquee } from "@/components/marketing/Marquee";
-import { NumberTicker } from "@/components/marketing/NumberTicker";
-import { ShimmerButton } from "@/components/marketing/ShimmerButton";
-import { SpotlightCard } from "@/components/marketing/SpotlightCard";
-import { Android } from "@/components/ui/android";
-import { Icon, type IconName } from "@/icons";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Navigate } from "react-router-dom";
+import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import {
+  ArrowRight,
+  BadgeIndianRupee,
+  CalendarDays,
+  Dumbbell,
+  FileSpreadsheet,
+  LayoutDashboard,
+  Lock,
+  MessageCircle,
+  Monitor,
+  Plus,
+  Search,
+  Receipt,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  UserCog,
+  Users,
+} from "lucide-react";
+import { AnimatedBeam } from "@/components/ui/animated-beam";
+import { AnimatedShinyText } from "@/components/ui/animated-shiny-text";
+import { BlurFade } from "@/components/ui/blur-fade";
+import { BorderBeam } from "@/components/ui/border-beam";
 import { useAuth } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { DemoRequest } from "./marketing-demo-request";
-import "./marketing.css";
+import "./landing.css";
+
+/*
+ * Public landing page. Every screen shown is a real TwoPlus screen (desk demo
+ * and the member app's sample membership), captured into /public/marketing.
+ * Claims stay inside what the product does today: no customer logos, no
+ * invented numbers, no online-payments promise.
+ */
+
+const STRIP: { icon: ReactNode; label: string }[] = [
+  { icon: <Search size={17} />, label: "Front desk check-in" },
+  { icon: <BadgeIndianRupee size={17} />, label: "UPI, cash and card dues" },
+  { icon: <CalendarDays size={17} />, label: "Class bookings" },
+  { icon: <Smartphone size={17} />, label: "Member app" },
+  { icon: <Dumbbell size={17} />, label: "3D muscle map" },
+  { icon: <Sparkles size={17} />, label: "Plus assistant" },
+  { icon: <Receipt size={17} />, label: "GST invoices" },
+  { icon: <ShieldCheck size={17} />, label: "Staff roles" },
+  { icon: <FileSpreadsheet size={17} />, label: "Spreadsheet import" },
+];
 
 const QUESTIONS = [
   {
@@ -23,12 +58,16 @@ const QUESTIONS = [
     a: "Not yet. TwoPlus records the money you have actually collected, by cash, UPI, card or bank transfer, and keeps dues visible until they are settled. When a payment gateway is connected it will be labelled as connected; until then nothing pretends to charge a card.",
   },
   {
-    q: "What happens to my data if I leave?",
-    a: "It is yours. Every record can be exported as a spreadsheet, and deleting the workspace removes the rows from the database rather than hiding them.",
+    q: "What do members get?",
+    a: "Their own app: today's workout, a log for sets and meals, class booking, a 3D map of the muscles they have trained, and Plus, an assistant for app help and general exercise and diet tips. Plus gives general guidance, not medical advice.",
   },
   {
     q: "Can staff see the money?",
     a: "Only if you let them. Roles are enforced by the database, not the screen: a trainer can run sessions without being able to see a single payment, and an owner can change a role at any time.",
+  },
+  {
+    q: "What happens to my data if I leave?",
+    a: "It is yours. Every record can be exported as a spreadsheet, and deleting the workspace removes the rows from the database rather than hiding them.",
   },
   {
     q: "Does it work on a phone at the front desk?",
@@ -36,596 +75,661 @@ const QUESTIONS = [
   },
 ];
 
-const PREVIEWS = {
-  today: {
-    label: "Today",
-    figure: "38",
-    caption: "checked in so far",
-    rows: [
-      ["Aarav Mehta", "Floor plan", "07:12", "Active"],
-      ["Ishita Rao", "Personal training", "07:40", "Active"],
-      ["Kabir Shah", "Floor plan", "08:05", "Active"],
-      ["Meera Nair", "Floor plan", "08:21", "Expiring"],
-    ],
-    columns: ["Member", "Plan", "In", "Status"],
-  },
-  money: {
-    label: "This month",
-    figure: "₹4,86,000",
-    caption: "collected, 11 dues open",
-    rows: [
-      ["Aarav Mehta", "Quarterly", "12 Oct", "Paid"],
-      ["Ishita Rao", "Monthly", "12 Oct", "Paid"],
-      ["Kabir Shah", "Annual", "11 Oct", "Paid"],
-      ["Meera Nair", "Monthly", "09 Oct", "Due"],
-    ],
-    columns: ["Member", "Plan", "Date", "Status"],
-  },
-  team: {
-    label: "Team",
-    figure: "6",
-    caption: "on the roster this week",
-    rows: [
-      ["Rohit Verma", "Trainer", "42 hrs", "Active"],
-      ["Sana Qureshi", "Trainer", "38 hrs", "Active"],
-      ["Dev Patel", "Reception", "44 hrs", "Active"],
-      ["Nisha Iyer", "Manager", "40 hrs", "Active"],
-    ],
-    columns: ["Person", "Role", "Hours", "Status"],
-  },
-} as const;
-
-const CHIPS = [
-  "UPI dues",
-  "Front desk check-in",
-  "Class bookings",
-  "Member app",
-  "Day close",
-  "Staff roles",
-  "GST invoices",
-  "Offline-safe",
-];
-
-const DESK_EVENTS: { icon: IconName; title: string; detail: string }[] = [
-  { icon: "checkin", title: "Aarav checked in", detail: "Monthly plan, active" },
-  { icon: "wallet", title: "₹1,500 received", detail: "UPI, from Ishita" },
-  { icon: "message", title: "Reminder ready", detail: "Meera, plan ends in 3 days" },
-];
-
-type PreviewKey = keyof typeof PREVIEWS;
-
-const LINKS = [
-  { href: "#product", label: "Product" },
-  { href: "#questions", label: "Questions" },
-  { href: "#talk", label: "Request a demo" },
-];
-
-const IMAGES = {
-  rack: "photo-1534438327276-14e5300c3a48",
-  ropes: "photo-1599058917212-d750089bc07e",
-  gym: "photo-1571019613454-1cb2f99b2d8b",
-  room: "photo-1540497077202-7c8a3999166f",
-  train: "photo-1583454110551-21f2fa2afe61",
-};
-
-function img(id: string, w: number) {
-  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=72`;
-}
-
-// Reveals a block once, when it is first scrolled into view. Content is visible
-// by default so a failed observer never hides the page.
-function useReveal<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.dataset.revealed = "true";
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            el.dataset.revealed = "true";
-            io.disconnect();
-          }
-        }
-      },
-      { rootMargin: "0px 0px -12% 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return ref;
-}
-
-function Reveal({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  const ref = useReveal<HTMLDivElement>();
-  return (
-    <div ref={ref} className={`mk-reveal ${className}`.trim()}>
-      {children}
-    </div>
-  );
-}
-
-// Marks the link whose section is currently on screen, so the bar always says
-// where you are. Observes the sections the links point at and keeps the last one
-// that crossed the trigger line.
-function useCurrentSection(ids: string[]) {
-  const [current, setCurrent] = useState("");
-  useEffect(() => {
-    const sections = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => Boolean(el));
-    if (!sections.length) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setCurrent(visible.target.id);
-      },
-      { rootMargin: "-45% 0px -45% 0px" },
-    );
-    sections.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [ids]);
-  return current;
-}
-
-// Each word lifts to full colour as it crosses the middle of the viewport, in
-// reading order. The words are split here rather than in the markup so the
-// sentence stays one readable string in the source.
-function Tagline({ lines }: { lines: string[] }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const words = Array.from(root.querySelectorAll<HTMLElement>(".mk-word"));
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      words.forEach((word) => (word.dataset.on = "true"));
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            (entry.target as HTMLElement).dataset.on = "true";
-            io.unobserve(entry.target);
-          }
-        }
-      },
-      // The generous top margin makes "already above the line" count as crossed,
-      // so a word is still lit when the page opens mid document or jumps past it.
-      { rootMargin: "9999px 0px -45% 0px" },
-    );
-    words.forEach((word) => io.observe(word));
-    return () => io.disconnect();
-  }, []);
-
-  return (
-    <h2 ref={ref}>
-      {lines.map((line) => (
-        <span className="mk-line" key={line}>
-          {line.split(" ").map((word) => (
-            <span className="mk-word" key={word}>
-              {word}{" "}
-            </span>
-          ))}
-        </span>
-      ))}
-    </h2>
-  );
-}
-
 export default function Marketing() {
   const { session, loading } = useAuth();
-  const [preview, setPreview] = useState<PreviewKey>("today");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const current = useCurrentSection(["product", "questions"]);
-  const panel = PREVIEWS[preview];
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
-
   // Owners who are already signed in belong in the product, not on the pitch.
-  if (loading) return <div className="mk-splash">TwoPlus</div>;
+  if (loading) return <div className="lp-splash">TwoPlus</div>;
   // A demo visitor coming back to the pitch stays on it; the demo session is not a sign-in.
   if (session && !isDemo()) return <Navigate to="/home" replace />;
-
   return (
-    <div className="mk mk-neo" id="top">
-      <a className="mk-skip" href="#main">
+    <MotionConfig reducedMotion="user">
+      <div className="lp" id="top">
+        <Nav />
+        <main id="main">
+          <Hero />
+          <Strip />
+          <Features />
+          <Connect />
+          <MemberApp />
+          <Switch />
+          <Faq />
+          <Talk />
+        </main>
+        <Footer />
+      </div>
+    </MotionConfig>
+  );
+}
+
+/* ---------------------------------------------------------------- Nav */
+
+function Nav() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  return (
+    <header className="lp-nav" data-scrolled={scrolled}>
+      <a href="#main" className="sr-only focus:not-sr-only">
         Skip to content
       </a>
-
-      <header className="mk-nav">
-        <Link to="/" className="mk-wordmark">
+      <div className="lp-wrap flex h-16 items-center gap-8">
+        <a href="#top" className="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight" aria-label="TwoPlus home">
+          <span className="lp-logo-mark" aria-hidden="true">
+            2+
+          </span>
           TwoPlus
-        </Link>
-        <nav className="mk-nav-links" aria-label="Sections">
-          {LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              aria-current={current === link.href.slice(1) ? "true" : undefined}
-            >
-              {link.label}
-            </a>
-          ))}
+        </a>
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Sections">
+          <a className="lp-navlink" href="#product">
+            Product
+          </a>
+          <a className="lp-navlink" href="#members">
+            Member app
+          </a>
+          <a className="lp-navlink" href="#questions">
+            Questions
+          </a>
         </nav>
-        <div className="mk-nav-actions">
-          <Link to="/login" className="mk-link">
+        <div className="ml-auto flex items-center gap-2">
+          <a className="lp-navlink mr-2 hidden sm:inline" href="/login">
             Sign in
-          </Link>
-          <Link to="/signup" className="mk-button">
-            Start free
-          </Link>
-          <button
-            type="button"
-            className="mk-menu-toggle"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? "Close" : "Menu"}
-          </button>
+          </a>
+          <a className="lp-btn lp-btn--primary lp-btn--sm" href="#talk">
+            Request a demo
+          </a>
         </div>
-      </header>
+      </div>
+    </header>
+  );
+}
 
-      {menuOpen && (
-        <div className="mk-menu" role="dialog" aria-label="Menu">
-          <div className="mk-menu-head">
-            <span className="mk-wordmark">TwoPlus</span>
-            <button
-              type="button"
-              className="mk-menu-toggle"
-              aria-label="Close menu"
-              onClick={() => setMenuOpen(false)}
-            >
-              Close
-            </button>
-          </div>
-          {LINKS.map((link, i) => (
-            <a
-              key={link.href}
-              href={link.href}
-              style={{ "--i": i } as React.CSSProperties}
-              onClick={() => setMenuOpen(false)}
-            >
-              {link.label}
-            </a>
-          ))}
-          <div className="mk-menu-foot">
-            <Link to="/login" className="mk-button mk-button--block" onClick={() => setMenuOpen(false)}>
-              Sign in
-            </Link>
-            <Link to="/signup" className="mk-button mk-button--block" onClick={() => setMenuOpen(false)}>
-              Start free
-            </Link>
-          </div>
-        </div>
-      )}
+/* --------------------------------------------------------------- Hero */
 
-      <main id="main">
-        {/* ---------- Masthead ---------- */}
-        <section className="mk-masthead">
-          <AsciiBackground />
-          <div className="mk-lead">
-            <div className="mk-title-body">
-              <h1 aria-label="Your gym, one workspace.">
-                <DecryptedText text="Your gym," />
-                <br />
-                <DecryptedText text="one workspace." delay={260} />
-              </h1>
-              <p className="mk-standfirst">
-                Check members in, record cash and UPI payments, and see who owes
-                what. All from the phone at your front desk.
-              </p>
-              <div className="mk-actions">
-                <ShimmerButton to="/signup">Start free</ShimmerButton>
-                {/* A full page load: demo mode is read from the URL at start-up. */}
-                <a href="/demo?role=owner" className="mk-link mk-link--lg mk-demo-link">
-                  Try the live demo
-                </a>
-              </div>
-              <p className="mk-lead-note">
-                The demo is a sample gym in your browser. No sign-up needed.
-              </p>
-            </div>
+function Hero() {
+  const stage = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  // The desk tips back as it enters and lies flat by the time it is centred.
+  const { scrollYProgress } = useScroll({ target: stage, offset: ["start end", "center center"] });
+  const rotateX = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : 16, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.94, 1]);
 
-            <div className="mk-stage">
-              <img
-                className="mk-stage-photo"
-                src={img(IMAGES.rack, 1000)}
-                width={1000}
-                height={900}
-                alt=""
-              />
-              <Android
-                className="mk-phone"
-                src="/app-today.webp"
-                alt="The TwoPlus member app on a phone: today's workout, a two-day streak, membership days left and dues for a sample member."
-              />
-              <ul className="mk-events" aria-label="Examples of what the desk records">
-                {DESK_EVENTS.map((event, i) => (
-                  <li key={event.title} style={{ "--i": i } as React.CSSProperties}>
-                    <Icon name={event.icon} size={18} />
-                    <span>
-                      <strong>{event.title}</strong>
-                      {event.detail}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <Marquee items={CHIPS} />
-
-        {/* ---------- Features: fixed output, live controls ---------- */}
-        <section className="mk-features" id="product">
-          <div className="mk-features-output">
-            <div className="mk-window" data-ui>
-              <div className="mk-window-bar">
-                <span className="mk-window-dot" />
-                <span className="mk-window-dot" />
-                <span className="mk-window-dot" />
-                <span className="mk-window-name">TwoPlus · {panel.label}</span>
-              </div>
-              <div className="mk-window-body">
-                <div className="mk-window-figure">
-                  <span className="mk-window-label">{panel.label}</span>
-                  <strong>
-                    <NumberTicker text={panel.figure} />
-                  </strong>
-                  <span className="mk-window-caption">{panel.caption}</span>
-                </div>
-                <table className="mk-window-table">
-                  <thead>
-                    <tr>
-                      {panel.columns.map((c) => (
-                        <th key={c}>{c}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {panel.rows.map((r) => (
-                      <tr key={r[0]}>
-                        {r.map((cell, i) => (
-                          <td key={i}>{cell}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mk-window-note">Product preview · sample figures</p>
-            </div>
-          </div>
-
-          <div className="mk-features-read">
-            <h2>What the desk checks first</h2>
-
-            <Reveal>
-              <SpotlightCard className="mk-feature-block">
-                <p className="mk-feature-line">Know who is on the floor.</p>
-                <p className="mk-feature-text">
-                  Visits land on one screen as they happen, with the plan each
-                  member is on, so a lapsed membership is caught at the door
-                  rather than at renewal.
-                </p>
-              </SpotlightCard>
-            </Reveal>
-
-            <Reveal>
-              <SpotlightCard className="mk-feature-block">
-                <p className="mk-feature-line">See the money before it is asked for.</p>
-                <p className="mk-feature-text">
-                  Collections, dues and expenses share one ledger. The month's
-                  figure is arithmetic over your records, not an estimate typed
-                  into a spreadsheet.
-                </p>
-              </SpotlightCard>
-            </Reveal>
-
-            <div className="mk-control">
-              <span className="mk-control-label">Preview a screen</span>
-              <div className="mk-segmented" role="group" aria-label="Preview a screen">
-                {(Object.keys(PREVIEWS) as PreviewKey[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="mk-segment"
-                    aria-pressed={preview === key}
-                    onClick={() => setPreview(key)}
-                  >
-                    {PREVIEWS[key].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ---------- Showcase band ---------- */}
-        <section className="mk-showcase">
-          <Reveal>
-            <h2>The floor, the desk, the books</h2>
-          </Reveal>
-          <div className="mk-band">
-            <figure className="mk-band-panel" style={{ flexGrow: 5 }}>
-              <img
-                src={img(IMAGES.ropes, 1200)}
-                width={1200}
-                height={1500}
-                loading="lazy"
-                alt="A member working battle ropes under a concrete overpass."
-              />
-              <figcaption>Conditioning, between sets</figcaption>
-            </figure>
-            <figure className="mk-band-panel" style={{ flexGrow: 2 }}>
-              <img
-                src={img(IMAGES.gym, 700)}
-                width={700}
-                height={1400}
-                loading="lazy"
-                alt="Training equipment arranged on a gym floor."
-              />
-            </figure>
-            <figure className="mk-band-panel" style={{ flexGrow: 3 }}>
-              <img
-                src={img(IMAGES.room, 900)}
-                width={900}
-                height={1400}
-                loading="lazy"
-                alt="A quiet training room between sessions."
-              />
-            </figure>
-            <figure className="mk-band-panel" style={{ flexGrow: 2 }}>
-              <img
-                src={img(IMAGES.train, 700)}
-                width={700}
-                height={1400}
-                loading="lazy"
-                alt="A lifter partway through a set with a loaded bar."
-              />
-            </figure>
-          </div>
-          <p className="mk-band-caption">
-            Most check-ins happen on a phone at the front desk. Every screen is
-            built for that first.
+  return (
+    <section className="lp-hero">
+      <div className="lp-grid-bg" aria-hidden="true" />
+      <div className="lp-wrap grid justify-items-center text-center">
+        <BlurFade delay={0.05} inView>
+          <a href="#members" className="lp-pill">
+            <span className="lp-pill-tag">New</span>
+            <AnimatedShinyText className="mx-0 max-w-none text-[13px] text-[var(--muted)]">
+              Plus assistant and a 3D muscle map
+            </AnimatedShinyText>
+            <ArrowRight size={14} className="mr-2" aria-hidden="true" />
+          </a>
+        </BlurFade>
+        <BlurFade delay={0.12} inView className="mt-7">
+          <h1 className="lp-h1 max-w-[15ch]">
+            Your whole gym, <span className="lp-serif lp-grad">one calm screen.</span>
+          </h1>
+        </BlurFade>
+        <BlurFade delay={0.2} inView className="mt-6">
+          <p className="lp-lead max-w-[56ch]">
+            Check-ins, renewals, dues, classes and staff on one desk, and an app your members actually open. Built for
+            independent gyms in India.
           </p>
-        </section>
-
-        {/* ---------- How it works ---------- */}
-        <section className="mk-steps">
-          <Reveal className="mk-step">
-            <p className="mk-step-line">First you add your members.</p>
-            <p className="mk-step-text">
-              A spreadsheet import, or type the first ten by hand. Photos and
-              emergency contacts are optional.
-            </p>
-          </Reveal>
-          <Reveal className="mk-step">
-            <p className="mk-step-line">Then plans and payments follow.</p>
-            <p className="mk-step-text">
-              Set your plans once. Every join, renewal and due attaches to the
-              member it belongs to.
-            </p>
-          </Reveal>
-          <Reveal className="mk-step">
-            <p className="mk-step-line">Check-ins take seconds.</p>
-            <p className="mk-step-text">
-              Search a name or phone number and tap. The visit is recorded against the
-              membership that paid for it.
-            </p>
-          </Reveal>
-          <Reveal className="mk-step mk-step--last">
-            <p className="mk-step-line">The month closes in one report.</p>
-            <p className="mk-step-text">
-              Collections, dues, expenses and visits per month, side by side,
-              generated from the records you already have.
-            </p>
-          </Reveal>
-        </section>
-
-        {/* ---------- Questions ---------- */}
-        <section className="mk-faq" id="questions">
-          <div className="mk-faq-band mk-faq-band--head">
-            <h2>Asked before signing up</h2>
+        </BlurFade>
+        <BlurFade delay={0.28} inView className="mt-9">
+          <div className="flex flex-wrap justify-center gap-3">
+            {/* A full page load: demo mode is read from the URL at start-up. */}
+            <a className="lp-btn lp-btn--primary lp-btn--lg" href="/demo?role=owner">
+              Try the live demo
+              <ArrowRight size={17} aria-hidden="true" />
+            </a>
+            <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#talk">
+              Book a walkthrough
+            </a>
           </div>
-          {QUESTIONS.map((item, i) => (
-            <div className={`mk-faq-band ${i % 2 ? "mk-faq-band--alt" : ""}`} key={item.q}>
-              <h3>{item.q}</h3>
-              <p>{item.a}</p>
+          <div className="mt-5 text-[13px] text-[var(--faint)]">A sample gym in your browser. No sign-up, nothing saved.</div>
+        </BlurFade>
+      </div>
+
+      <div className="lp-wrap">
+        <div ref={stage} className="lp-stage">
+          <div className="lp-stage-glow" aria-hidden="true" />
+          <motion.div className="lp-window" style={{ rotateX, scale }}>
+            <div className="lp-window-bar" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <span className="lp-window-url">
+                <Lock size={11} /> twoplus.fit/app
+              </span>
             </div>
-          ))}
-        </section>
-
-        {/* ---------- Tagline: one word at a time ---------- */}
-        <section className="mk-tagline">
-          <Tagline lines={["Less admin.", "More progress."]} />
-        </section>
-
-        {/* ---------- Close ---------- */}
-        <section className="mk-close">
-          <div className="mk-close-facts">
-            <p className="mk-close-fact">
-              <strong>Minutes to set up</strong>
-              A workspace and your first plan, before your next shift.
-            </p>
-            <p className="mk-close-fact">
-              <strong>One import</strong>
-              Your member list comes over from a spreadsheet, not by hand.
-            </p>
-            <p className="mk-close-fact">
-              <strong>Set up with us</strong>
-              Pricing is agreed with you directly, based on how your gym runs.
-            </p>
-          </div>
-          <div className="mk-close-foot">
-            <p>
-              Set up a workspace in a few minutes and import your member list
-              when you are ready. Nothing is charged until you and we agree a
-              price.
-            </p>
-            <ShimmerButton to="/signup">Start free</ShimmerButton>
-          </div>
-        </section>
-
-        {/* ---------- Demo request ---------- */}
-        <section className="mk-talk" id="talk" aria-labelledby="mk-talk-title">
-          <div className="mk-talk-intro">
-            <h2 id="mk-talk-title">Want us to show you?</h2>
-            <p>
-              Leave your number and we will call to book a 20-minute walkthrough on
-              your own phone or laptop: your plans, your fees, your front desk.
-            </p>
-          </div>
-          <DemoRequest />
-        </section>
-      </main>
-
-      <footer className="mk-footer">
-        <p className="mk-footer-mark">TwoPlus</p>
-        <div className="mk-footer-row">
-          <div className="mk-footer-places">
-            <a href="mailto:hello@twoplus.fit">hello@twoplus.fit</a>
-            <span>Built for gyms in India</span>
-          </div>
-          <div className="mk-footer-cols">
-            <div>
-              <span>Product</span>
-              <a href="#product">What it does</a>
-              <a href="#questions">Questions</a>
-            </div>
-            <div>
-              <span>Account</span>
-              <Link to="/login">Sign in</Link>
-              <Link to="/signup">Create a workspace</Link>
-            </div>
-            <div>
-              <span>Company</span>
-              <Link to="/privacy">Privacy</Link>
-              <Link to="/terms">Terms</Link>
-            </div>
-          </div>
+            <img
+              src="/marketing/desk-home.jpg"
+              alt="The TwoPlus desk Overview: a Needs attention list of renewals and overdue dues, each with Renew, Record payment and WhatsApp buttons."
+              width={2160}
+              height={1224}
+              fetchPriority="high"
+            />
+            <BorderBeam size={220} duration={9} colorFrom="#4fe0c0" colorTo="#7c78ff" borderWidth={1.5} />
+          </motion.div>
+          <motion.img
+            className="lp-phone-float"
+            src="/marketing/app-today.jpg"
+            alt="The member app's Today screen with today's workout, weekly streak and membership dues."
+            width={780}
+            height={1688}
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+            style={{ borderRadius: 28, border: "6px solid #15171c" }}
+          />
         </div>
-        <div className="mk-footer-legal">
-          <span>TwoPlus · A little less admin. A lot more progress.</span>
-          <a href="#top">Back to top</a>
-        </div>
-      </footer>
+      </div>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------- Strip */
+
+function Strip() {
+  const items = [...STRIP, ...STRIP];
+  return (
+    <div className="lp-strip mt-24" aria-label="What TwoPlus covers">
+      <div className="lp-strip-track">
+        {items.map((s, i) => (
+          <span key={i} className="lp-strip-item" aria-hidden={i >= STRIP.length || undefined}>
+            {s.icon}
+            {s.label}
+          </span>
+        ))}
+      </div>
     </div>
+  );
+}
+
+/* ----------------------------------------------------------- Features */
+
+function Card({ className = "", children, delay = 0 }: { className?: string; children: ReactNode; delay?: number }) {
+  return (
+    <BlurFade inView delay={delay} className={className}>
+      <article
+        className="lp-card h-full"
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+          e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+        }}
+      >
+        {children}
+      </article>
+    </BlurFade>
+  );
+}
+
+function Features() {
+  return (
+    <section className="lp-section" id="product">
+      <div className="lp-wrap">
+        <div className="lp-section-head">
+          <span className="lp-eyebrow">The desk</span>
+          <h2 className="lp-h2">
+            Everything the front desk does <span className="lp-serif">all day.</span>
+          </h2>
+          <p className="lp-lead">
+            Open it in the morning and it already knows who expires this week, who owes money and who has not been in.
+          </p>
+        </div>
+
+        <div className="lp-bento">
+          <Card className="span-4">
+            <h3 className="lp-h3">Needs attention, sorted for you</h3>
+            <p className="lp-body max-w-[46ch]">
+              Renewals, overdue dues, new enquiries and members who stopped coming, built from your own records. One tap
+              to renew, record a payment or send a WhatsApp reminder.
+            </p>
+            <div className="lp-card-visual">
+              <div className="lp-row">
+                <span className="lp-tag lp-tag--renew">RENEWAL</span>
+                <span className="min-w-0 truncate">
+                  <b className="font-semibold">Meera Joshi</b>
+                  <span className="text-[var(--faint)]"> · expired 3 days ago</span>
+                </span>
+                <span className="lp-mini-btn">Renew</span>
+              </div>
+              <div className="lp-row">
+                <span className="lp-tag lp-tag--due">DUES</span>
+                <span className="min-w-0 truncate">
+                  <b className="font-semibold">Kabir Nair</b>
+                  <span className="text-[var(--faint)]"> · Annual · ₹12,000</span>
+                </span>
+                <span className="lp-mini-btn">Record payment</span>
+              </div>
+              <div className="lp-row opacity-60">
+                <span className="lp-tag lp-tag--renew">RENEWAL</span>
+                <span className="min-w-0 truncate">
+                  <b className="font-semibold">Aarav Mehta</b>
+                  <span className="text-[var(--faint)]"> · ends tomorrow</span>
+                </span>
+                <span className="lp-mini-btn">WhatsApp</span>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="span-2" delay={0.06}>
+            <h3 className="lp-h3">Check-in at the door</h3>
+            <p className="lp-body">Search a name or phone number. Plan and dues show before they reach the floor.</p>
+            <div className="lp-card-visual grid gap-2">
+              <div className="lp-row">
+                <Search size={15} className="text-[var(--faint)]" aria-hidden="true" />
+                <span>
+                  Ish<span className="lp-caret" aria-hidden="true" />
+                </span>
+                <span className="lp-kbd ml-auto">Enter</span>
+              </div>
+              <div className="lp-row" style={{ borderColor: "var(--mint)" }}>
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--card-hi)] text-[11px] font-semibold">IR</span>
+                <span className="min-w-0 truncate">
+                  <b className="font-semibold">Ishita Rao</b>
+                  <span className="text-[var(--faint)]"> · Monthly</span>
+                </span>
+                <span className="lp-tag lp-tag--renew ml-auto">IN</span>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="span-2" delay={0.04}>
+            <h3 className="lp-h3">Every rupee, accounted for</h3>
+            <p className="lp-body">Cash, UPI, card or bank transfer. Dues stay visible until they are settled.</p>
+            <div className="lp-card-visual">
+              <div className="lp-big-num">
+                ₹4.86<span className="text-[var(--faint)]">L</span>
+              </div>
+              <div className="mt-2 text-[13px] text-[var(--faint)]">collected this month in the sample gym</div>
+              <div className="lp-bar mt-4">
+                <span style={{ width: "78%" }} />
+              </div>
+            </div>
+          </Card>
+
+          <Card className="span-2" delay={0.08}>
+            <h3 className="lp-h3">Roles the database enforces</h3>
+            <p className="lp-body">A trainer can run sessions without ever seeing a payment.</p>
+            <div className="lp-card-visual grid gap-2 text-[14px]">
+              {[
+                ["See payments", false],
+                ["Run sessions", true],
+                ["Check members in", true],
+              ].map(([label, on]) => (
+                <div key={String(label)} className="flex items-center gap-3">
+                  <UserCog size={15} className="text-[var(--faint)]" aria-hidden="true" />
+                  {label}
+                  <span className="lp-toggle" data-on={on} aria-hidden="true" />
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="span-2" delay={0.12}>
+            <h3 className="lp-h3">GST invoices and day close</h3>
+            <p className="lp-body">Invoices with GST worked out, and a day-close summary to match the cash drawer.</p>
+            <div className="lp-card-visual">
+              <div className="rounded-xl border border-[var(--line)] p-4 font-mono text-[12.5px] leading-7 text-[var(--muted)]">
+                <div className="flex justify-between">
+                  <span>Quarterly plan</span>
+                  <span>₹4,000.00</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>CGST + SGST</span>
+                  <span>incl.</span>
+                </div>
+                <div className="mt-1 flex justify-between border-t border-[var(--line)] pt-1 text-[var(--text)]">
+                  <span>Total</span>
+                  <span>₹4,000.00</span>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="span-3" delay={0.04}>
+            <h3 className="lp-h3">Classes that fill themselves</h3>
+            <p className="lp-body max-w-[44ch]">
+              Put the timetable up once. Members book from the app, you see seats left, and a waitlist takes the next
+              person when someone drops out.
+            </p>
+            <div className="lp-card-visual grid gap-3">
+              {[
+                ["07:00", "Morning HIIT", 6, 16],
+                ["18:30", "Yoga flow", 6, 20],
+                ["19:00", "Strength club", 6, 10],
+              ].map(([t, name, booked, cap]) => (
+                <div key={String(name)} className="grid grid-cols-[52px_1fr_auto] items-center gap-3 text-[14px]">
+                  <span className="font-mono text-[var(--faint)]">{t}</span>
+                  <div>
+                    <div className="font-medium">{name}</div>
+                    <div className="lp-bar mt-1.5">
+                      <span style={{ width: `${(Number(booked) / Number(cap)) * 100}%` }} />
+                    </div>
+                  </div>
+                  <span className="text-[12.5px] text-[var(--faint)]">
+                    {Number(cap) - Number(booked)} left
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="span-3" delay={0.08}>
+            <h3 className="lp-h3">Bring your spreadsheet</h3>
+            <p className="lp-body max-w-[44ch]">
+              Import members from a sheet: name, phone, plan and join date. Opening balances keep your reports right from
+              day one, and everything exports back out.
+            </p>
+            <div className="lp-card-visual">
+              <div className="overflow-hidden rounded-xl border border-[var(--line)] text-[13px]">
+                <div className="grid grid-cols-[1.3fr_1fr_0.9fr] bg-[var(--card-hi)] px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[var(--faint)]">
+                  <span>Name</span>
+                  <span>Plan</span>
+                  <span>Joined</span>
+                </div>
+                {[
+                  ["Ishita Rao", "Monthly", "12 Oct"],
+                  ["Kabir Shah", "Annual", "02 Jan"],
+                  ["Meera Nair", "Quarterly", "19 Aug"],
+                ].map((r) => (
+                  <div key={r[0]} className="grid grid-cols-[1.3fr_1fr_0.9fr] border-t border-[var(--line)] px-4 py-2.5">
+                    {r.map((c) => (
+                      <span key={c} className="truncate">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------ Connect */
+
+function Node({ nodeRef, icon, label, sub }: { nodeRef: RefObject<HTMLDivElement | null>; icon: ReactNode; label: string; sub: string }) {
+  return (
+    <div className="lp-node">
+      <div ref={nodeRef} className="lp-node-icon">
+        {icon}
+      </div>
+      <div className="lp-node-label">{label}</div>
+      <div className="lp-node-sub">{sub}</div>
+    </div>
+  );
+}
+
+function Connect() {
+  const box = useRef<HTMLDivElement>(null);
+  const core = useRef<HTMLDivElement>(null);
+  const owner = useRef<HTMLDivElement>(null);
+  const desk = useRef<HTMLDivElement>(null);
+  const trainer = useRef<HTMLDivElement>(null);
+  const member = useRef<HTMLDivElement>(null);
+  const remind = useRef<HTMLDivElement>(null);
+  const plus = useRef<HTMLDivElement>(null);
+
+  return (
+    <section className="lp-section">
+      <div className="lp-wrap">
+        <div className="lp-section-head lp-section-head--center">
+          <span className="lp-eyebrow">One system</span>
+          <h2 className="lp-h2">
+            Every seat in the gym, <span className="lp-serif">on the same page.</span>
+          </h2>
+          <p className="lp-lead max-w-[54ch]">
+            The owner, the front desk, trainers and members all work from one live record, so nobody is chasing a
+            different version of the truth.
+          </p>
+        </div>
+
+        <div ref={box} className="lp-connect">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-y-12 gap-x-4">
+            <div className="grid gap-12 justify-items-start">
+              <Node nodeRef={owner} icon={<LayoutDashboard size={24} />} label="Owner" sub="Money, renewals, reports" />
+              <Node nodeRef={desk} icon={<Monitor size={24} />} label="Front desk" sub="Check-in, dues, enquiries" />
+              <Node nodeRef={trainer} icon={<Dumbbell size={24} />} label="Trainers" sub="Plans, sessions, notes" />
+            </div>
+            <div className="lp-node">
+              <div ref={core} className="lp-node-icon lp-node-core">
+                2+
+              </div>
+              <div className="lp-node-label">TwoPlus</div>
+            </div>
+            <div className="grid gap-12 justify-items-end">
+              <Node nodeRef={member} icon={<Smartphone size={24} />} label="Members" sub="Workouts, food, bookings" />
+              <Node nodeRef={remind} icon={<MessageCircle size={24} />} label="Reminders" sub="WhatsApp, one tap" />
+              <Node nodeRef={plus} icon={<Sparkles size={24} />} label="Plus" sub="App, exercise and diet help" />
+            </div>
+          </div>
+          {[owner, desk, trainer].map((r, i) => (
+            <AnimatedBeam
+              key={`l${i}`}
+              containerRef={box}
+              fromRef={r}
+              toRef={core}
+              curvature={(i - 1) * -40}
+              gradientStartColor="#7c78ff"
+              gradientStopColor="#4fe0c0"
+              pathColor="currentColor"
+              pathOpacity={0.12}
+              duration={4}
+              delay={i * 0.6}
+            />
+          ))}
+          {[member, remind, plus].map((r, i) => (
+            <AnimatedBeam
+              key={`r${i}`}
+              containerRef={box}
+              fromRef={r}
+              toRef={core}
+              reverse
+              curvature={(i - 1) * -40}
+              gradientStartColor="#4fe0c0"
+              gradientStopColor="#7c78ff"
+              pathColor="currentColor"
+              pathOpacity={0.12}
+              duration={4}
+              delay={0.3 + i * 0.6}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------------------------------- Member app */
+
+const PHONES = [
+  {
+    src: "/marketing/app-body.jpg",
+    alt: "Train tab: a 3D body with chest, shoulders, arms and legs shaded by training volume, and a list of muscle groups with set counts.",
+    title: "A 3D map of what they trained",
+    body: "Brighter means more work. Tap a muscle to see their exercises and what else works it.",
+  },
+  {
+    src: "/marketing/app-plus.jpg",
+    alt: "Plus chat: the member asks for a 3-day beginner plan and Plus answers with a full-body plan.",
+    title: "Plus, a coach in their pocket",
+    body: "App help and general exercise and diet tips, in English, Hindi or Hinglish. Not medical advice.",
+  },
+  {
+    src: "/marketing/app-classes.jpg",
+    alt: "Classes tab: Morning HIIT, Yoga flow and Strength club with seats left and Book a spot buttons.",
+    title: "Book a class in one tap",
+    body: "Seats left at a glance, and notices from your gym in the same place.",
+  },
+];
+
+function MemberApp() {
+  return (
+    <section className="lp-section" id="members">
+      <div className="lp-wrap">
+        <div className="lp-section-head">
+          <span className="lp-eyebrow">The member app</span>
+          <h2 className="lp-h2">
+            An app your members <span className="lp-serif lp-grad">actually open.</span>
+          </h2>
+          <p className="lp-lead max-w-[58ch]">
+            Today's workout, a set and meal log, bookings and their membership, in four themes with light and dark. The
+            more they use it, the longer they stay.
+          </p>
+        </div>
+        <div className="lp-phones">
+          {PHONES.map((p, i) => (
+            <BlurFade key={p.src} inView delay={i * 0.1}>
+              <figure className="lp-phone-card">
+                <div className="lp-phone-img">
+                  <img src={p.src} alt={p.alt} width={780} height={1688} loading="lazy" />
+                </div>
+                <figcaption className="grid gap-1.5 px-1">
+                  <span className="lp-h3">{p.title}</span>
+                  <span className="lp-body">{p.body}</span>
+                </figcaption>
+              </figure>
+            </BlurFade>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- Switch */
+
+function Switch() {
+  const steps = [
+    ["01", "Import your members", "Upload the sheet you use today. Plans, phone numbers and join dates come across."],
+    ["02", "Add your team", "Invite the front desk and trainers. Each role sees only what it needs."],
+    ["03", "Open the doors", "Check people in, collect dues and hand members the app the same day."],
+  ];
+  return (
+    <section className="lp-section">
+      <div className="lp-wrap">
+        <div className="lp-section-head">
+          <span className="lp-eyebrow">Switching</span>
+          <h2 className="lp-h2">
+            Three steps <span className="lp-serif">to switch over.</span>
+          </h2>
+        </div>
+        <div className="lp-steps">
+          {steps.map(([n, t, b], i) => (
+            <BlurFade key={n} inView delay={i * 0.08}>
+              <div className="lp-step">
+                <span className="lp-step-num">{n}</span>
+                <h3 className="lp-h3">{t}</h3>
+                <p className="lp-body">{b}</p>
+              </div>
+            </BlurFade>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- FAQ */
+
+function Faq() {
+  return (
+    <section className="lp-section" id="questions">
+      <div className="lp-wrap grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+        <div className="lp-section-head content-start">
+          <span className="lp-eyebrow">Questions</span>
+          <h2 className="lp-h2">
+            Straight <span className="lp-serif">answers.</span>
+          </h2>
+          <p className="lp-body">
+            Something else on your mind? Ask in the demo request and we will answer it on the call.
+          </p>
+        </div>
+        <div className="lp-faq lg:mt-0">
+          {QUESTIONS.map((item) => (
+            <details key={item.q}>
+              <summary>
+                {item.q}
+                <Plus size={20} aria-hidden="true" />
+              </summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------------------------------------- Talk */
+
+function Talk() {
+  return (
+    <section className="lp-wrap" id="talk" aria-labelledby="lp-talk-title">
+      <div className="lp-cta">
+        <div className="grid content-start gap-5">
+          <span className="lp-eyebrow">Request a demo</span>
+          <h2 id="lp-talk-title" className="lp-h2">
+            Want us to <span className="lp-serif lp-grad">show you?</span>
+          </h2>
+          <p className="lp-lead">
+            Leave a number and we will call to set up a short walkthrough with your own plans and prices.
+          </p>
+          <ul className="grid gap-3 p-0 text-[15px] text-[var(--muted)]" style={{ listStyle: "none" }}>
+            {["About 20 minutes, on a call or in person", "We help import your member list", "No card, no commitment"].map((t) => (
+              <li key={t} className="flex items-center gap-3">
+                <Users size={16} className="text-[var(--mint-text)]" aria-hidden="true" />
+                {t}
+              </li>
+            ))}
+          </ul>
+          <a className="lp-btn lp-btn--ghost mt-3 justify-self-start" href="/demo?role=owner">
+            Or try the live demo now
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <DemoRequest />
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- Footer */
+
+function Footer() {
+  return (
+    <footer className="lp-footer">
+      <div className="lp-wrap flex flex-wrap items-center gap-x-8 gap-y-4">
+        <a href="#top" className="flex items-center gap-2.5 font-semibold text-[var(--text)]">
+          <span className="lp-logo-mark" aria-hidden="true">
+            2+
+          </span>
+          TwoPlus
+        </a>
+        <span>Gym management for independent gyms in India.</span>
+        <nav className="ml-auto flex flex-wrap gap-6" aria-label="Footer">
+          <a href="/login">Sign in</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/delete-account">Delete account</a>
+        </nav>
+      </div>
+      <div className="lp-wrap mt-6 text-[12.5px]">
+        © {new Date().getFullYear()} TwoPlus. 3D model: BodyParts3D, © DBCLS, CC BY 4.0.
+      </div>
+    </footer>
   );
 }
