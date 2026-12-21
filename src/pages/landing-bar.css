@@ -1,0 +1,592 @@
+/* Landing page: black and white, one family (Archivo), one object (the barbell). */
+
+.bb {
+  --ink: #000;
+  --paper: #fff;
+  --text: #f2f2f2;
+  --muted: #a3a3a3;
+  --line: #2b2b2b;
+  --pad: clamp(20px, 5vw, 64px);
+  background: var(--ink);
+  color: var(--text);
+  font-family: Archivo, Inter, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+.bb *,
+.bb *::before,
+.bb *::after {
+  box-sizing: border-box;
+}
+.bb a {
+  color: inherit;
+}
+.bb :focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.bb-splash {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #fff;
+  font: 600 20px Archivo, sans-serif;
+}
+.bb-skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 60;
+  background: var(--paper);
+  color: var(--ink) !important;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.bb-skip:focus {
+  top: 12px;
+}
+
+/* ------------------------------------------------------------ Nav */
+.bb-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px var(--pad);
+  background: #000;
+}
+.bb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.bb-nav-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 28px);
+  font-size: 15px;
+}
+.bb-nav-links a:not(.bb-btn) {
+  text-decoration: none;
+  color: var(--muted);
+}
+.bb-nav-links a:not(.bb-btn):hover {
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .bb-nav-links a[href^="#"]:not(.bb-btn) {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ Buttons */
+.bb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink) !important;
+  font-weight: 600;
+  font-size: 16px;
+  text-decoration: none;
+  border: 1px solid var(--paper);
+  transition: background 0.15s, color 0.15s;
+}
+.bb-btn:hover {
+  background: #d9d9d9;
+}
+.bb-btn--ghost {
+  background: transparent;
+  color: var(--text) !important;
+  border-color: #555;
+}
+.bb-btn--ghost:hover {
+  background: #1a1a1a;
+}
+.bb-btn--small {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.bb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+/* ------------------------------------------------------------ The bar */
+.bb-stage {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+}
+.bb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.bb-stage[data-gl="on"] .bb-canvas {
+  opacity: 1;
+}
+.bb-open {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  padding: 0 var(--pad) clamp(40px, 9vh, 96px);
+  max-width: 980px;
+}
+.bb-h1 {
+  margin: 0;
+  font-size: clamp(52px, 10.5vw, 150px);
+  line-height: 0.92;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.bb-lead {
+  margin: 22px 0 0;
+  max-width: 54ch;
+  color: var(--muted);
+  font-size: clamp(17px, 1.6vw, 20px);
+}
+.bb-hint {
+  margin: 28px 0 0;
+  color: #6f6f6f;
+  font-size: 14px;
+}
+.bb-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: none;
+}
+.bb-step-kg {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.bb-word {
+  margin: 4px 0 0;
+  font-size: clamp(56px, 13vw, 190px);
+  line-height: 0.9;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+.bb-l {
+  display: inline-block;
+}
+.bb-step-line {
+  margin: 18px 0 0;
+  max-width: 40ch;
+  color: var(--muted);
+  font-size: clamp(16px, 1.5vw, 19px);
+}
+.bb-done {
+  display: none;
+}
+.bb-meter {
+  position: absolute;
+  z-index: 3;
+  right: var(--pad);
+  bottom: clamp(20px, 4vh, 40px);
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+.bb-meter span {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 22px;
+  margin-right: 4px;
+}
+
+/* With motion: the steps take over the pinned stage one at a time. */
+.bb-stage[data-motion="on"] .bb-steps {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.bb-stage[data-motion="on"] .bb-step {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: clamp(40px, 9vh, 96px);
+  visibility: hidden;
+}
+.bb-stage[data-motion="on"] .bb-done {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: clamp(40px, 9vh, 96px);
+  margin: 0;
+  font-size: clamp(34px, 5.5vw, 80px);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  visibility: hidden;
+  max-width: 14ch;
+}
+.bb-stage[data-motion="on"] .bb-meter {
+  opacity: 1;
+}
+.bb-done strong {
+  display: block;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* Without motion: the bar sits loaded and the steps are a plain list below it. */
+@media (prefers-reduced-motion: reduce) {
+  .bb-stage {
+    height: auto;
+    min-height: 100vh;
+    padding-top: 42vh;
+  }
+  .bb-canvas {
+    height: 50vh;
+  }
+  .bb-steps {
+    display: grid;
+    gap: 40px;
+    padding: 0 var(--pad) 80px;
+    position: relative;
+    z-index: 2;
+  }
+  .bb-word {
+    font-size: clamp(44px, 8vw, 96px);
+  }
+  .bb-meter {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ Sections */
+.bb-section {
+  padding: clamp(80px, 14vh, 160px) 0;
+  border-top: 1px solid var(--line);
+}
+.bb-wrap {
+  padding: 0 var(--pad);
+  max-width: 1360px;
+  margin: 0 auto;
+}
+.bb-split {
+  display: grid;
+  gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .bb-split {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+.bb-h2 {
+  margin: 0;
+  font-size: clamp(38px, 5.6vw, 84px);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  max-width: 16ch;
+}
+.bb-body {
+  margin: 20px 0 0;
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: 18px;
+}
+.bb-fine {
+  margin: 20px 0 0;
+  max-width: 52ch;
+  color: #7d7d7d;
+  font-size: 14px;
+}
+
+/* Real screens: a horizontal row the hand can swipe. */
+.bb-shots {
+  list-style: none;
+  margin: 56px 0 0;
+  padding: 0 var(--pad) 12px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(220px, 24vw, 300px);
+  gap: clamp(16px, 2vw, 28px);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--pad);
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
+}
+.bb-shots li {
+  scroll-snap-align: start;
+}
+.bb-shots img,
+.bb-phone {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 300 / 650;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 28px;
+  border: 1px solid #333;
+  background: #111;
+}
+.bb-shots h3 {
+  margin: 18px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.bb-shots p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* Who sees what. */
+.bb-roles {
+  margin: 0;
+}
+.bb-roles > div {
+  display: grid;
+  gap: 4px 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.bb-roles > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 640px) {
+  .bb-roles > div {
+    grid-template-columns: 9rem 1fr;
+  }
+}
+.bb-roles dt {
+  font-weight: 700;
+  font-size: 19px;
+}
+.bb-roles dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Download: the one white section. */
+.bb-download {
+  background: var(--paper);
+  color: var(--ink);
+  border-top: 0;
+}
+.bb-download .bb-body,
+.bb-download .bb-fine {
+  color: #4a4a4a;
+}
+.bb-download .bb-btn {
+  background: var(--ink);
+  color: var(--paper) !important;
+  border-color: var(--ink);
+}
+.bb-download .bb-btn:hover {
+  background: #2a2a2a;
+}
+.bb-download .bb-btn--ghost {
+  background: transparent;
+  color: var(--ink) !important;
+  border-color: #999;
+}
+.bb-download .bb-btn--ghost:hover {
+  background: #eee;
+}
+.bb-download :focus-visible {
+  outline-color: var(--ink);
+}
+.bb-phone {
+  max-width: 320px;
+  border-color: #ddd;
+}
+@media (min-width: 900px) {
+  .bb-download .bb-split {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    align-items: center;
+  }
+}
+
+/* Questions. */
+.bb-faq details {
+  border-top: 1px solid var(--line);
+}
+.bb-faq details:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.bb-faq summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+.bb-faq summary::-webkit-details-marker {
+  display: none;
+}
+.bb-faq summary::after {
+  content: "+";
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 0.8;
+  color: var(--muted);
+}
+.bb-faq details[open] summary::after {
+  content: "\2212";
+}
+.bb-faq p {
+  margin: 0 0 24px;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+/* Demo request form (markup from marketing-demo-request.tsx). */
+.bb-form .mk-request {
+  display: grid;
+  gap: 18px;
+}
+@media (min-width: 640px) {
+  .bb-form .mk-request {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.bb-form .mk-request-wide {
+  grid-column: 1 / -1;
+}
+.bb-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.bb-form input,
+.bb-form select,
+.bb-form textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #3a3a3a;
+  background: #0d0d0d;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.bb-form input:focus-visible,
+.bb-form select:focus-visible,
+.bb-form textarea:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.bb-form .mk-optional {
+  color: #6f6f6f;
+  margin-left: 4px;
+}
+.bb-form .mk-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.bb-form .mk-field-error {
+  color: #ff8a8a;
+  font-size: 14px;
+}
+.bb-form .mk-request-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.bb-form .mk-request-foot p {
+  margin: 0;
+  flex: 1 1 220px;
+  color: #7d7d7d;
+  font-size: 13px;
+}
+.bb-form .mk-button {
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bb-form .mk-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.bb-form .mk-request-done {
+  font-size: 18px;
+}
+
+/* ------------------------------------------------------------ Footer */
+.bb-footer {
+  border-top: 1px solid var(--line);
+  padding: 40px 0 32px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.bb-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+.bb-footer-row nav {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.bb-footer-row nav a {
+  text-decoration: none;
+}
+.bb-footer-row nav a:hover {
+  color: var(--text);
+}
+.bb-copy {
+  margin-top: 20px;
+  font-size: 13px;
+  color: #6f6f6f;
+}
