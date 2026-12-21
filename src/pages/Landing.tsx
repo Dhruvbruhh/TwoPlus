@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
 import { useAuth } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { TwoPlusMark } from "@/components/ui/twoplus-mark";
@@ -15,6 +16,7 @@ const APK_URL = "https://github.com/Dhruvbruhh/TwoPlus/releases/download/v1.0.2/
 const RELEASE_URL = "https://github.com/Dhruvbruhh/TwoPlus/releases/tag/v1.0.2";
 const BAR_KG = 20;
 const YEAR = new Date().getFullYear();
+const EXPO = "expo.out";
 
 // One plate per feature, heaviest first, the way a bar is loaded.
 const STEPS = [
@@ -28,21 +30,43 @@ const STEPS = [
 
 const TOTAL_KG = BAR_KG + 2 * PLATES.reduce((s, kg) => s + kg, 0);
 
-const SCREENS = [
-  { src: "/landing/owner-gym.webp", title: "The day", body: "Check-ins, who is inside and what came in today." },
-  { src: "/landing/owner-member.webp", title: "One member", body: "Call, WhatsApp, renew and collect from one screen." },
-  { src: "/landing/owner-close-day.webp", title: "Close the day", body: "Totals by method from the database, not a guess." },
-  { src: "/landing/coach-classes.webp", title: "Coach", body: "Rosters and attendance for the classes they lead." },
-  { src: "/landing/member-chat.webp", title: "Gym chat", body: "Members and staff in one place, per gym." },
-];
-
 const ROLES = [
-  { who: "Owner", sees: "Everything: members, money, plans, classes, close the day, chat, staff." },
-  { who: "Manager", sees: "The same as the owner, including money and plans." },
-  { who: "Front desk", sees: "Members, check-in, renewals, classes and chat. No money totals." },
-  { who: "Coach", sees: "Their classes and members, attendance and chat. No payments." },
-  { who: "Finance", sees: "Money, expenses and the day's close. Not the desk." },
-  { who: "Member", sees: "Their workouts, meals, classes, dues and gym chat. Never the staff room." },
+  {
+    who: "Owner",
+    sees: "Everything: members, money, plans, classes, close the day, chat and staff.",
+    src: "/landing/owner-gym.webp",
+    screen: "The Gym tab: today's check-ins and money in",
+  },
+  {
+    who: "Manager",
+    sees: "The same as the owner, including money and plans.",
+    src: "/landing/owner-close-day.webp",
+    screen: "Close the day, with totals by method",
+  },
+  {
+    who: "Front desk",
+    sees: "Members, check-in, renewals, classes and chat. No money totals.",
+    src: "/landing/owner-members.webp",
+    screen: "Members, with Expired, Dues and Ending filters",
+  },
+  {
+    who: "Coach",
+    sees: "Their classes and members, attendance and chat. No payments.",
+    src: "/landing/coach-classes.webp",
+    screen: "Classes, and who came",
+  },
+  {
+    who: "Finance",
+    sees: "Money, expenses and the day's close. Not the desk.",
+    src: "/landing/owner-money.webp",
+    screen: "Money: payments by method",
+  },
+  {
+    who: "Member",
+    sees: "Their workouts, meals, classes, dues and gym chat. Never the staff room.",
+    src: "/landing/member-chat.webp",
+    screen: "Gym chat, #general",
+  },
 ];
 
 const QUESTIONS = [
@@ -68,8 +92,50 @@ const QUESTIONS = [
   },
 ];
 
+function reduced() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function Letters({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((ch, j) => (
+        <span key={j} className="bb-l" aria-hidden="true">
+          {ch === " " ? "\u00a0" : ch}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export default function Landing() {
   const { session, loading } = useAuth();
+
+  // Weighted scroll for the whole page, driven by GSAP's ticker so ScrollTrigger stays in step.
+  useEffect(() => {
+    if (loading || reduced()) return;
+    const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.9 });
+    lenis.on("scroll", ScrollTrigger.update);
+    const tick = (t: number) => lenis.raf(t * 1000);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+    const onAnchor = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!a) return;
+      const id = a.getAttribute("href")!;
+      const el = id === "#top" ? 0 : document.querySelector<HTMLElement>(id);
+      if (el === null) return;
+      e.preventDefault();
+      lenis.scrollTo(el, { duration: 1.4 });
+    };
+    document.addEventListener("click", onAnchor);
+    return () => {
+      document.removeEventListener("click", onAnchor);
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+    };
+  }, [loading]);
+
   if (loading) return <div className="bb-splash">TwoPlus</div>;
   // Signed-in owners belong in the product; a demo visitor stays on the pitch.
   if (session && !isDemo()) return <Navigate to="/home" replace />;
@@ -81,7 +147,6 @@ export default function Landing() {
       <Nav />
       <main id="main">
         <Load />
-        <Screens />
         <Roles />
         <Download />
         <Questions />
@@ -100,8 +165,8 @@ function Nav() {
         TwoPlus
       </a>
       <nav aria-label="Main" className="bb-nav-links">
-        <a href="#screens">Screens</a>
         <a href="#roles">Who sees what</a>
+        <a href="#questions">Questions</a>
         <a href="/login">Sign in</a>
         <a className="bb-btn bb-btn--small" href="#download">
           Get the app
@@ -121,15 +186,17 @@ function Load() {
     const root = stage.current;
     const el = canvas.current;
     if (!root || !el) return;
+    const still = reduced();
     let bar: { setProgress(p: number): void; dispose(): void } | null = null;
+    let latest = still ? 1 : 0;
     let cancelled = false;
-    // Three.js loads only here, after first paint, so the words are readable at once.
+    // Three.js loads after first paint, so the words are readable at once.
     void import("@/components/landing/barbell")
       .then(({ createBarbell }) => {
         if (cancelled) return;
-        bar = createBarbell(el);
+        bar = createBarbell(el, { reduced: still });
+        bar.setProgress(latest);
         root.dataset.gl = "on";
-        bar.setProgress(reduced() ? 1 : 0);
         ScrollTrigger.refresh();
       })
       .catch(() => {
@@ -143,35 +210,54 @@ function Load() {
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       root.dataset.motion = "on";
-      const words = gsap.utils.toArray<HTMLElement>(".bb-step", root);
+      // Page load: the headline rises in, word by word, then the rest follows.
+      const intro = gsap.timeline({ defaults: { ease: EXPO } });
+      intro
+        .from(".bb-h1 .bb-wl", { yPercent: 110, duration: 1.3, stagger: 0.09, delay: 0.15 })
+        .from(".bb-open .bb-lead, .bb-open .bb-actions, .bb-open .bb-hint", { y: 24, autoAlpha: 0, duration: 1, stagger: 0.08 }, 0.6)
+        .from(".bb-nav > *", { y: -16, autoAlpha: 0, duration: 0.9, stagger: 0.06 }, 0.7)
+        .from(".bb-meter", { autoAlpha: 0, duration: 0.8 }, 1);
+
+      const words = gsap.utils.toArray<HTMLElement>(".bb-word", root);
+      const lines = gsap.utils.toArray<HTMLElement>(".bb-line", root);
       const tl = gsap.timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
           trigger: root,
           start: "top top",
-          end: () => `+=${window.innerHeight * (STEPS.length + 1.5)}`,
+          end: () => `+=${window.innerHeight * (STEPS.length + 2)}`,
           pin: true,
-          scrub: 0.6,
+          scrub: 0.8,
           onUpdate: (st) => {
-            // The first stretch is the opening line; plates load after it.
-            const p = gsap.utils.clamp(0, 1, (st.progress - 0.12) / 0.76);
-            bar?.setProgress(p);
-            showKg(Math.floor(p * STEPS.length + 0.02));
+            // The first stretch clears the opening line; plates load after it.
+            latest = gsap.utils.clamp(0, 1, (st.progress - 0.1) / 0.8);
+            bar?.setProgress(latest);
+            showKg(Math.floor(latest * STEPS.length + 0.02));
           },
         },
       });
-      tl.to(".bb-open", { autoAlpha: 0, y: -40, duration: 1 }, 0.4);
-      words.forEach((step, i) => {
+      tl.to(".bb-open", { autoAlpha: 0, yPercent: -18, duration: 0.8 }, 0.3);
+      const last = words.length - 1;
+      words.forEach((word, i) => {
         const at = 1.2 + i * 1.6;
-        const letters = step.querySelectorAll(".bb-l");
-        tl.fromTo(step, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, at);
-        tl.fromTo(letters, { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)", stagger: 0.06, duration: 0.5 }, at);
-        tl.fromTo(step.querySelector(".bb-step-line"), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.4 }, at + 0.3);
-        if (i < words.length - 1) tl.to(step, { autoAlpha: 0, duration: 0.3 }, at + 1.3);
+        const letters = word.querySelectorAll(".bb-l");
+        tl.set(word, { autoAlpha: 1 }, at);
+        tl.fromTo(
+          letters,
+          { opacity: 0, yPercent: 35, filter: "blur(18px)" },
+          { opacity: 1, yPercent: 0, filter: "blur(0px)", stagger: 0.05, duration: 0.5, ease: "power3.out" },
+          at,
+        );
+        tl.fromTo(lines[i], { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, at + 0.25);
+        const out = i < last ? at + 1.25 : 1.2 + STEPS.length * 1.6 - 0.35;
+        tl.to(letters, { opacity: 0, filter: "blur(18px)", yPercent: -25, stagger: 0.03, duration: 0.3, ease: "power2.in" }, out);
+        tl.to(lines[i], { autoAlpha: 0, duration: 0.25 }, out + 0.05);
+        tl.set(word, { autoAlpha: 0 }, out + 0.35);
       });
       const end = 1.2 + STEPS.length * 1.6;
-      tl.to(words[words.length - 1], { autoAlpha: 0, duration: 0.3 }, end - 0.2);
-      tl.fromTo(".bb-done", { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.6 }, end);
+      tl.fromTo(".bb-done .bb-wl", { yPercent: 110 }, { yPercent: 0, stagger: 0.08, duration: 0.6, ease: "power3.out" }, end);
+      tl.set(".bb-done", { autoAlpha: 1 }, end);
+      tl.to({}, { duration: 0.8 });
       return () => {
         delete root.dataset.motion;
       };
@@ -189,10 +275,22 @@ function Load() {
 
   return (
     <section ref={stage} className="bb-stage" aria-labelledby="bb-title">
+      <div className="bb-words" aria-hidden="true">
+        {STEPS.map((s) => (
+          <p key={s.word} className="bb-word">
+            <Letters text={s.word} />
+          </p>
+        ))}
+      </div>
       <canvas ref={canvas} className="bb-canvas" aria-hidden="true" />
       <div className="bb-open">
         <h1 id="bb-title" className="bb-h1">
-          Load the whole gym.
+          <span className="bb-wm">
+            <span className="bb-wl">Load the</span>
+          </span>{" "}
+          <span className="bb-wm">
+            <span className="bb-wl">whole gym.</span>
+          </span>
         </h1>
         <p className="bb-lead">
           Check-ins, renewals, dues, classes, the day's close and gym chat, in one app for owners, coaches, the front desk
@@ -211,24 +309,26 @@ function Load() {
         </p>
       </div>
 
-      <ol className="bb-steps" aria-label="What TwoPlus does">
+      <ol className="bb-lines" aria-label="What TwoPlus does">
         {STEPS.map((s, i) => (
-          <li key={s.word} className="bb-step">
-            <span className="bb-step-kg">{PLATES[i]} kg</span>
-            <h2 className="bb-word" aria-label={s.word}>
-              {[...s.word].map((ch, j) => (
-                <span key={j} className="bb-l" aria-hidden="true">
-                  {ch === " " ? "\u00a0" : ch}
-                </span>
-              ))}
-            </h2>
-            <p className="bb-step-line">{s.line}</p>
+          <li key={s.word} className="bb-line">
+            <h2 className="bb-line-title">{s.word}</h2>
+            <span className="bb-line-kg">{PLATES[i]} kg plate</span>
+            <p>{s.line}</p>
           </li>
         ))}
       </ol>
 
       <p className="bb-done">
-        <strong>{TOTAL_KG} kg.</strong> The whole gym, on one phone.
+        <span className="bb-wm">
+          <span className="bb-wl bb-done-kg">{TOTAL_KG} kg.</span>
+        </span>
+        <span className="bb-wm">
+          <span className="bb-wl">The whole gym,</span>
+        </span>
+        <span className="bb-wm">
+          <span className="bb-wl">on one phone.</span>
+        </span>
       </p>
 
       <div className="bb-meter" aria-hidden="true">
@@ -238,49 +338,56 @@ function Load() {
   );
 }
 
-function Screens() {
-  return (
-    <section className="bb-section" id="screens" aria-labelledby="bb-screens-title">
-      <div className="bb-wrap">
-        <h2 id="bb-screens-title" className="bb-h2">
-          Real screens, not mockups.
-        </h2>
-        <p className="bb-body">From version 1.0.2, running the sample gym on a phone.</p>
-      </div>
-      <ul className="bb-shots" aria-label="App screens">
-        {SCREENS.map((s) => (
-          <li key={s.src}>
-            <img src={s.src} alt={`${s.title} screen in the TwoPlus app`} width={300} height={650} loading="lazy" decoding="async" />
-            <h3>{s.title}</h3>
-            <p>{s.body}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
+/** Pick a role and the phone shows that role's real screen. */
 function Roles() {
+  const [pick, setPick] = useState(0);
+  const role = ROLES[pick];
   return (
-    <section className="bb-section" id="roles" aria-labelledby="bb-roles-title">
-      <div className="bb-wrap bb-split">
-        <div>
+    <section className="bb-section bb-roles" id="roles" aria-labelledby="bb-roles-title">
+      <div className="bb-wrap bb-roles-grid">
+        <div className="bb-roles-copy">
           <h2 id="bb-roles-title" className="bb-h2">
             One app. Everyone sees their part.
           </h2>
           <p className="bb-body">
-            The database decides who sees what, so hiding a button is never the only lock. Change a role and it applies
-            on the next screen.
+            The database decides who sees what, so hiding a button is never the only lock. Pick a role to see its
+            screen.
+          </p>
+          <div className="bb-role-pick" role="group" aria-label="Roles">
+            {ROLES.map((r, i) => (
+              <button
+                key={r.who}
+                type="button"
+                className="bb-role"
+                aria-pressed={i === pick}
+                onClick={() => setPick(i)}
+              >
+                {r.who}
+              </button>
+            ))}
+          </div>
+          <p className="bb-role-sees" aria-live="polite">
+            <strong>{role.who}.</strong> {role.sees}
           </p>
         </div>
-        <dl className="bb-roles">
-          {ROLES.map((r) => (
-            <div key={r.who}>
-              <dt>{r.who}</dt>
-              <dd>{r.sees}</dd>
-            </div>
-          ))}
-        </dl>
+        <figure className="bb-phone-frame">
+          <div className="bb-phone-screen">
+            {ROLES.map((r, i) => (
+              <img
+                key={r.src}
+                src={r.src}
+                alt={i === pick ? `${r.screen}, in the TwoPlus app` : ""}
+                aria-hidden={i !== pick}
+                className={i === pick ? "is-on" : undefined}
+                width={300}
+                height={650}
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
+          </div>
+          <figcaption>{role.screen}</figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -289,20 +396,11 @@ function Roles() {
 function Download() {
   return (
     <section className="bb-section bb-download" id="download" aria-labelledby="bb-dl-title">
-      <div className="bb-wrap bb-split">
-        <img
-          className="bb-phone"
-          src="/landing/owner-members.webp"
-          alt="The members list in the TwoPlus app, with Expired, Dues and Ending filters"
-          width={300}
-          height={650}
-          loading="lazy"
-          decoding="async"
-        />
-        <div>
-          <h2 id="bb-dl-title" className="bb-h2">
-            Get TwoPlus.
-          </h2>
+      <div className="bb-wrap bb-dl-grid">
+        <h2 id="bb-dl-title" className="bb-giant">
+          Get TwoPlus.
+        </h2>
+        <div className="bb-dl-copy">
           <p className="bb-body">
             Android, version 1.0.2, 118 MB. Install it, sign in, and the app opens on what your role needs. Owners
             without a gym can set one up from the app.
@@ -320,6 +418,15 @@ function Download() {
             twoplus.fit for now.
           </p>
         </div>
+        <img
+          className="bb-dl-phone"
+          src="/landing/owner-member.webp"
+          alt="One member's screen in the TwoPlus app: call, WhatsApp, renew and collect"
+          width={300}
+          height={650}
+          loading="lazy"
+          decoding="async"
+        />
       </div>
     </section>
   );
@@ -369,11 +476,10 @@ function Talk() {
 function Footer() {
   return (
     <footer className="bb-footer">
+      <p className="bb-footer-word" aria-hidden="true">
+        TwoPlus
+      </p>
       <div className="bb-wrap bb-footer-row">
-        <a href="#top" className="bb-brand">
-          <TwoPlusMark size={22} />
-          TwoPlus
-        </a>
         <span>Gym management for independent gyms in India.</span>
         <nav aria-label="Footer">
           <a href="/login">Sign in</a>
@@ -387,8 +493,4 @@ function Footer() {
       </p>
     </footer>
   );
-}
-
-function reduced() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
