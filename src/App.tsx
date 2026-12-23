@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react"
-import gsap from "gsap"
 import { Icon } from "./icons"
 import { Avatar, Badge, Button, Input, Select, Title } from "@/components/kit"
 import { SummaryBoard } from "@/components/SummaryBoard"
@@ -107,14 +106,14 @@ const descriptions: Record<string, string> = {
   "Workspace manual":
     "Setup, the daily modules, and the limits worth knowing before you rely on them.",
   Members: "Find a member, see what they owe and when their plan ends.",
-  Overview: "Your gym at a glance. Here’s what’s happening today.",
+  Overview: "Who needs a call, who owes money and who came in today.",
   Reports: "Every month side by side, straight from your records.",
-  Memberships: "Flexible plans that grow with your members.",
-  Payments: "Every payment, receipt, and outstanding balance in one place.",
-  "Trainers & staff": "The people who keep your gym moving.",
+  Memberships: "The plans you sell, with their price and length.",
+  Payments: "Payments received, receipts and money still owed.",
+  "Trainers & staff": "Everyone who works at this gym.",
   Payroll: "Monthly salaries, from draft to paid.",
   "Close day": "Count the cash drawer and check it against what was recorded today.",
-  Settings: "Make this workspace feel like your gym, not a template.",
+  Settings: "Gym details, light or dark mode, and the sign-in link.",
 }
 type Member = {
   name: string
@@ -296,28 +295,28 @@ const modules: Record<string, Module> = {
     stats: [],
   },
   "Classes & PT": {
-    sub: "Your schedule, without the scheduling headache",
+    sub: "Classes and personal training, with who has booked",
     action: "Schedule class",
     columns: ["Class / session", "Trainer", "Schedule", "Bookings", "Format"],
     rows: [],
     stats: [],
   },
   Enquiries: {
-    sub: "Turn a first hello into a lasting membership",
+    sub: "People who asked about joining",
     action: "Add enquiry",
     columns: ["Lead", "Contact", "Interested in", "Source", "Status"],
     rows: [],
     stats: [],
   },
   "Follow-ups": {
-    sub: "The right conversation, at the right time",
+    sub: "Who to call back, and when",
     action: "Log follow-up",
     columns: ["Lead", "Phone", "Interested in", "Follow-up date", "Status"],
     rows: [],
     stats: [],
   },
   Payments: {
-    sub: "Track collections, outstanding dues, and receipts",
+    sub: "Payments received, dues and receipts",
     action: "Record payment",
     columns: ["Member", "Description", "Date", "Amount", "Method", "Status"],
     rows: [],
@@ -331,49 +330,49 @@ const modules: Record<string, Module> = {
     stats: [],
   },
   "Trainers & staff": {
-    sub: "Schedules, responsibilities, and the people behind them",
+    sub: "Everyone who works at this gym",
     action: "Add employee",
     columns: ["Employee", "Role", "Contact", "Joined", "Status"],
     rows: [],
     stats: [],
   },
   Expenses: {
-    sub: "Know where every rupee goes",
+    sub: "Rent, salaries, repairs and other costs",
     action: "Add expense",
     columns: ["Expense", "Category", "Date", "Amount", "Status"],
     rows: [],
     stats: [],
   },
   Workouts: {
-    sub: "Build purposeful training, one member at a time",
+    sub: "Workout plans you can give to members",
     action: "Create workout",
     columns: ["Workout plan", "Goal", "Exercises", "Assigned to", "Status"],
     rows: [],
     stats: [],
   },
   "Diet & nutrition": {
-    sub: "Practical nutrition plans for real progress",
+    sub: "Diet plans with calorie and protein targets",
     action: "Create diet plan",
     columns: ["Plan", "Daily calories", "Protein", "Assigned to", "Status"],
     rows: [],
     stats: [],
   },
   Reminders: {
-    sub: "Thoughtful nudges, fewer missed renewals",
+    sub: "Notices shown inside the app",
     action: "Create reminder",
     columns: ["Reminder", "Detail", "Type", "Created", "Status"],
     rows: [],
     stats: [],
   },
   Branches: {
-    sub: "One business. Every location in view.",
+    sub: "Your gym's locations and addresses",
     action: "Add branch",
     columns: ["Branch", "Address", "Scope", "Status"],
     rows: [],
     stats: [],
   },
   "Access & roles": {
-    sub: "The right access for every role",
+    sub: "What owners, managers, coaches and front desk can open",
     action: "Change role",
     columns: ["Role", "People", "Permissions", "Scope", "Status"],
     rows: [],
@@ -392,7 +391,6 @@ const inTab = (m: Member, tab: string) =>
 const memberOption = (m: Member) => (m.phone ? `${m.name} · ${m.phone}` : m.name)
 
 export default function App() {
-  const mainRef = useRef<HTMLElement>(null)
   const { session, signOut } = useAuth()
   const { org, reload: reloadOrg } = useOrg()
   const { role: platformRole } = usePlatformAdmin()
@@ -1553,95 +1551,6 @@ export default function App() {
     loadModule()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, org, members.length, moduleTick, enquiryList, reminders, roster, staffList.length])
-  useEffect(() => {
-    const main = mainRef.current
-    if (!main) return
-
-    const motion = gsap.matchMedia(main)
-    motion.add("(prefers-reduced-motion: no-preference)", () => {
-      const heading = main.querySelector<HTMLElement>(
-        ".page-heading:not([hidden])",
-      )
-      const statCards = gsap.utils.toArray<HTMLElement>(
-        ".stats > .stat",
-        main,
-      )
-      const sections = gsap.utils.toArray<HTMLElement>(
-        ".panel, .directory, .attention, .integration-note",
-        main,
-      )
-      // Only the first screenful staggers: 780 attendance rows at 35ms each
-      // left the bottom of the list invisible for about 27 seconds.
-      const rows = gsap.utils
-        .toArray<HTMLElement>(".directory tbody tr", main)
-        .slice(0, 12)
-      const timeline = gsap.timeline({
-        defaults: { ease: "power3.out" },
-      })
-
-      if (heading) {
-        timeline.fromTo(
-          heading,
-          { autoAlpha: 0, y: 14 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.4,
-            clearProps: "opacity,visibility,transform",
-          },
-          0,
-        )
-      }
-
-      if (statCards.length) {
-        timeline.fromTo(
-          statCards,
-          { autoAlpha: 0, y: 16, scale: 0.98 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.42,
-            stagger: 0.07,
-            clearProps: "opacity,visibility,transform",
-          },
-          0.08,
-        )
-      }
-
-      if (sections.length) {
-        timeline.fromTo(
-          sections,
-          { autoAlpha: 0, y: 16 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.45,
-            stagger: 0.08,
-            clearProps: "opacity,visibility,transform",
-          },
-          statCards.length ? 0.2 : 0.1,
-        )
-      }
-
-      if (rows.length) {
-        timeline.fromTo(
-          rows,
-          { autoAlpha: 0, y: 8 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.28,
-            stagger: 0.035,
-            clearProps: "opacity,visibility,transform",
-          },
-          0.35,
-        )
-      }
-    })
-
-    return () => motion.revert()
-  }, [active])
   const filtered = members.filter(
     (m) =>
       inTab(m, tab) &&
@@ -1879,11 +1788,11 @@ const openRow = (row: string[]) => {
                 offLabel=""
                 onLabel=""
                 size="sm"
-                radius={18}
+                radius={10}
                 color="var(--text-2)"
-                background="transparent"
+                background="var(--card)"
                 onColor="var(--text)"
-                onBackground="transparent"
+                onBackground="var(--card)"
                 badgeColor="var(--err)"
                 count={unreadCount}
                 waves={false}
@@ -2026,7 +1935,6 @@ const openRow = (row: string[]) => {
                         void signOut()
                       }}
                     >
-                      <Icon name="arrow" size={15} />
                       Sign out
                     </button>
                   </div>
@@ -2054,7 +1962,7 @@ const openRow = (row: string[]) => {
               </div>
             </div>
           )}
-        <main ref={mainRef}>
+        <main>
           {dbError && active !== "Members" && (
             <div className="workspace-locked" role="alert">
               <Icon name="shield" size={15} />
@@ -2096,7 +2004,6 @@ const openRow = (row: string[]) => {
                 "Workspace manual",
               ].includes(active) && (
                 <Button secondary onClick={exportData}>
-                  <Icon name="arrow" size={15} />
                   Export
                 </Button>
               )}
@@ -2496,13 +2403,8 @@ const openRow = (row: string[]) => {
                 </div>
               </section>
               <div className="bottom-note">
-                <Icon name="check" size={14} />
-                <span>
-                  A stronger community starts with knowing your members.
-                </span>
-                <button onClick={() => go("Member app")}>
-                  Explore the member app <Icon name="arrow" size={13} />
-                </button>
+                <span>Members can see their plan, visits and payments on their phone.</span>
+                <button onClick={() => go("Member app")}>Open the member app</button>
               </div>
             </>
           )}
@@ -2573,7 +2475,6 @@ const openRow = (row: string[]) => {
                   disabled={!dailyVisits.length}
                   onClick={exportDailyAttendance}
                 >
-                  <Icon name="arrow" size={15} />
                   Export day CSV
                 </Button>
               </div>
@@ -2686,7 +2587,7 @@ const openRow = (row: string[]) => {
                 <div className="integration-note" data-module={active}>
                   <Icon name="settings" size={15} />
                   {active === "Payments"
-                    ? "Payments are saved to your workspace. Online gateway collection is not connected — record only payments you have actually received."
+                    ? "Payments are saved to your workspace. Online gateway collection is not connected. Record only payments you have actually received."
                     : active === "Reminders"
                       ? "Reminders are in-app notifications, visible to whoever they are assigned to. Nothing is sent by SMS, email or push."
                       : "Roles are enforced by the database. Changing a role takes effect for that person on their next sign-in."}
@@ -3086,7 +2987,6 @@ const openRow = (row: string[]) => {
                         saveTheme({ ...theme, mode })
                       }}
                     >
-                      <Icon name={mode === "dark" ? "sparkles" : "dashboard"} size={15} />
                       {mode === "dark" ? "Dark mode" : "Light mode"}
                     </Button>
                   ))}
@@ -3310,8 +3210,8 @@ const openRow = (row: string[]) => {
           )}
 
           <footer className="page-footer">
-            <span>TwoPlus · A little less admin. A lot more progress.</span>
-            <button onClick={() => go("Workspace manual")}>Need a hand?</button>
+            <span>TwoPlus</span>
+            <button onClick={() => go("Workspace manual")}>Open the manual</button>
           </footer>
         </main>
       </div>
@@ -3756,7 +3656,7 @@ const openRow = (row: string[]) => {
                       ? "Nothing is saved until you press Import. Existing phone numbers and member codes are skipped."
                       : modal === "Member filters"
                         ? "Changes stay in this session. Reloading clears them."
-                        : "Saved securely to your gym workspace."}
+                        : "Saves to this gym's records."}
                 </p>
               </div>
               <Button
@@ -4931,8 +4831,8 @@ const openRow = (row: string[]) => {
                     <label>
                       Status
                       <Select name="status" defaultValue="paid">
-                        <option value="paid">Paid — collected and verified</option>
-                        <option value="pending">Pending — not yet received</option>
+                        <option value="paid">Paid: money received</option>
+                        <option value="pending">Pending: not received yet</option>
                       </Select>
                     </label>
                     <details className="more-fields">
@@ -5436,12 +5336,12 @@ const openRow = (row: string[]) => {
                         onChange={(e) => setLeadStatus(e.target.value)}
                         required
                       >
-                        <option value="new">New — not contacted yet</option>
-                        <option value="contacted">Contacted — waiting on a decision</option>
-                        <option value="follow_up">Follow up — needs another call</option>
+                        <option value="new">New: not contacted yet</option>
+                        <option value="contacted">Contacted: waiting on a decision</option>
+                        <option value="follow_up">Follow up: needs another call</option>
                         <option value="trial_booked">Trial booked</option>
                         <option value="trial_done">Trial done</option>
-                        <option value="lost">Lost — not joining</option>
+                        <option value="lost">Lost: not joining</option>
                       </Select>
                     </label>
                     {leadStatus === "trial_booked" && (
@@ -5535,8 +5435,8 @@ const openRow = (row: string[]) => {
                         name="active"
                         defaultValue={editPlan?.is_active ? "yes" : "no"}
                       >
-                        <option value="yes">Active — can be sold</option>
-                        <option value="no">Archived — hidden from new sales</option>
+                        <option value="yes">Active: can be sold</option>
+                        <option value="no">Archived: hidden from new sales</option>
                       </Select>
                     </label>
                     <label>

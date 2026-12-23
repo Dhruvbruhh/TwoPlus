@@ -150,7 +150,7 @@ export default function Signup() {
               onClick={() => setReveal((r) => !r)}
               aria-label={reveal ? "Hide password" : "Show password"}
             >
-              {reveal ? "HIDE" : "SHOW"}
+              {reveal ? "Hide" : "Show"}
             </button>
           </span>
           {errors.password && <span className="auth-field-error">{errors.password}</span>}

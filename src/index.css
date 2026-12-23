@@ -1677,24 +1677,7 @@ html[data-mode="light"] .badge.red {
   font-weight: 600;
   letter-spacing: -0.03em;
   color: rgba(255, 255, 255, 0.3);
-  background: #23414a;
-}
-
-/* Deep enough that the white name and status always read, in either mode. */
-.member-card-fallback.tone-1 {
-  background: #5a3a28;
-}
-
-.member-card-fallback.tone-2 {
-  background: #3a4a2c;
-}
-
-.member-card-fallback.tone-3 {
-  background: #55303a;
-}
-
-.member-card-fallback.tone-4 {
-  background: #2a3f5c;
+  background: #2a2f32;
 }
 
 .member-card-scrim {
@@ -3024,15 +3007,9 @@ html[data-mode="light"] .badge.red {
   display: grid;
   place-items: center;
   background-color: var(--app-bg);
-  background-image: var(--ws-bg);
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  color: var(--text-3);
-  font-size: 11px;
+  color: var(--text-2);
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 
 .splash > span {
@@ -3490,7 +3467,7 @@ html[data-mode="light"] .spotlight-nav > div[style*="--ambience-x"] {
 }
 
 .spotlight-nav a[data-active="false"] {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--text-2);
 }
 
 .spotlight-nav a[data-active="false"]:hover {
@@ -3502,7 +3479,7 @@ html[data-mode="light"] .spotlight-nav a[data-active="true"] {
 }
 
 html[data-mode="light"] .spotlight-nav a[data-active="false"] {
-  color: rgba(11, 17, 19, 0.55);
+  color: var(--text-2);
 }
 
 html[data-mode="light"] .spotlight-nav a[data-active="false"]:hover {
@@ -5599,84 +5576,68 @@ td,
     }
   }}
 /* ============================================================================
-   Stage 1 (SPEC.md d): front-desk instrument. Solid surfaces, no photo, no
-   frosted glass, square-ish controls, sentence-case labels. These win over the
-   glass rules above; the old token names are kept so no markup changes.
+   Workspace look: the gym photograph behind one framed page, ink controls.
+   The photo is the identity, so it shows in the margins only. Everything that
+   carries text is solid: no frosted glass, and no accent colour except the
+   status colours, which mean something. Colours not listed here come from the
+   tokens at the top of this file.
    ========================================================================= */
 :root {
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 10px;
-  --radius-pill: 6px;
-  --rail-radius: 10px;
-  --topbar-radius: 10px;
-  --blur-card: 0px;
-  --blur-shell: 0px;
-  --focus: #3cc4ae;
-  --app-bg: #0e1214;
-  --topbar-bg: #161b1e;
-  --text: #f2f5f5;
-  --text-2: #b9c3c7;
-  --text-3: #8e9ca1;
-  --hairline: #2a3236;
-  --hairline-2: #37414a;
-  --card: #161b1e;
-  --card-solid: #161b1e;
-  --card-hover: #1d2427;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 10px;
+  --rail-radius: 16px;
+  --topbar-radius: 12px;
+  --focus: #ffffff;
+  --topbar-bg: #15181a;
+  --hairline: #2b3033;
+  --hairline-2: #3b4246;
+  --card: #15181a;
+  --card-solid: #15181a;
+  --card-hover: #1d2124;
   --card-shadow: none;
   --inset-hi: none;
-  --field: #12171a;
-  --field-hover: #1d2427;
-  --lime: #3cc4ae;
-  --lavender: #3cc4ae;
-  --on-accent: #06201c;
-  --ok: #6fcf9b;
-  --warn: #e0b169;
-  --err: #f09284;
-  --rail-bg: #161b1e;
-  --shell-bg: transparent;
-  --hero-band: #161b1e;
-  --hero-image: none;
-  --ws-bg: none;
+  --field: #101314;
+  --field-hover: #1d2124;
+  --rail-bg: #15181a;
+  --shell-bg: #0e1112;
+  --glass-bg: var(--card);
+  --glass-bg-hover: var(--card-hover);
+  --glass-bg-strong: var(--card);
+  --glass-border: var(--hairline);
+  --glass-shadow: none;
 }
 html[data-mode="light"] {
-  --focus: #0b6e62;
-  --app-bg: #edf0f2;
   --topbar-bg: #ffffff;
-  --text: #14181b;
-  --text-2: #465056;
-  --text-3: #5f696f;
-  --hairline: #dde2e5;
-  --hairline-2: #c9d0d4;
+  --text-3: #5b6368;
+  --hairline: #dcdfe0;
+  --hairline-2: #c6cbcd;
   --card: #ffffff;
   --card-solid: #ffffff;
-  --card-hover: #f6f8f9;
+  --card-hover: #f5f6f6;
   --card-shadow: none;
   --inset-hi: none;
   --field: #ffffff;
-  --field-hover: #f6f8f9;
-  --lime: #0b6e62;
-  --lavender: #0b6e62;
-  --on-accent: #ffffff;
-  --ok: #0f7b4d;
-  --warn: #8a5a00;
-  --err: #b42318;
+  --field-hover: #f5f6f6;
   --rail-bg: #ffffff;
-  --shell-bg: transparent;
-  --hero-band: #ffffff;
-  --hero-image: none;
-  --ws-bg: none;
+  --shell-bg: #eceeee;
+  --glass-bg: var(--card);
+  --glass-bg-hover: var(--card-hover);
+  --glass-bg-strong: var(--card);
+  --glass-border: var(--hairline);
+  --glass-shadow: none;
 }
-body {
+/* The photo belongs to the workspace; the site and sign-in pages set their own
+   backgrounds. */
+body:not(:has(.app)) {
   background-image: none;
 }
-body::after {
+body:not(:has(.app))::after {
   display: none;
 }
-/* No frosted glass anywhere in the workspace. */
 .app,
 .app *,
-.floating-rail,
 .mobile-tabbar,
 .modal,
 .modal-overlay,
@@ -5684,24 +5645,39 @@ body::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-.main-shell,
 .panel,
 .stat,
 .board-card,
 .board-table,
-.modal,
-html[data-mode] .main-shell {
+.modal {
   background: var(--card);
   border: 1px solid var(--hairline);
   box-shadow: none;
 }
-.floating-rail,
+.main-shell,
+html[data-mode] .main-shell {
+  background: var(--shell-bg);
+  border: 1px solid var(--hairline);
+}
 .topbar,
 .mobile-tabbar,
 .demo-banner {
   background: var(--rail-bg);
   border: 1px solid var(--hairline);
   box-shadow: none;
+}
+.demo-banner {
+  border-radius: var(--radius);
+}
+/* These sit straight on the photo, so they need their own surface. */
+.unified-header .spotlight-nav-bg,
+html[data-mode="light"] .unified-header .spotlight-nav-bg,
+.unified-header .account-trigger {
+  background: var(--card);
+}
+/* The bell has no text label; its empty slot pushed the icon off centre. */
+.bell-menu .bell-toggle__say {
+  display: none;
 }
 .modal {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -5717,7 +5693,6 @@ html[data-mode] .main-shell {
 .bell-count {
   border-radius: 999px;
 }
-.member-card-goal,
 .board-peak {
   border-radius: var(--radius-sm);
 }
@@ -5752,10 +5727,10 @@ html[data-mode] .main-shell {
 
 /* Stage 3: compact member cards. A desk scans names, so the card is a short
    landscape tile: full name (wraps, never cut), goal under it, plan and state
-   at the foot. Five across at 1280px instead of four tall portraits. */
+   at the foot. */
 .member-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr));
+  gap: 12px;
 }
 .member-card-flipcard {
   aspect-ratio: auto;
@@ -5776,7 +5751,7 @@ html[data-mode] .main-shell {
   white-space: normal;
   overflow-wrap: anywhere;
   text-overflow: clip;
-  padding: 10px 12px 0;
+  padding: 10px 44px 0 12px;
   font-size: 14px;
 }
 .member-card-goal {
@@ -5784,10 +5759,11 @@ html[data-mode] .main-shell {
   top: auto;
   right: auto;
   align-self: flex-start;
-  max-width: calc(100% - 24px);
-  margin: 4px 12px 0;
-  padding: 1px 6px;
-  font-size: 11px;
+  max-width: calc(100% - 52px);
+  margin: 2px 12px 0;
+  padding: 0;
+  background: none;
+  font-size: 11.5px;
   font-weight: 500;
 }
 .member-card-front-foot {
@@ -5805,36 +5781,39 @@ html[data-mode] .main-shell {
 }
 .member-card-action {
   white-space: nowrap;
+  padding: 0 6px;
+}
+.member-card-skeleton-face {
+  aspect-ratio: auto;
+  height: 172px;
 }
 .member-card-actions {
   flex-wrap: wrap;
 }
 
-/* ---------- Shell, 2026-12-20: labelled rail, flat page, tight header ----------
-   The floating magnify dock hid every label behind a hover and floated mid
-   screen; the bordered main box put each card inside a second card. */
+/* ---------- Shell: floating labelled rail beside the framed page ----------
+   Labels stay visible: with icons alone, staff had to hover to learn the map. */
 @media (min-width: 768px) {
   .app {
-    --shell-pad-left: 108px;
+    --shell-pad-left: 122px;
   }
   .app-side-nav.app-rail {
-    position: fixed;
-    inset: 0 auto 0 0;
-    transform: none;
-    width: 84px;
+    width: 88px;
+    max-height: calc(100dvh - 28px);
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 14px 8px;
+    padding: 10px 8px;
     overflow-y: auto;
-    background: var(--card);
-    border-right: 1px solid var(--hairline);
+    background: var(--rail-bg);
+    border: 1px solid var(--hairline);
+    border-radius: var(--rail-radius);
   }
   .app-side-nav ~ .main-shell {
     margin-left: 0;
   }
   .unified-header {
-    margin: 4px 0 8px;
+    margin: 10px 0 12px;
     min-height: 48px;
     padding: 0;
   }
@@ -5877,10 +5856,6 @@ html[data-mode] .main-shell {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-html[data-mode] .main-shell {
-  background: transparent;
-  border-color: transparent;
-}
 /* Red is kept for money at risk (expired, dues); a member who has stopped
    coming is a nudge, so it reads neutral instead of alarming. */
 .attn-kind.attn-kind-expired {
@@ -5913,4 +5888,5 @@ html[data-mode] .main-shell {
 }
 .member-card-actions {
   flex-wrap: nowrap;
+  padding-top: 10px;
 }

@@ -228,7 +228,6 @@ export function SummaryBoard({
               </div>
               <button className="board-filter" onClick={setup.onAddPlan}>
                 {setup.plans > 0 ? "Review plans" : "Add plans"}
-                <Icon name="arrow" size={13} />
               </button>
             </li>
             <li className={setup.coaches > 0 ? "is-done" : ""}>
@@ -239,7 +238,6 @@ export function SummaryBoard({
               </div>
               <button className="board-filter" onClick={setup.onAddCoach}>
                 {setup.coaches > 0 ? "Review coaches" : "Add a coach"}
-                <Icon name="arrow" size={13} />
               </button>
             </li>
             <li className={setup.members > 0 ? "is-done" : ""}>
@@ -250,7 +248,6 @@ export function SummaryBoard({
               </div>
               <button className="board-filter" onClick={setup.onImport}>
                 Import CSV
-                <Icon name="arrow" size={13} />
               </button>
             </li>
           </ol>
@@ -264,7 +261,7 @@ export function SummaryBoard({
               Needs attention
               {attention.length > 0 && <span className="attn-count">{attention.length}</span>}
             </h3>
-            <p>Generated from memberships, dues, enquiries and attendance.</p>
+            <p>Expired plans, unpaid dues, enquiries and members who stopped coming.</p>
           </div>
           {attention.some((item) => item.kind !== "enquiry") && (
             <button className="board-filter" onClick={onBulkReminders}>
@@ -421,7 +418,7 @@ export function SummaryBoard({
             <p>
               {reports.length > 1
                 ? "No check-ins recorded in these months yet."
-                : "Two months of check-ins unlock this chart."}
+                : "This chart needs two months of check-ins."}
             </p>
           </div>
         )}
@@ -435,7 +432,6 @@ export function SummaryBoard({
           </div>
           <button className="board-filter" onClick={onOpenPayments}>
             Payments
-            <Icon name="arrow" size={13} />
           </button>
         </div>
 

@@ -52,6 +52,8 @@ Consumer-app primitives borrowed (District, per the user's reference video): a p
 
 ## d. Design system
 
+> **Changed 2026-12-23, by the owner's request:** the gym-photo backdrop, ink (black/white) primary colour, framed page and floating rail are back in the CRM, and sign-in uses the same look. Teal is gone. Still banned: frosted glass, pills, uppercase labels, entrance animations, tagline copy. Current token values are in `src/index.css` ("Workspace look"); the colour and radius values below are the older ones.
+
 Direction: **front-desk instrument**. Plain, solid, fast to scan; colour only for state and the one primary action.
 
 Colour tokens (CRM, `src/index.css`):

@@ -80,9 +80,9 @@ export function MemberCard({
           onError={() => setPhotoBroken(true)}
         />
       ) : (
-        <span className={`member-card-fallback tone-${member.name.charCodeAt(0) % 5}`}>{initials(member.name)}</span>
+        <span className="member-card-fallback">{initials(member.name)}</span>
       )}
-      <div className="member-card-scrim" />
+      {showPhoto && <div className="member-card-scrim" />}
 
       <strong className="member-card-title" title={member.name}>
         {member.name}
@@ -144,11 +144,9 @@ export function MemberCard({
         background="transparent"
         color="inherit"
         shadow={false}
-        glare
-        glareOpacity={0.16}
+        glare={false}
         hoverScale={1}
-        tilt
-        tiltMax={8}
+        tilt={false}
         stiffness={170}
         damping={20}
       />

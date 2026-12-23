@@ -2031,7 +2031,7 @@ export default function SuperAdmin() {
                 <div className="integration-note">
                   <Icon name="shield" size={15} />
                   The owner account must exist and be confirmed. No invitation email
-                  is sent — TwoPlus has no mail service connected.
+                  is sent, because TwoPlus has no mail service connected.
                 </div>
                 <Button type="submit" disabled={busy}>Create workspace</Button>
               </form>

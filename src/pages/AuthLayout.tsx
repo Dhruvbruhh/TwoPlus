@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/icons";
-import { AsciiBackground } from "@/components/marketing/AsciiBackground";
 import authCss from "./auth.css?inline";
 
 // Auth styles ship inside this chunk as a string and are injected before the
@@ -18,35 +17,27 @@ if (typeof document !== "undefined") {
 
 // Split-screen shell for auth pages. Left: brand panel (desktop only).
 // Right: the form card. Mobile collapses to a single column.
-// `wave` switches the whole page to a centered card with the wall logo;
-// `glass` is kept for callers, though every card is the dark glass panel now.
+// `wave` switches the whole page to one centered card.
 export function AuthLayout({
   title,
   subtitle,
   children,
   footer,
   wave = false,
-  glass = false,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer?: ReactNode;
   wave?: boolean;
-  glass?: boolean;
 }) {
-  const cardClass = glass ? "auth-card auth-card--glass" : "auth-card";
-
   if (wave) {
     return (
       <div className="auth-page auth-page--wall">
-        <div className="auth-ascii" aria-hidden="true">
-          <AsciiBackground />
-        </div>
         <main className="auth-panel">
-          <div className={cardClass}>
+          <div className="auth-card">
             <div className="auth-wall-logo">
-              <Icon name="activity" size={20} />
+              <img src="/favicon.svg" alt="" width={28} height={28} />
               TwoPlus
             </div>
             <header>
@@ -63,40 +54,35 @@ export function AuthLayout({
 
   return (
     <div className="auth-page">
-      <div className="auth-ascii" aria-hidden="true">
-        <AsciiBackground />
-      </div>
       <aside className="auth-brand" aria-hidden="true">
         <div className="auth-brand-logo">
-          <Icon name="activity" size={24} />
+          <img src="/favicon.svg" alt="" width={28} height={28} />
           TwoPlus
         </div>
         <div className="auth-brand-copy">
           <h2>
-            Run your gym on <em>one</em> calm workspace.
+            Members, dues and check-ins for your gym.
           </h2>
           <p>
-            Members, memberships, payments, attendance and your team — connected,
-            secure, and organised by gym.
+            See who is due, who came in and what was paid today.
           </p>
           <ul className="auth-brand-points">
             <li>
-              <Icon name="shield" size={15} /> Every gym's data isolated and encrypted
+              <Icon name="shield" size={15} /> Each gym sees only its own records
             </li>
             <li>
-              <Icon name="wallet" size={15} /> Track collections, dues and expenses live
+              <Icon name="wallet" size={15} /> Collections, dues and expenses in one list
             </li>
             <li>
-              <Icon name="checkin" size={15} /> Front-desk check-ins in seconds
+              <Icon name="checkin" size={15} /> Check members in from the front desk
             </li>
           </ul>
         </div>
-        <div className="auth-brand-footer">TWOPLUS · A LITTLE LESS ADMIN</div>
       </aside>
       <main className="auth-panel">
-        <div className={cardClass}>
+        <div className="auth-card">
           <div className="auth-mobile-brand">
-            <Icon name="activity" size={20} />
+            <img src="/favicon.svg" alt="" width={28} height={28} />
             TwoPlus
           </div>
           <header>

@@ -113,7 +113,7 @@ export default function ResetPassword() {
                 onClick={() => setReveal((r) => !r)}
                 aria-label={reveal ? "Hide password" : "Show password"}
               >
-                {reveal ? "HIDE" : "SHOW"}
+                {reveal ? "Hide" : "Show"}
               </button>
             </span>
           </label>

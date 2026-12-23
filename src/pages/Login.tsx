@@ -129,7 +129,7 @@ export default function Login() {
   const needsCode = Boolean(factorId);
 
   useEffect(() => {
-    if (needsCode) document.title = "TwoPlus — Verify it's you";
+    if (needsCode) document.title = "TwoPlus: Verify it's you";
   }, [needsCode]);
 
   async function onSubmit(e: FormEvent) {
@@ -256,7 +256,6 @@ export default function Login() {
     return (
       <AuthLayout
         wave
-        glass
         title="Verify it's you"
         subtitle={`Enter the code from your authenticator app for ${email.trim()}.`}
       >
@@ -287,7 +286,6 @@ export default function Login() {
   return (
     <AuthLayout
       wave
-      glass
       title="Welcome back"
       subtitle="Sign in to your gym workspace."
       footer={
@@ -341,7 +339,7 @@ export default function Login() {
               onClick={() => setReveal((r) => !r)}
               aria-label={reveal ? "Hide password" : "Show password"}
             >
-              {reveal ? "HIDE" : "SHOW"}
+              {reveal ? "Hide" : "Show"}
             </button>
           </span>
           {errors.password && <span className="auth-field-error">{errors.password}</span>}
