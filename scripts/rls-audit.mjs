@@ -45,6 +45,7 @@ const closedByDesign = {
   org_member_counters: "written by the member-number generator only",
   org_invoice_counters: "written by create_invoice() only (0018)",
   gateway_events: "service role only; raw payment provider events (0026)",
+  demo_requests: "written by the public request RPC, read only through admin_* RPCs (0038)",
 };
 
 const missingRls = [...tables].filter((t) => !rls.has(t));
