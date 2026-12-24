@@ -382,6 +382,9 @@ const modules: Record<string, Module> = {
 
 // Newest rows loaded for lists that grow every day.
 const LATEST = 1000
+/** Contact columns hold a phone or an email; only the phone becomes a call link. */
+const isPhone = (column: string, value: string) =>
+  (column === "Phone" || column === "Contact") && /^\+?[\d\s()-]{8,}$/.test(value)
 
 // Two members can share a name, so a picker shows the phone as well.
 const MEMBER_TABS = ["All members", "Active", "Expiring soon", "Expired", "Frozen", "With dues"]
@@ -2461,7 +2464,7 @@ const openRow = (row: string[]) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {reports.map((r) => (
+                    {[...reports].reverse().map((r) => (
                       <tr key={r.month}>
                         <td data-label="Month">{r.label}</td>
                         <td data-label="Collected">{formatMoney(r.collectedMinor, org?.organization.currency)}</td>
@@ -2911,6 +2914,10 @@ const openRow = (row: string[]) => {
                                     module.columns[j],
                                   ) ? (
                                   <Badge>{c}</Badge>
+                                ) : isPhone(module.columns[j], c) ? (
+                                  <a className="table-phone" href={`tel:${c.replace(/[^\d+]/g, "")}`}>
+                                    {c}
+                                  </a>
                                 ) : (
                                   c
                                 )}

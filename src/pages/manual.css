@@ -32,6 +32,10 @@
 }
 
 .manual-book {
+  /* The pages are cream paper in both modes, so the ink stays dark. */
+  --text: #101214;
+  --text-2: #4a5257;
+  --text-3: #626a6f;
   display: flex;
   justify-content: center;
   padding: 8px 0;
@@ -187,7 +191,7 @@
 
 .manual-modules li em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -197,9 +201,10 @@
    carries is the only styling it needs. */
 .segment-count {
   margin-left: 6px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-3);
+  /* The tab already dims itself; dimming twice failed contrast. */
+  color: inherit;
 }
 
 html[data-mode="light"] .manual-card {

@@ -248,7 +248,7 @@ export function attentionSummary(items: AttentionItem[]): string | null {
   if (!parts.length) return null;
   // Two facts read at a glance; the list below carries the rest.
   const lead = parts.slice(0, 2).join(" and ");
-  return parts.length > 2 ? `${lead}. ${parts.length - 2} more below.` : `${lead}.`;
+  return parts.length > 2 ? `${lead}. ${plural(parts.length - 2, "more thing", "more things")} to check below.` : `${lead}.`;
 }
 
 /** Short label for the row's badge; says what happened, not a category. */

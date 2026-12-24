@@ -6,7 +6,7 @@
   --chalk: #f3f1ec;
   --text: #f3f1ec;
   --muted: rgba(243, 241, 236, 0.62);
-  --faint: rgba(243, 241, 236, 0.4);
+  --faint: rgba(243, 241, 236, 0.56);
   --line: rgba(243, 241, 236, 0.12);
   --pad: clamp(20px, 5vw, 72px);
   --expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -111,6 +111,13 @@
 .bb-nav-links a:not(.bb-btn) {
   text-decoration: none;
   position: relative;
+}
+.bb-nav-links a:not(.bb-btn)::before,
+.bb-footer-row nav a::before {
+  /* Bigger tap area, same layout. */
+  content: "";
+  position: absolute;
+  inset: -10px -6px;
 }
 .bb-nav-links a:not(.bb-btn)::after {
   content: "";
@@ -771,6 +778,7 @@
   gap: 22px;
 }
 .bb-footer-row nav a {
+  position: relative;
   text-decoration: none;
 }
 .bb-footer-row nav a:hover {

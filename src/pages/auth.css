@@ -263,7 +263,9 @@
 }
 
 .auth-link {
-  padding: 0;
+  /* Bigger tap area, same layout. */
+  padding: 12px 0;
+  margin-block: -12px;
   border: 0;
   background: none;
   color: var(--auth-ink);

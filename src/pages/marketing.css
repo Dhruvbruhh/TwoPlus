@@ -173,6 +173,8 @@ html[data-mode="dark"] .mk {
 }
 
 .mk-link {
+  padding-block: 10px;
+  margin-block: -10px;
   font-size: var(--fs-sm);
   color: var(--soft);
   transition: color 300ms var(--ease);

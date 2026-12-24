@@ -90,6 +90,10 @@ export function SpotlightNavbar({
             const itemRect = activeItem.getBoundingClientRect();
             const targetX = itemRect.left - navRect.left + itemRect.width / 2;
 
+            // On a phone the row scrolls: bring the open tab into view.
+            const scroller = nav.closest(".uh-nav");
+            if (scroller) scroller.scrollLeft = nav.offsetLeft + targetX - scroller.clientWidth / 2;
+
             animate(ambienceX.current, targetX, {
                 type: "spring",
                 stiffness: 200,
