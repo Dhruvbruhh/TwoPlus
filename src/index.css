@@ -165,13 +165,7 @@ table {
     url("/backdrop.jpg");
   /* One neutral scrim over the photo. No colour is mixed in, so the image
      keeps its own tones. */
-  --ws-tint: linear-gradient(
-    170deg,
-    rgba(0, 0, 0, 0.3),
-    rgba(0, 0, 0, 0.42) 55%,
-    rgba(0, 0, 0, 0.52)
-  );
-  --ws-bg: var(--ws-tint), var(--ws-photo);
+  --ws-bg: linear-gradient(rgba(10, 13, 14, 0.28), rgba(10, 13, 14, 0.28)), var(--ws-photo);
 }
 
 /* Light mode: white glass over the photograph, dark ink. */
@@ -205,12 +199,6 @@ html[data-mode="light"] {
   --rail-bg: rgba(255, 255, 255, 0.62);
   --shell-bg: rgba(255, 255, 255, 0.24);
 
-  --ws-tint: linear-gradient(
-    170deg,
-    rgba(255, 255, 255, 0.22),
-    rgba(255, 255, 255, 0.3) 55%,
-    rgba(255, 255, 255, 0.36)
-  );
 }
 
 /* ---------- 3. Backdrop ---------- */
@@ -222,31 +210,6 @@ body {
   background-size: cover;
   background-repeat: no-repeat;
   background-attachment: fixed;
-}
-
-/* Readability veil over the photo: plain neutral darkening, no colour cast, so
-   the photograph keeps its own tones and text still holds contrast. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.3),
-    rgba(0, 0, 0, 0.42) 58%,
-    rgba(0, 0, 0, 0.52)
-  );
-}
-
-html[data-mode="light"] body::after {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.26),
-    rgba(255, 255, 255, 0.34) 58%,
-    rgba(255, 255, 255, 0.4)
-  );
 }
 
 /* ---------- 4. Shell ---------- */
@@ -5271,9 +5234,8 @@ html[data-mode="light"] {
 body:not(:has(.app)) {
   background-image: none;
 }
-body:not(:has(.app))::after {
-  display: none;
-}
+/* One light dark wash and no haze: every surface with text on it is solid, so a
+   veil over the photo only made the page look washed out. */
 .app,
 .app *,
 .mobile-tabbar,
@@ -5624,6 +5586,20 @@ html[data-mode="light"] .unified-header .spotlight-nav-bg,
   .member-card-icon {
     width: 44px;
     min-height: 44px;
+  }
+}
+
+/* Tablet: buttons sit beside the plan line instead of stretching across. */
+@media (min-width: 641px) and (max-width: 1160px) {
+  .member-card .member-card-plan,
+  .member-card:has(> .member-card-select) .member-card-plan {
+    grid-column-end: -2;
+  }
+  .member-card-actions {
+    grid-column: -2 / -1;
+  }
+  .member-card-action {
+    flex: none;
   }
 }
 
