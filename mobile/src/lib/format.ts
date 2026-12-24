@@ -14,6 +14,11 @@ export function shortDate(value: string | null | undefined) {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
+/** "2027-12-24" -> "24 Dec 2027", for plan dates that can land next year. */
+export function fullDate(key: string) {
+  return new Date(`${key}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
 export function longDate(value: string | null | undefined) {
   if (!value) return "—";
   const d = new Date(value);

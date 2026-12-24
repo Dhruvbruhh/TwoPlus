@@ -19,6 +19,29 @@ export function addDaysKey(key: string, n: number): string {
 }
 
 /**
+ * The joining date to send. The server refuses a date after its own UTC today,
+ * which until 05:30 in India is still yesterday, so today and later go as null
+ * and the server fills in its own date.
+ */
+export function joinedOn(start: string, today: string = dayKey()): string | null {
+  return start < today ? start : null;
+}
+
+/** The days of `key`'s month for a Monday-first grid, with nulls before the 1st. */
+export function monthCells(key: string): (string | null)[] {
+  const [y, m] = key.split("-").map(Number);
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const days = new Date(y, m, 0).getDate();
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => dayKey(new Date(y, m - 1, i + 1)))];
+}
+
+/** The first day of the month `n` months from `key`'s. */
+export function shiftMonth(key: string, n: number): string {
+  const [y, m] = key.split("-").map(Number);
+  return dayKey(new Date(y, m - 1 + n, 1));
+}
+
+/**
  * A renewal runs on from the current end date, or from today when the plan
  * already lapsed, so a late renewal does not buy back the missed days.
  * renew_membership refuses an end date that is not after the current one.

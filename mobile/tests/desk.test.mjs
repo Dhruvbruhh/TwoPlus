@@ -5,8 +5,9 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renewalEnd, toPaise, standing, addDaysKey, whatsappUrl } from "../src/lib/desk-rules.ts";
+import { renewalEnd, toPaise, standing, addDaysKey, whatsappUrl, joinedOn, monthCells, shiftMonth } from "../src/lib/desk-rules.ts";
 import { demoClient, setDemo } from "../src/lib/demo.ts";
+import { newSaveProgress, saveNewMember } from "../src/lib/new-member.ts";
 
 test("a renewal runs on from the current end date while the plan is live", () => {
   assert.equal(renewalEnd("2026-12-25", 30, "2026-12-21"), "2027-01-24");
@@ -63,5 +64,78 @@ test("sample renew_membership refuses an end date that is not later", async () =
   const ms = data.find((m) => m.end_date);
   const { error } = await demoClient.rpc("renew_membership", { p_membership_id: ms.id, p_new_end_date: ms.end_date, p_request_id: "x" });
   assert.match(error.message, /after the current one/);
+  setDemo(false);
+});
+
+test("a joining date of today or later is left to the server, earlier ones are sent", () => {
+  assert.equal(joinedOn("2026-12-24", "2026-12-24"), null);
+  assert.equal(joinedOn("2026-12-25", "2026-12-24"), null);
+  assert.equal(joinedOn("2026-12-01", "2026-12-24"), "2026-12-01");
+});
+
+test("the month grid starts on Monday and knows leap years", () => {
+  const dec = monthCells("2026-12-24"); // 1 Dec 2026 is a Tuesday
+  assert.deepEqual(dec.slice(0, 2), [null, "2026-12-01"]);
+  assert.equal(dec.at(-1), "2026-12-31");
+  assert.equal(monthCells("2028-02-10").at(-1), "2028-02-29");
+  assert.equal(shiftMonth("2026-12-31", 1), "2027-01-01");
+  assert.equal(shiftMonth("2026-01-31", -1), "2025-12-01");
+});
+
+const newcomer = (phone, method = null) => ({
+  firstName: "Asha", lastName: "", phone, email: "", start: "2026-12-24",
+  plan: { plan: { id: "p1", name: "Monthly", duration_days: 30, price_minor: 250000 }, amountMinor: 250000, method },
+});
+const rowsOf = async (table, memberId) => (await demoClient.from(table).select("*").eq("member_id", memberId)).data;
+
+test("a new member with an unpaid plan owes for it; a paid one does not", async () => {
+  setDemo(true, "owner");
+  const due = await saveNewMember(demoClient, "o", newcomer("90000 00001"), newSaveProgress());
+  const paid = await saveNewMember(demoClient, "o", newcomer("90000 00002", "cash"), newSaveProgress());
+  const [d] = await rowsOf("payments", due);
+  const [p] = await rowsOf("payments", paid);
+  assert.deepEqual([d.status, d.amount_minor], ["pending", 250000]);
+  assert.deepEqual([p.status, p.method], ["paid", "cash"]);
+  setDemo(false);
+});
+
+test("a retry after any failed step finishes the same member once", async () => {
+  setDemo(true, "owner");
+  let failPlan = true;
+  let failPayment = true;
+  const flaky = {
+    from: (t) => {
+      if (failPlan) return { insert: async () => ((failPlan = false), { error: { message: "offline" } }) };
+      return demoClient.from(t);
+    },
+    rpc: async (name, args) => {
+      const reply = await demoClient.rpc(name, args);
+      // The payment is written but its reply is lost, the worst case for a double charge.
+      if (name === "record_payment" && failPayment) return (failPayment = false), { data: null, error: { message: "timeout" } };
+      return reply;
+    },
+  };
+  // The sample table takes a repeated id, so refuse it here the way Postgres does.
+  const plansSaved = new Set();
+  const db = {
+    rpc: flaky.rpc,
+    from: (t) => ({
+      insert: async (row) => {
+        if (plansSaved.has(row.id)) return { error: { code: "23505", message: "duplicate key" } };
+        const reply = await flaky.from(t).insert(row);
+        if (!reply.error) plansSaved.add(row.id);
+        return reply;
+      },
+    }),
+  };
+  const saved = newSaveProgress();
+  const input = newcomer("90000 00003");
+  await assert.rejects(saveNewMember(db, "o", input, saved), /offline/);
+  assert.ok(saved.memberId);
+  await assert.rejects(saveNewMember(db, "o", input, saved), /timeout/);
+  const id = await saveNewMember(db, "o", input, saved);
+  assert.equal(id, saved.memberId);
+  assert.equal((await rowsOf("member_memberships", id)).length, 1);
+  assert.equal((await rowsOf("payments", id)).length, 1);
   setDemo(false);
 });

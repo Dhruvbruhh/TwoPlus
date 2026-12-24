@@ -18,15 +18,11 @@ import {
   whatsappUrl,
   type PaymentMethod,
 } from "../../src/lib/desk";
-import { formatMoney } from "../../src/lib/format";
+import { formatMoney, fullDate } from "../../src/lib/format";
 import { haptic } from "../../src/lib/feedback";
 import { toast } from "../../src/components/effects";
 import { BackButton, Button, Card, Chip, ChoiceChip, EmptyState, Field, Row, Screen, Skeleton, T } from "../../src/components/ui";
 import { space } from "../../src/lib/theme";
-
-// A renewal can land next year, so the year is always shown here.
-const fullDate = (key: string) =>
-  new Date(`${key}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 /** One member, for the desk: status, contact, renew, and take a payment. */
 export default function MemberScreen() {

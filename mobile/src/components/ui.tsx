@@ -399,6 +399,7 @@ export function Field({
       </T>
       <View style={{ justifyContent: "center" }}>
       <TextInput
+        accessibilityLabel={error ? `${label}. ${error}` : label}
         placeholderTextColor={color.textFaint}
         selectionColor={color.accentBright}
         {...props}
@@ -498,6 +499,7 @@ export function Chip({
 /** One option in a set (plan, payment method, filter). The chosen one is solid ink. */
 export function ChoiceChip({
   label,
+  note,
   on,
   onPress,
   disabled,
@@ -505,6 +507,8 @@ export function ChoiceChip({
   multi,
 }: {
   label: string;
+  /** A second, quieter line: a plan's price and length. */
+  note?: string;
   on: boolean;
   onPress: () => void;
   disabled?: boolean;
@@ -520,7 +524,7 @@ export function ChoiceChip({
       }}
       disabled={disabled}
       accessibilityRole={multi ? "checkbox" : "button"}
-      accessibilityLabel={a11yLabel ?? label}
+      accessibilityLabel={a11yLabel ?? (note ? `${label}, ${note}` : label)}
       accessibilityState={multi ? { checked: on, disabled: !!disabled } : { selected: on, disabled: !!disabled }}
       hitSlop={4}
       style={({ pressed }) => [s.choice, on ? s.choiceOn : null, disabled ? { opacity: 0.5 } : pressed ? { opacity: 0.7 } : null]}
@@ -528,6 +532,11 @@ export function ChoiceChip({
       <T variant="smallStrong" style={{ color: on ? color.onAccent : color.text }}>
         {label}
       </T>
+      {note ? (
+        <T variant="caption" style={{ color: on ? color.onAccent : color.textMuted }}>
+          {note}
+        </T>
+      ) : null}
     </Pressable>
   );
 }
@@ -940,6 +949,7 @@ const s = themed(() => StyleSheet.create({
     minHeight: 40,
     justifyContent: "center",
     paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: radius.md,
     borderCurve: "continuous",
   },

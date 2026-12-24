@@ -1,7 +1,8 @@
 import { supabase } from "./supabase";
 import { dayKey } from "./format";
-import { addDaysKey } from "./desk-rules";
+import { saveNewMember, type NewMember, type SaveProgress } from "./new-member";
 export * from "./desk-rules";
+export { newSaveProgress } from "./new-member";
 
 /**
  * Front desk in the app: members, renewals and money for owner and staff.
@@ -181,39 +182,5 @@ export async function renewDeskMembership(
   if (error) throw new Error(error.message || "Could not renew the membership");
 }
 
-/** create_member (0006) refuses a duplicate phone or email; then the plan, as the web desk does. */
-export async function addDeskMember(
-  orgId: string,
-  input: { firstName: string; lastName: string; phone: string; email: string; plan: Plan | null; start: string },
-): Promise<string> {
-  const { data, error } = await supabase.rpc("create_member", {
-    p_organization_id: orgId,
-    p_first_name: input.firstName.trim(),
-    p_last_name: input.lastName.trim(),
-    p_phone: input.phone.trim(),
-    p_email: input.email.trim() || null,
-    p_date_of_birth: null,
-    p_gender: null,
-    p_emergency_name: null,
-    p_emergency_phone: null,
-    p_joined_on: input.start,
-    p_photo_url: null,
-  });
-  if (error) throw new Error(error.message || "Could not add the member");
-  const id = (data as { id: string } | null)?.id;
-  if (!id) throw new Error("Could not add the member");
-  if (input.plan) {
-    const { error: msError } = await supabase.from("member_memberships").insert({
-      organization_id: orgId,
-      member_id: id,
-      plan_id: input.plan.id,
-      plan_name: input.plan.name,
-      price_minor: input.plan.price_minor,
-      start_date: input.start,
-      end_date: addDaysKey(input.start, input.plan.duration_days),
-      status: "active",
-    });
-    if (msError) throw new Error(`Member added, but the plan was not: ${msError.message}`);
-  }
-  return id;
-}
+/** A new member, with their first plan and its payment or due. See new-member.ts for retries. */
+export const addDeskMember = (orgId: string, input: NewMember, saved: SaveProgress) => saveNewMember(supabase, orgId, input, saved);
