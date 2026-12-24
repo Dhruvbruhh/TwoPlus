@@ -1204,16 +1204,6 @@ select.input {
   box-shadow: none;
 }
 
-.search-field kbd {
-  flex: none;
-  padding: 2px 6px;
-  border: 1px solid var(--hairline-2);
-  border-radius: 5px;
-  font-family: inherit;
-  font-size: 11px;
-  color: var(--text-3);
-}
-
 .filter-group {
   display: flex;
   align-items: center;
@@ -1607,285 +1597,6 @@ html[data-mode="light"] .badge.red {
 }
 
 /* ---------- 14. Member cards ---------- */
-
-.member-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr));
-  gap: 12px;
-  padding: 0 12px 12px;
-}
-
-.member-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  background: var(--field);
-  overflow: hidden;
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
-}
-
-.member-card:hover {
-  border-color: var(--hairline-2);
-  background: var(--card-hover);
-  transform: translateY(-2px);
-}
-
-.member-card.is-selected {
-  border-color: color-mix(in srgb, var(--lime) 62%, transparent);
-  background: color-mix(in srgb, var(--lime) 12%, transparent);
-}
-
-/* FlipCard ships a fixed 300x400 box because its faces are absolute. The grid
-   wants auto width, so the height comes from an aspect ratio and both faces
-   fill it. The actions row stays outside the flip. */
-.member-card-flipcard {
-  display: block !important;
-  width: auto !important;
-  height: auto !important;
-  max-width: none !important;
-  aspect-ratio: 4 / 5;
-}
-
-/* One card turning over: both faces fill the same portrait box. */
-.member-card-face {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-}
-
-.member-card-face--front img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Avatar initials fill the frame when a member has no photo. */
-.member-card-fallback {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 34px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  color: rgba(255, 255, 255, 0.3);
-  background: #2a2f32;
-}
-
-.member-card-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.34), transparent 42%, rgba(0, 0, 0, 0.72));
-  pointer-events: none;
-}
-
-/* Title sits over the top of the image, like the reference card. */
-.member-card-title {
-  position: relative;
-  z-index: 2;
-  padding: 12px 13px 0;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Two quiet facts at the foot, one left, one right. */
-.member-card-front-foot {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding: 12px 13px;
-  min-width: 0;
-}
-
-.member-card-front-foot span {
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.72);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Goal preset badge, top-right over the photo. */
-.member-card-goal {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 3;
-  max-width: 55%;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(10, 15, 17, 0.62);
-  color: rgba(255, 255, 255, 0.94);
-  font-size: 10.5px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  backdrop-filter: blur(6px);
-}
-
-.member-card-face--back {
-  padding: 12px 13px;
-}
-
-/* The back repeats the title in the card's own ink, then the short record. */
-.member-card-face--back .member-card-title {
-  padding: 0 0 9px;
-  margin-bottom: 9px;
-  border-bottom: 1px solid var(--hairline);
-  color: var(--text);
-}
-
-.member-card-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.member-card-rows span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.member-card-rows svg {
-  flex: none;
-  opacity: 0.75;
-}
-
-.member-card-rows .is-due {
-  color: var(--warn);
-}
-
-.member-card-rows .is-overdue {
-  color: var(--err);
-}
-
-.member-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px 12px;
-  margin-top: auto;
-}
-
-.member-card-action {
-  flex: 1;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--hairline-2);
-  background: var(--field);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.member-card-action:hover {
-  background: var(--field-hover);
-}
-
-.member-card-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 8px;
-  border: 1px solid var(--hairline-2);
-  background: var(--field);
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1;
-}
-
-.member-card-icon:hover {
-  color: var(--text);
-  background: var(--field-hover);
-}
-
-.member-card-check {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  accent-color: var(--lime);
-  cursor: pointer;
-}
-
-.member-card-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-}
-
-.member-card-menu {
-  position: absolute;
-  z-index: 12;
-  right: 10px;
-  bottom: 52px;
-  width: 176px;
-  padding: 6px;
-  border: 1px solid var(--hairline-2);
-  border-radius: var(--radius-sm);
-  background: var(--card-solid);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
-}
-
-.member-card-menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px;
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--text-2);
-  text-align: left;
-}
-
-.member-card-menu button:hover {
-  background: var(--card-hover);
-  color: var(--text);
-}
-
-.member-card.is-skeleton {
-  pointer-events: none;
-}
-
-/* Skeleton keeps the real card's portrait box so the grid does not jump when
-   the members arrive. */
-.member-card-skeleton-face {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 7px;
-  aspect-ratio: 4 / 5;
-  padding: 12px;
-}
 
 .skeleton-line {
   display: block;
@@ -2925,10 +2636,6 @@ html[data-mode="light"] .badge.red {
     max-width: none;
   }
 
-  .search-field kbd {
-    display: none;
-  }
-
   .filter-group {
     width: 100%;
   }
@@ -2982,16 +2689,10 @@ html[data-mode="light"] .badge.red {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .member-grid {
-    grid-template-columns: 1fr;
-  }
-
   .btn,
   .input,
   .icon-button,
-  .tabs button,
-  .member-card-action,
-  .member-card-icon {
+  .tabs button {
     min-height: 44px;
   }
 }
@@ -3346,7 +3047,6 @@ html[data-mode="light"] .main-shell {
 .board-side,
 .board-table,
 .board-card,
-.member-card,
 .empty,
 .stat {
   background: var(--glass-bg);
@@ -3356,8 +3056,7 @@ html[data-mode="light"] .main-shell {
   -webkit-backdrop-filter: blur(6px) saturate(120%);
 }
 
-.board-card:hover,
-.member-card:hover {
+.board-card:hover {
   background: var(--glass-bg-hover);
   border-color: var(--glass-border-hover);
 }
@@ -3393,7 +3092,6 @@ html[data-mode="light"] .board-hero {
 @supports not (backdrop-filter: blur(1px)) {
   .main-shell,
   .board-card,
-  .member-card,
   .empty,
   .account-panel,
   .modal {
@@ -4880,8 +4578,6 @@ html[data-mode="dark"] .board-filter:focus-visible {
   .input,
   .icon-button,
   .tabs button,
-  .member-card-action,
-  .member-card-icon,
   .account-trigger,
   .board-filter,
   .page-footer button {
@@ -5228,20 +4924,6 @@ html[data-mode="dark"] .board-filter:focus-visible {
   margin-left: -6px;
 }
 
-.member-card-action.is-collect {
-  border-color: transparent;
-  background: var(--text);
-  color: var(--card-solid);
-}
-
-.member-card-select {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  cursor: pointer;
-}
-
 @media (max-width: 640px) {
   /* The main action comes first and takes the width; file jobs share the rest. */
   .heading-actions {
@@ -5316,49 +4998,6 @@ html[data-mode="dark"] .board-filter:focus-visible {
     bottom: -20px;
     margin: auto -16px -20px;
     border-radius: 0;
-  }
-
-  .member-card-fallback {
-    place-items: center end;
-    padding-right: 16px;
-    font-size: 64px;
-    color: rgba(255, 255, 255, 0.14);
-  }
-
-  /* A desk scans a list. The portrait card showed one member per screen. */
-  .member-card-flipcard,
-  .member-card-skeleton-face {
-    aspect-ratio: auto;
-    height: 124px !important;
-  }
-
-  .member-card-face--front img {
-    object-position: center 25%;
-  }
-
-  .member-card-front-foot span {
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.92);
-  }
-
-  .member-card-actions {
-    gap: 4px;
-    padding: 8px;
-  }
-
-  .member-card-action {
-    flex: 1 0 auto;
-    padding: 0 6px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .member-card-icon {
-    width: 36px;
-  }
-
-  .member-card-rows span {
-    font-size: 12.5px;
   }
 
   /* Payments and check-ins read as statement lines: who and how much, then
@@ -5526,7 +5165,6 @@ td,
   .board-side,
   .board-table,
   .board-card,
-  .member-card,
   .empty,
   .stat,
   .main-shell,
@@ -5725,72 +5363,6 @@ html[data-mode="light"] .unified-header .spotlight-nav-bg,
   outline-offset: 2px;
 }
 
-/* Stage 3: compact member cards. A desk scans names, so the card is a short
-   landscape tile: full name (wraps, never cut), goal under it, plan and state
-   at the foot. */
-.member-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr));
-  gap: 12px;
-}
-.member-card-flipcard {
-  aspect-ratio: auto;
-  height: 124px !important;
-}
-.member-card:hover {
-  transform: none;
-}
-.member-card-face--front img {
-  object-position: center 25%;
-}
-.member-card-fallback {
-  place-items: center end;
-  padding-right: 14px;
-  font-size: 28px;
-}
-.member-card-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  padding: 10px 44px 0 12px;
-  font-size: 14px;
-}
-.member-card-goal {
-  position: relative;
-  top: auto;
-  right: auto;
-  align-self: flex-start;
-  max-width: calc(100% - 52px);
-  margin: 2px 12px 0;
-  padding: 0;
-  background: none;
-  font-size: 11.5px;
-  font-weight: 500;
-}
-.member-card-front-foot {
-  padding: 8px 12px 10px;
-}
-.member-card-face--back {
-  padding: 10px 12px;
-}
-.member-card-face--back .member-card-title {
-  padding: 0 0 6px;
-  margin-bottom: 6px;
-}
-.member-card-rows {
-  gap: 3px;
-}
-.member-card-action {
-  white-space: nowrap;
-  padding: 0 6px;
-}
-.member-card-skeleton-face {
-  aspect-ratio: auto;
-  height: 172px;
-}
-.member-card-actions {
-  flex-wrap: wrap;
-}
-
 /* ---------- Shell: floating labelled rail beside the framed page ----------
    Labels stay visible: with icons alone, staff had to hover to learn the map. */
 @media (min-width: 768px) {
@@ -5874,19 +5446,208 @@ html[data-mode="light"] .unified-header .spotlight-nav-bg,
     text-align: center;
   }
 }
-/* The select box sits in the card corner, like a photo picker, so a card with
-   Collect keeps its actions on one row. */
+
+/* ---------- Members list ----------
+   One line per person: the desk scans names, end dates and dues, so those stay
+   in fixed columns instead of behind a card that had to be flipped. */
+.member-grid {
+  border-top: 1px solid var(--hairline);
+}
 .member-card {
   position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 1fr) 212px 246px;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--hairline);
 }
-.member-card .member-card-select {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 3;
-  margin: 0;
+.member-card:has(> .member-card-select) {
+  grid-template-columns: 24px 40px minmax(0, 1.5fr) minmax(0, 1fr) 212px 246px;
+}
+.member-card:hover,
+.member-card.is-selected {
+  background: var(--card-hover);
+}
+.member-card-select {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.member-card-check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--lime);
+  cursor: pointer;
+}
+.member-card-photo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.member-card-who,
+.member-card-plan {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+.member-card-who strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.member-card-who span,
+.member-card-plan span + span {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.member-card-plan span.is-overdue,
+.member-card-due {
+  color: var(--err);
+}
+.member-card-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.member-card-due {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .member-card-actions {
-  flex-wrap: nowrap;
-  padding-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.member-card-action,
+.member-card-icon {
+  min-height: 38px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 8px;
+  background: var(--card-solid);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.member-card-action {
+  padding: 0 12px;
+}
+.member-card-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+}
+.member-card-action:hover,
+.member-card-icon:hover {
+  background: var(--field-hover);
+}
+.member-card-action.is-collect {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--card-solid);
+}
+.member-card-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+.member-card-menu {
+  position: absolute;
+  z-index: 12;
+  right: 16px;
+  bottom: calc(100% - 8px);
+  width: 184px;
+  padding: 6px;
+  border: 1px solid var(--hairline-2);
+  border-radius: 10px;
+  background: var(--card-solid);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.member-card-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  text-align: left;
+}
+.member-card-menu button:hover {
+  background: var(--card-hover);
+}
+.member-card.is-skeleton {
+  display: flex;
+}
+@media (max-width: 1160px) {
+  .member-card,
+  .member-card:has(> .member-card-select) {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px 14px;
+  }
+  .member-card:has(> .member-card-select) {
+    grid-template-columns: 24px 40px minmax(0, 1fr) auto;
+  }
+  .member-card-state {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    grid-row: 1;
+    grid-column: -2;
+  }
+  .member-card-plan {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    font-size: 13px;
+  }
+  .member-card:has(> .member-card-select) .member-card-plan {
+    grid-column: 3 / -1;
+  }
+  .member-card-plan span + span {
+    font-size: 13px;
+  }
+  .member-card-actions {
+    grid-column: 1 / -1;
+  }
+  .member-card-action {
+    flex: 1;
+    min-height: 44px;
+  }
+  .member-card-icon {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Search and actions share one row above every table. */
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.table-count {
+  padding: 0 16px 10px;
+}
+.lead-funnel .module-table-heading .input {
+  width: auto;
+}
+.lead-funnel > .muted {
+  padding: 12px 16px;
+}
+@media (max-width: 640px) {
+  .table-actions,
+  .module-table-heading .search-field {
+    width: 100%;
+  }
+  .table-actions .btn {
+    flex: 1;
+  }
 }

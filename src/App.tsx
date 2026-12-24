@@ -404,8 +404,10 @@ export default function App() {
     ? (categoryOfLabel(activeItem.label) ?? DEFAULT_CATEGORY)
     : DEFAULT_CATEGORY
   // A new section opens at its top; otherwise the tab bar lands mid-list and hides the search.
+  // The search clears too: phone tabs are plain links, so go() never runs for them.
   useEffect(() => {
     window.scrollTo(0, 0)
+    setQuery("")
   }, [moduleSlug])
   const [members, setMembers] = useState<Member[]>([])
   const [tab, setTab] = useState("All members")
@@ -1753,7 +1755,7 @@ const openRow = (row: string[]) => {
             }}
           >
             <Icon name={c.icon} size={20} />
-            <span>{c.label === "Communication" ? "Messages" : c.label}</span>
+            <span>{c.label}</span>
           </a>
         ))}
       </nav>
@@ -2049,10 +2051,6 @@ const openRow = (row: string[]) => {
             />
           )}
 
-          {active === "Enquiries" && org && canAccess(org.role, active) && (
-            <LeadFunnel enquiries={enquiryList} />
-          )}
-
           {active === "Close day" && org && canAccess(org.role, active) && (
             <DayClose orgId={org.organization.id} currency={org.organization.currency} notify={notify} />
           )}
@@ -2181,7 +2179,6 @@ const openRow = (row: string[]) => {
                         setPage(1)
                       }}
                     />
-                    <kbd>⌘ K</kbd>
                   </div>
                   <div className="filter-group">
                     <Select
@@ -2262,7 +2259,7 @@ const openRow = (row: string[]) => {
                 )}
                 {!loadingData && !dbError && paged.length > 0 && (
                   <div className="grid-bar">
-                    <label className="grid-select-all">
+                    {!isCoach && <label className="grid-select-all">
                       <input
                         type="checkbox"
                         checked={
@@ -2282,9 +2279,9 @@ const openRow = (row: string[]) => {
                         }
                       />
                       Select this page
-                    </label>
+                    </label>}
                     <span className="grid-count">
-                      {paged.length} member{paged.length === 1 ? "" : "s"}
+                      {filtered.length} member{filtered.length === 1 ? "" : "s"}
                     </span>
                   </div>
                 )}
@@ -2596,12 +2593,20 @@ const openRow = (row: string[]) => {
               {active === "Attendance" && !!records.Attendance && <HereNow people={openCheckins.filter((c) => c.today)} />}
               <section className="directory">
                 <div className="module-table-heading">
-                  <div>
-                    <Title>
-                      {`${active} directory`}
-                    </Title>
+                  <div className="search-field">
+                    <Icon name="search" size={16} />
+                    <Input
+                      type="search"
+                      placeholder={`Search ${active.toLowerCase()}`}
+                      aria-label={`Search ${active}`}
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value)
+                        setPage(1)
+                      }}
+                    />
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <div className="table-actions">
                     {active === "Attendance" && (
                       <Button
                         secondary
@@ -2826,24 +2831,12 @@ const openRow = (row: string[]) => {
                     )}
                   </div>
                 </div>
-                <div className="table-toolbar">
-                  <div className="search-field">
-                    <Icon name="search" size={16} />
-                    <Input
-                      placeholder={`Search ${active.toLowerCase()}...`}
-                      aria-label={`Search ${active}`}
-                      value={query}
-                      onChange={(e) => {
-                        setQuery(e.target.value)
-                        setPage(1)
-                      }}
-                    />
-                  </div>
+                <div className="table-count">
                   <span className="muted">
                     {["Payments", "Attendance"].includes(active) &&
-                    (records[active] || []).length === LATEST
+                    !query && (records[active] || []).length === LATEST
                       ? `Latest ${LATEST} records`
-                      : `${[...module.rows, ...(records[active] || [])].length} records`}
+                      : `${moduleRows.length} ${moduleRows.length === 1 ? "record" : "records"}`}
                     {active === "Payments" && (
                       <strong className="list-total">
                         {formatMoney(
@@ -2916,6 +2909,14 @@ const openRow = (row: string[]) => {
                       </Button>
                     </div>
                   )}
+                  {!!(records[active] || []).length && !moduleRows.length && (
+                    <div className="empty">
+                      <p>Nothing here matches “{query}”.</p>
+                      <Button secondary onClick={() => setQuery("")}>
+                        Clear search
+                      </Button>
+                    </div>
+                  )}
                   {!(records[active] || []).length && (
                     <div className="empty">
                       {active === "Classes & PT" && org?.role === "trainer"
@@ -2930,6 +2931,9 @@ const openRow = (row: string[]) => {
                   <span>All records · {branch}</span>
                 </div>
               </section>
+              {active === "Enquiries" && org && canAccess(org.role, active) && (
+                <LeadFunnel enquiries={enquiryList} />
+              )}
             </>
           )}
 
