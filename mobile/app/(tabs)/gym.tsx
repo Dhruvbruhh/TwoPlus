@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,7 +18,7 @@ import { formatMoney, humanise, shortDate } from "../../src/lib/format";
 import { haptic } from "../../src/lib/feedback";
 import { toast } from "../../src/components/effects";
 import { NumberTicker } from "../../src/components/effects";
-import { Button, Card, Chip, EmptyState, Field, Row, Screen, SectionHeader, Skeleton, T } from "../../src/components/ui";
+import { Button, Card, Chip, ContactButtons, EmptyState, Field, Row, Screen, SectionHeader, Skeleton, T } from "../../src/components/ui";
 import { color, inkCard, radius, space, themed } from "../../src/lib/theme";
 import { StyleSheet } from "react-native";
 import { tabBarSpace } from "./_layout";
@@ -26,8 +26,8 @@ import { tabBarSpace } from "./_layout";
 
 /**
  * The gym's side, for staff only: today's numbers, find and check in a member,
- * memberships ending this week, and a trainer's own members. Heavier desk work
- * (billing, payroll, reports) opens the web desk.
+ * memberships ending this week with what each still owes, and a trainer's own
+ * members. Every person opens their member screen, where the desk renews and collects.
  */
 export default function GymScreen() {
   const insets = useSafeAreaInsets();
@@ -100,17 +100,17 @@ export default function GymScreen() {
         <Card style={{ padding: 0, gap: 0 }}>
           {today.data.expiring.map((m, i) => (
             <Row key={`${m.memberId}-${m.endDate}`} style={[s.row, i > 0 ? s.rowLine : null]} gap={space.md}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T variant="bodyStrong" numberOfLines={1}>
-                  {m.name}
-                </T>
-                <T variant="small" tone="warning">
+              <OpenMember id={m.memberId} name={m.name}>
+                <T variant="small" tone="muted">
                   Ends {shortDate(m.endDate)}
                 </T>
-              </View>
-              {m.phone ? (
-                <Button label="Call" icon="call-outline" variant="secondary" compact onPress={() => void Linking.openURL(`tel:${m.phone}`)} />
-              ) : null}
+                {m.dueMinor > 0 ? (
+                  <T variant="smallStrong" tone="warning">
+                    {formatMoney(m.dueMinor)} due
+                  </T>
+                ) : null}
+              </OpenMember>
+              {m.phone ? <ContactButtons name={m.name} phone={m.phone} /> : null}
             </Row>
           ))}
         </Card>
@@ -227,6 +227,8 @@ function CheckInCard({ orgId, onCheckedIn }: { orgId: string; onCheckedIn: () =>
       <T variant="h3">Check in a member</T>
       <Field
         label="Name, phone or member code"
+        icon="search"
+        placeholder="For example, Kabir"
         value={query}
         onChangeText={setQuery}
         autoCapitalize="none"
@@ -256,20 +258,33 @@ function CheckInCard({ orgId, onCheckedIn }: { orgId: string; onCheckedIn: () =>
   );
 }
 
+/** The name end of a row: opens the member. The contact buttons sit beside it, not inside. */
+function OpenMember({ id, name, children }: { id: string; name: string; children: React.ReactNode }) {
+  return (
+    <Pressable
+      onPress={() => router.push(`/member/${id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${name}`}
+      style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center" }, pressed ? { opacity: 0.65 } : null]}
+    >
+      <T variant="bodyStrong" numberOfLines={1}>
+        {name}
+      </T>
+      {children}
+    </Pressable>
+  );
+}
+
 function MemberRow({ m, first }: { m: StaffMemberRow; first: boolean }) {
+  const name = [m.first_name, m.last_name].filter(Boolean).join(" ");
   return (
     <Row style={[s.row, first ? null : s.rowLine]} gap={space.md}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T variant="bodyStrong" numberOfLines={1}>
-          {[m.first_name, m.last_name].filter(Boolean).join(" ")}
-        </T>
+      <OpenMember id={m.id} name={name}>
         <T variant="small" tone="muted" numberOfLines={1}>
           {m.member_code} · {humanise(m.status)}
         </T>
-      </View>
-      {m.phone ? (
-        <Button label="Call" icon="call-outline" variant="ghost" compact onPress={() => void Linking.openURL(`tel:${m.phone}`)} />
-      ) : null}
+      </OpenMember>
+      {m.phone ? <ContactButtons name={name} phone={m.phone} /> : null}
     </Row>
   );
 }

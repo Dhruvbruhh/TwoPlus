@@ -8,7 +8,7 @@ import { canSee, useStaffAccess } from "../src/lib/staff";
 import { listRoster, listUpcomingClasses, setAttendance, type RosterRow } from "../src/lib/coach-desk";
 import { haptic } from "../src/lib/feedback";
 import { toast } from "../src/components/effects";
-import { Button, Card, Chip, EmptyState, Row, Screen, Skeleton, T } from "../src/components/ui";
+import { Button, Card, ChoiceChip, EmptyState, Row, Screen, Skeleton, T } from "../src/components/ui";
 import { color, space, themed } from "../src/lib/theme";
 
 /** Today's and upcoming classes, with the roster to mark who came. */
@@ -155,6 +155,7 @@ export default function DeskClassesScreen() {
                             {r.name}
                           </T>
                           <ChoiceChip
+                            multi
                             label="Came"
                             a11yLabel={`${r.name} came`}
                             on={r.status === "attended"}
@@ -193,34 +194,6 @@ function classTime(startsAt: string) {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function ChoiceChip({
-  label,
-  on,
-  onPress,
-  disabled,
-  a11yLabel,
-}: {
-  label: string;
-  a11yLabel?: string;
-  on: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="checkbox"
-      accessibilityLabel={a11yLabel ?? label}
-      accessibilityState={{ checked: on, disabled: !!disabled }}
-      hitSlop={6}
-      style={({ pressed }) => (disabled ? { opacity: 0.5 } : pressed ? { opacity: 0.7 } : null)}
-    >
-      <Chip label={label} tone={on ? "accent" : "surface"} />
-    </Pressable>
-  );
 }
 
 const s = themed(() =>

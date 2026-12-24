@@ -105,7 +105,7 @@ export type GymToday = {
   inside: number;
   collectedMinor: number | null;
   paymentCount: number | null;
-  expiring: { memberId: string; name: string; phone: string | null; endDate: string }[];
+  expiring: { memberId: string; name: string; phone: string | null; endDate: string; dueMinor: number }[];
 };
 
 function startOfToday() {
@@ -147,6 +147,13 @@ export async function getGymToday(access: StaffAccess): Promise<GymToday> {
   ]);
   const err = checkIns.error ?? inside.error ?? paid.error ?? expiring.error;
   if (err) throw new Error(err.message || "Could not load the gym's day");
+  // What the people on that list still owe. Row-level security decides who may see it.
+  const ids = ((expiring.data as unknown as { member_id: string }[]) ?? []).map((r) => r.member_id);
+  const owed = ids.length
+    ? await supabase.from("payments").select("member_id, amount_minor").eq("organization_id", access.orgId).eq("status", "pending").in("member_id", ids)
+    : { data: [], error: null };
+  if (owed.error) throw new Error(owed.error.message || "Could not load the gym's day");
+  const dues = (owed.data as { member_id: string; amount_minor: number }[]) ?? [];
   const paidRows = (paid.data as { amount_minor: number }[] | null) ?? null;
   type ExpRow = { member_id: string; end_date: string; members: { first_name: string; last_name: string | null; phone: string | null } | null };
   return {
@@ -159,6 +166,7 @@ export async function getGymToday(access: StaffAccess): Promise<GymToday> {
       name: [r.members?.first_name, r.members?.last_name].filter(Boolean).join(" ") || "Member",
       phone: r.members?.phone ?? null,
       endDate: r.end_date,
+      dueMinor: dues.reduce((sum, p) => (p.member_id === r.member_id ? sum + p.amount_minor : sum), 0),
     })),
   };
 }

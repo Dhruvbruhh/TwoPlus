@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../src/lib/auth";
 import { useAsync } from "../src/lib/useAsync";
@@ -8,7 +8,7 @@ import { addDaysKey, addDeskMember, listPlans } from "../src/lib/desk";
 import { dayKey, shortDate } from "../src/lib/format";
 import { haptic } from "../src/lib/feedback";
 import { toast } from "../src/components/effects";
-import { Button, Card, Chip, EmptyState, Field, Row, Screen, Skeleton, T } from "../src/components/ui";
+import { Button, Card, ChoiceChip, EmptyState, Field, Row, Screen, Skeleton, T } from "../src/components/ui";
 import { space } from "../src/lib/theme";
 
 /** Add a member at the desk: name, contact, and an optional first plan. */
@@ -188,20 +188,5 @@ export default function AddMemberScreen() {
 
       <Button label="Add member" loading={busy} disabled={busy} onPress={() => void submit()} />
     </Screen>
-  );
-}
-
-function ChoiceChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: on }}
-      hitSlop={6}
-      style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}
-    >
-      <Chip label={label} tone={on ? "accent" : "surface"} />
-    </Pressable>
   );
 }

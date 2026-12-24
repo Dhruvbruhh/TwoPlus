@@ -44,6 +44,12 @@ export function standing(m: { endDate: string | null; dueMinor: number }, today:
   return m.endDate ? "active" : "none";
 }
 
+/** Opens a chat with this number. Ten digits means an Indian number saved without its code. */
+export function whatsappUrl(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`;
+}
+
 export function requestId(): string {
   const c = globalThis.crypto as Crypto | undefined;
   if (c?.randomUUID) return c.randomUUID();

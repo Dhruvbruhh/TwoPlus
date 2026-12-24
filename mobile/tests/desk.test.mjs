@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renewalEnd, toPaise, standing, addDaysKey } from "../src/lib/desk-rules.ts";
+import { renewalEnd, toPaise, standing, addDaysKey, whatsappUrl } from "../src/lib/desk-rules.ts";
 import { demoClient, setDemo } from "../src/lib/demo.ts";
 
 test("a renewal runs on from the current end date while the plan is live", () => {
@@ -33,6 +33,11 @@ test("expired comes before dues, dues before a plan ending this week", () => {
   assert.equal(standing({ endDate: "2026-12-24", dueMinor: 0 }, today), "ending");
   assert.equal(standing({ endDate: addDaysKey(today, 40), dueMinor: 0 }, today), "active");
   assert.equal(standing({ endDate: null, dueMinor: 0 }, today), "none");
+});
+
+test("a WhatsApp link carries the country code, added when it is missing", () => {
+  assert.equal(whatsappUrl("98111 20456"), "https://wa.me/919811120456");
+  assert.equal(whatsappUrl("+91 98111-20456"), "https://wa.me/919811120456");
 });
 
 test("sample record_payment replays one request id as one payment", async () => {

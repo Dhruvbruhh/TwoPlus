@@ -2,7 +2,7 @@
  * Colour palette data for the member app. Pure data: no React Native imports,
  * so tests and the theme module can both read it.
  *
- * Four palettes (Indigo, Plum, Forest, Graphite), each with four variants:
+ * Five palettes (Iron, Indigo, Plum, Forest, Graphite), each with four variants:
  * Solid/Glass x Light/Dark. The solid templates are the source of truth for
  * the token shape; glass templates start from Solid and swap the surfaces.
  */
@@ -278,11 +278,12 @@ const baseGlassDark: Palette = {
   warningLine: "rgba(255,224,168,0.40)",
 };
 
-export type ThemeColor = "indigo" | "plum" | "forest" | "graphite";
+export type ThemeColor = "iron" | "indigo" | "plum" | "forest" | "graphite";
 
-export const PALETTE_ORDER: ThemeColor[] = ["indigo", "plum", "forest", "graphite"];
+export const PALETTE_ORDER: ThemeColor[] = ["iron", "indigo", "plum", "forest", "graphite"];
 
 export const PALETTE_NAMES: Record<ThemeColor, string> = {
+  iron: "Iron",
   indigo: "Indigo",
   plum: "Plum",
   forest: "Forest",
@@ -325,7 +326,7 @@ const lightSeed = (s: Record<string, string>) =>
     accent: s.ink,
     accentBright: s.ink,
     accentText: s.ink,
-    flame: s.volt,
+    flame: s.flame ?? s.volt,
   }) as Partial<Palette>;
 
 const darkSeed = (s: Record<string, string>) => {
@@ -350,7 +351,7 @@ const darkSeed = (s: Record<string, string>) => {
     accentBright: s.text,
     accentText: s.text,
     onAccent: s.canvas,
-    flame: s.volt,
+    flame: s.flame ?? s.volt,
   } as Partial<Palette>;
 };
 
@@ -382,6 +383,49 @@ function build(
   const glassDarkP = retint({ ...forGlass(solidDarkSeed), ...baseGlassDark, ...accents(solidDarkSeed), ...glassDark } as Palette);
   return { solidLight, solidDark, glassLight: glassLightP, glassDark: glassDarkP, swatch };
 }
+
+// The default: the landing page's iron black and chalk white. Chalk is the
+// accent, so the flame and the muscle map keep a warm tone of their own.
+const iron = build(
+  "12,11,10",
+  {
+    ink: "#0C0B0A",
+    inkRaised: "#1D1C1A",
+    volt: "#E3DDCF",
+    flame: "#D9622B",
+    onVolt: "#0C0B0A",
+    canvas: "#F3F1EC",
+    surface: "#FFFFFF",
+    sunken: "#E8E4DB",
+    line: "#E2DDD2",
+    lineStrong: "#C8C1B2",
+    textMuted: "#514D46",
+    textFaint: "#635E56",
+    onInkMuted: "#B5AFA3",
+    voltSoft: "rgba(12,11,10,0.08)",
+  },
+  {
+    canvas: "#0C0B0A",
+    surface: "#171614",
+    raised: "#201F1C",
+    heroRaised: "#2B2926",
+    sunken: "#262421",
+    field: "#11100F",
+    line: "#2B2926",
+    lineStrong: "#3E3B36",
+    text: "#F3F1EC",
+    textMuted: "#C6C1B6",
+    textFaint: "#9D978B",
+    onInkMuted: "#B9B3A7",
+    volt: "#E3DDCF",
+    flame: "#F0824D",
+    onVolt: "#0C0B0A",
+    voltSoft: "rgba(243,241,236,0.12)",
+  },
+  {},
+  {},
+  ["#0C0B0A", "#E3DDCF", "#F3F1EC"],
+);
 
 const indigo = build(
   "30,27,75",
@@ -536,6 +580,7 @@ const graphite = build(
 );
 
 export const PALETTES: Record<ThemeColor, Variants> = {
+  iron,
   indigo,
   plum,
   forest,

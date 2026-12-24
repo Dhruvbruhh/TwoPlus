@@ -227,7 +227,7 @@ export function ToastHost() {
       pointerEvents="none"
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
-      style={[s.toast, { bottom: Math.max(insets.bottom, 12) + 96 }, anim]}
+      style={[s.toast, { backgroundColor: color.ink, bottom: Math.max(insets.bottom, 12) + 96 }, anim]}
     >
       <Ionicons name={icon} size={20} color={tint} />
       <T variant="smallStrong" tone="onInk" style={{ flexShrink: 1 }}>
@@ -313,7 +313,6 @@ const s = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(14,43,58,0.92)",
     boxShadow: "0 10px 30px rgba(0,0,0,0.25)",
   },
 });

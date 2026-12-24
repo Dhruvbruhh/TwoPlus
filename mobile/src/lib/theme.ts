@@ -6,11 +6,11 @@ export type { Palette, ThemeColor } from "./palettes";
 /**
  * TwoPlus member app design tokens.
  *
- * One source of truth for colour, spacing, radius, type and motion. Four
- * colour palettes (Indigo, Plum, Forest, Graphite), each with Solid and Glass
+ * One source of truth for colour, spacing, radius, type and motion. Five
+ * colour palettes (Iron, Indigo, Plum, Forest, Graphite), each with Solid and Glass
  * looks x Light and Dark modes. The member picks all three under
  * You > Appearance; the choice is saved on the device and applied before first
- * render. Every text colour clears 4.5:1 in all sixteen combinations
+ * render. Every text colour clears 4.5:1 in all twenty combinations
  * (tests/theme-contrast.test.mjs).
  *
  * `color`, `glass` and `inkCard` are mutated in place on a theme change. Read
@@ -21,7 +21,7 @@ export type ThemeStyle = "solid" | "glass";
 export type ThemeMode = "light" | "dark" | "system";
 
 /** Live tokens. Mutated in place by applyTheme; read them at render time or inside themed(). */
-export const color: Palette = { ...PALETTES.indigo.solidLight };
+export const color: Palette = { ...PALETTES.iron.solidLight };
 
 export const space = {
   xxs: 2,
@@ -133,7 +133,7 @@ function makeInkCard() {
 export const theme = {
   style: "solid" as ThemeStyle,
   mode: "light" as ThemeMode,
-  palette: "indigo" as ThemeColor,
+  palette: "iron" as ThemeColor,
   dark: false,
   version: 0,
 };
@@ -153,13 +153,13 @@ function readSaved(): { style: ThemeStyle; mode: ThemeMode; palette: ThemeColor 
         : SecureStore.getItem(STORE_KEY);
     const v = raw ? JSON.parse(raw) : null;
     if (v && (v.style === "solid" || v.style === "glass") && ["light", "dark", "system"].includes(v.mode)) {
-      const palette: ThemeColor = PALETTE_ORDER.includes(v.palette) ? v.palette : "indigo";
+      const palette: ThemeColor = PALETTE_ORDER.includes(v.palette) ? v.palette : "iron";
       return { style: v.style, mode: v.mode, palette };
     }
   } catch {
     // Unreadable or missing: fall back to the default.
   }
-  return { style: "solid", mode: "light", palette: "indigo" };
+  return { style: "solid", mode: "light", palette: "iron" };
 }
 
 function save(style: ThemeStyle, mode: ThemeMode, palette: ThemeColor) {

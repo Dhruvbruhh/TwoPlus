@@ -150,7 +150,7 @@ export function Body3D({
   const max = volumes.reduce((m, v) => Math.max(m, v.volume), 0);
   const muscle = new THREE.Color(theme.dark ? "#5E636D" : "#B9BEC6");
   const bone = new THREE.Color(theme.dark ? "#8A8F98" : "#E4E2DC");
-  const hot = new THREE.Color(color.volt);
+  const hot = new THREE.Color(color.flame);
   const paint = (node: string): Paint => {
     if (node === "bone") return { color: bone.clone(), glow: 0 };
     // Smooth mannequin head (cut from the dataset's skin) between muscle and bone.

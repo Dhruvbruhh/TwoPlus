@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../src/lib/auth";
 import { useAsync } from "../src/lib/useAsync";
@@ -9,7 +9,7 @@ import { toPaise } from "../src/lib/desk";
 import { formatMoney, shortDate } from "../src/lib/format";
 import { haptic } from "../src/lib/feedback";
 import { toast } from "../src/components/effects";
-import { Button, Card, Chip, EmptyState, Field, Row, Screen, Skeleton, T } from "../src/components/ui";
+import { Button, Card, ChoiceChip, EmptyState, Field, Row, Screen, Skeleton, T } from "../src/components/ui";
 import { color, space, themed } from "../src/lib/theme";
 
 /** This month's expenses, and a form to record one for today. */
@@ -194,32 +194,6 @@ export default function ExpensesScreen() {
         />
       </Card>
     </Screen>
-  );
-}
-
-function ChoiceChip({
-  label,
-  on,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  on: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: on, disabled: !!disabled }}
-      hitSlop={6}
-      style={({ pressed }) => (disabled ? { opacity: 0.5 } : pressed ? { opacity: 0.7 } : null)}
-    >
-      <Chip label={label} tone={on ? "accent" : "surface"} />
-    </Pressable>
   );
 }
 

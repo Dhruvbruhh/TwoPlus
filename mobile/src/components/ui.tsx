@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -23,6 +24,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { useRouter } from "expo-router";
 import { color, font, glass, gutter, HIT, inkCard, motion, radius, space, theme, themed, type } from "../lib/theme";
 import { haptic, useReducedMotion } from "../lib/feedback";
+import { whatsappUrl } from "../lib/desk-rules";
 import { PressableScale, Stagger } from "./Motion";
 import { useIsFocused } from "expo-router";
 import { Shine } from "./effects";
@@ -378,10 +380,13 @@ export function Field({
   label,
   hint,
   error,
+  icon,
   style,
   ...props
 }: TextInputProps & {
   label: string;
+  /** Sits inside the box, before the text: a search field reads as one at a glance. */
+  icon?: keyof typeof Ionicons.glyphMap;
   hint?: string;
   error?: string | null;
   style?: StyleProp<ViewStyle>;
@@ -392,6 +397,7 @@ export function Field({
       <T variant="smallStrong" tone="muted">
         {label}
       </T>
+      <View style={{ justifyContent: "center" }}>
       <TextInput
         placeholderTextColor={color.textFaint}
         selectionColor={color.accentBright}
@@ -406,11 +412,18 @@ export function Field({
         }}
         style={[
           s.input,
+          icon ? { paddingLeft: 44 } : null,
           // Focus: the rim lights up, plus a soft white halo.
           focused ? { borderColor: color.text, backgroundColor: color.surface, boxShadow: `0 0 0 3px ${color.ring}` } : null,
           error ? { borderColor: color.danger } : null,
         ]}
       />
+      {icon ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: space.lg }}>
+          <Ionicons name={icon} size={18} color={color.textMuted} />
+        </View>
+      ) : null}
+      </View>
       {error ? (
         <T variant="small" tone="danger">
           {error}
@@ -479,6 +492,66 @@ export function Chip({
         {label}
       </Text>
     </View>
+  );
+}
+
+/** One option in a set (plan, payment method, filter). The chosen one is solid ink. */
+export function ChoiceChip({
+  label,
+  on,
+  onPress,
+  disabled,
+  a11yLabel,
+  multi,
+}: {
+  label: string;
+  on: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  a11yLabel?: string;
+  /** Several can be on at once: announced as a checkbox. */
+  multi?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.selection();
+        onPress();
+      }}
+      disabled={disabled}
+      accessibilityRole={multi ? "checkbox" : "button"}
+      accessibilityLabel={a11yLabel ?? label}
+      accessibilityState={multi ? { checked: on, disabled: !!disabled } : { selected: on, disabled: !!disabled }}
+      hitSlop={4}
+      style={({ pressed }) => [s.choice, on ? s.choiceOn : null, disabled ? { opacity: 0.5 } : pressed ? { opacity: 0.7 } : null]}
+    >
+      <T variant="smallStrong" style={{ color: on ? color.onAccent : color.text }}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+/** Call and WhatsApp for one person, small enough to sit at the end of a list row. */
+export function ContactButtons({ name, phone }: { name: string; phone: string }) {
+  const items = [
+    { icon: "call-outline", label: `Call ${name}`, url: `tel:${phone}` },
+    { icon: "logo-whatsapp", label: `WhatsApp ${name}`, url: whatsappUrl(phone) },
+  ] as const;
+  return (
+    <Row>
+      {items.map((it) => (
+        <Pressable
+          key={it.icon}
+          onPress={() => void Linking.openURL(it.url)}
+          accessibilityRole="button"
+          accessibilityLabel={it.label}
+          style={({ pressed }) => [s.contact, pressed ? { opacity: 0.6 } : null]}
+        >
+          <Ionicons name={it.icon} size={19} color={color.text} />
+        </Pressable>
+      ))}
+    </Row>
   );
 }
 
@@ -861,6 +934,24 @@ const s = themed(() => StyleSheet.create({
     borderRadius: radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 4,
+  },
+  choice: {
+    ...glass.control,
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+  },
+  choiceOn: { backgroundColor: color.accent, borderColor: color.accent },
+  contact: {
+    width: HIT,
+    height: HIT,
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.sunken,
   },
   band: {
     ...inkCard,

@@ -7,7 +7,7 @@ import { useAsync } from "../../src/lib/useAsync";
 import { canSee, useStaffAccess } from "../../src/lib/staff";
 import { listDeskMembers, standing, type DeskMember, type DeskStanding } from "../../src/lib/desk";
 import { formatMoney, shortDate } from "../../src/lib/format";
-import { Button, Card, Chip, EmptyState, Field, Row, Screen, Skeleton, T } from "../../src/components/ui";
+import { Button, Card, ChoiceChip, EmptyState, Field, Row, Screen, Skeleton, T } from "../../src/components/ui";
 import { color, space, themed } from "../../src/lib/theme";
 import { tabBarSpace } from "./_layout";
 
@@ -103,6 +103,7 @@ export default function MembersScreen() {
       <View style={{ gap: space.md }}>
         <Field
           label="Search"
+          icon="search"
           placeholder="Name, phone or code"
           value={query}
           onChangeText={setQuery}
@@ -145,21 +146,6 @@ export default function MembersScreen() {
         </T>
       )}
     </Screen>
-  );
-}
-
-function ChoiceChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: on }}
-      hitSlop={6}
-      style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}
-    >
-      <Chip label={label} tone={on ? "accent" : "surface"} />
-    </Pressable>
   );
 }
 
