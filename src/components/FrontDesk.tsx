@@ -116,16 +116,37 @@ export function HereNow({ people }: { people: { id: string; name: string }[] }) 
   );
 }
 
-export function MethodPicker({ legend }: { legend: string }) {
+/** `unpaid` adds "Not paid yet" (empty value) and starts on it. */
+export function MethodPicker({ legend, unpaid = false }: { legend: string; unpaid?: boolean }) {
   return (
     <fieldset className="method-picker">
       <legend>{legend}</legend>
+      {unpaid && (
+        <label>
+          <input type="radio" name="method" value="" defaultChecked />
+          <span>Not paid yet</span>
+        </label>
+      )}
       {Object.entries(PAYMENT_METHODS).map(([value, label]) => (
         <label key={value}>
-          <input type="radio" name="method" value={value} defaultChecked={value === "cash"} />
+          <input type="radio" name="method" value={value} defaultChecked={!unpaid && value === "cash"} />
           <span>{label}</span>
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/** What a new member owes for their first plan, and how they paid. Read back with planPayment(). */
+export function PlanPaymentFields({ priceMinor }: { priceMinor: number }) {
+  return (
+    <>
+      <label>
+        Amount (₹)
+        <Input name="amount" className="amount-input" type="number" inputMode="decimal" min="0" step="0.01" required defaultValue={priceMinor / 100} />
+        <small>Enter 0 if nothing is owed.</small>
+      </label>
+      <MethodPicker legend="Payment" unpaid />
+    </>
   );
 }

@@ -676,8 +676,8 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
       trainer_id: null,
       status: "active",
       notes: null,
-      joined_on: todayStr(),
       ...input,
+      joined_on: input.joined_on ?? todayStr(),
     } as Member;
     gym().members.push(member);
     return member;
@@ -732,13 +732,14 @@ export const demoApi: Record<string, (...args: any[]) => any> = {
   async listMembershipsForMember(_orgId: string, memberId: string) {
     return gym().memberships.filter((m) => m.member_id === memberId).sort((a, b) => b.end_date.localeCompare(a.end_date));
   },
-  async assignMembership(_orgId: string, input: { member_id: string; plan_id: string; plan_name: string; price_minor: number; start_date: string; end_date: string }) {
+  async assignMembership(_orgId: string, input: { id?: string; member_id: string; plan_id: string; plan_name: string; price_minor: number; start_date: string; end_date: string }) {
     const membership: MemberMembership = {
       id: id("membership"),
       organization_id: ORG_ID,
       status: "active",
       ...input,
     };
+    gym().memberships = gym().memberships.filter((m) => m.id !== membership.id);
     gym().memberships.push(membership);
     return membership;
   },

@@ -67,7 +67,7 @@ test("owner journey: add, assign, renew, check in", async ({ page }) => {
   await modal.locator('input[name="expires"]').fill(iso(30));
   await modal.locator('button[type="submit"]').click();
 
-  await expect(page.locator(".toast")).toContainText("Member saved", {
+  await expect(page.locator(".toast")).toContainText(`${NAME} added`, {
     timeout: 20_000,
   });
   await expect(modal).toHaveCount(0);

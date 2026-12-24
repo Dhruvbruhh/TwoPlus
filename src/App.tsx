@@ -14,7 +14,7 @@ import { DayClose } from "@/components/DayClose"
 import { planGst } from "@/lib/gst"
 import { useNavigate, useParams } from "react-router-dom"
 import { MobileTabBar } from "@/components/MobileTabBar"
-import { HereNow, MemberPicker, MethodPicker } from "@/components/FrontDesk"
+import { HereNow, MemberPicker, MethodPicker, PlanPaymentFields } from "@/components/FrontDesk"
 import { memberMatches } from "@/lib/member-search"
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar"
 import RubberSegment from "@/components/ui/RubberSegment"
@@ -44,7 +44,7 @@ import {
   type AttentionItem,
 } from "@/lib/attention"
 import { receiptMessage, reminderMessage, waLink } from "@/lib/whatsapp"
-import { PAYMENT_METHODS } from "@/lib/payment-methods"
+import { PAYMENT_METHODS, planPayment } from "@/lib/payment-methods"
 import { onlinePaymentsEnabled } from "@/lib/pay-online"
 import { demoRole, exitDemo, isDemo } from "@/lib/demo"
 import {
@@ -442,6 +442,7 @@ export default function App() {
     createdInForm.current = null
     setImportRows([])
     setImportFile("")
+    setPlanDraft("")
     setDobDraft(modal === "Edit member" ? (profile?.dob ?? "") : "")
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modal])
@@ -459,6 +460,33 @@ export default function App() {
     const expires = field("expires")
     if (plan && start && expires) expires.value = planEnd(start, plan.duration_days)
   }
+  // The plan picked in the open Add member or Convert enquiry form; shows its payment fields.
+  const [planDraft, setPlanDraft] = useState("")
+  const draftPlan = plans.find((p) => p.name === planDraft)
+  const planFields = (
+    <>
+      <label>
+        Membership plan
+        <Select
+          name="plan"
+          onChange={(e) => {
+            setPlanDraft(e.target.value)
+            fillExpiry(e.currentTarget.form)
+          }}
+        >
+          <option>Unassigned</option>
+          {plans.map((p) => (
+            <option key={p.id} value={p.name}>
+              {p.name}, {formatMoney(p.price_minor, org?.organization.currency)}, {p.duration_days} days
+            </option>
+          ))}
+        </Select>
+      </label>
+      {draftPlan && <PlanPaymentFields key={draftPlan.id} priceMinor={draftPlan.price_minor} />}
+    </>
+  )
+  const moneyNote = (money: ReturnType<typeof planPayment>) =>
+    money ? `, ${formatMoney(money.amount_minor, org?.organization.currency)} ${money.status === "paid" ? "paid" : "due"}` : ""
   const [allPlans, setAllPlans] = useState<MembershipPlan[]>([])
   const [editPlan, setEditPlan] = useState<MembershipPlan | null>(null)
   const [staffNames, setStaffNames] = useState<Record<string, string>>({})
@@ -3911,6 +3939,8 @@ const openRow = (row: string[]) => {
                       const chosen = plans.find((p) => p.name === planName)
                       const dob = String(data.get("dob") || "")
                       const guardian = guardianPatch(data, dob)
+                      const joined = String(data.get("joined") || "") || dayKey()
+                      const money = chosen ? planPayment(data) : null
                       const created = createdInForm.current
                         ? { id: createdInForm.current }
                         : await api.createMember(orgId, {
@@ -3919,32 +3949,40 @@ const openRow = (row: string[]) => {
                             email: String(data.get("email") || "") || undefined,
                             phone: String(data.get("phone") || ""),
                             date_of_birth: String(data.get("dob") || "") || undefined,
-                            joined_on: String(data.get("joined") || "") || undefined,
+                            // The server refuses a date after its UTC today, which is
+                            // still yesterday in India until 05:30, so it fills in today.
+                            joined_on: joined < dayKey() ? joined : undefined,
                             photo_url: String(data.get("photo") || "").trim() || undefined,
                           })
                       createdInForm.current = created.id
                       if (guardian) await api.updateMember(created.id, guardian)
-                      if (chosen) {
-                        const start = String(data.get("joined") || "") ||
-                          dayKey()
-                        const end = String(data.get("expires") || "") || planEnd(start, chosen.duration_days)
-                        await api.assignMembership(orgId, {
-                          member_id: created.id,
-                          plan_id: chosen.id,
-                          plan_name: chosen.name,
-                          price_minor: chosen.price_minor,
-                          start_date: start,
-                          end_date: end,
-                        })
-                      }
                       await api.saveMemberGoal(created.id, {
                         goal: String(data.get("goal") || "") || null,
                         healthFlags: data.getAll("health_flags").map(String),
                         clearanceDate: String(data.get("clearance_date") || "") || null,
                         dietPreference: String(data.get("diet_preference") || "") || null,
                       })
+                      if (chosen) {
+                        const membership = await api.assignMembership(orgId, {
+                          id: requestId.current,
+                          member_id: created.id,
+                          plan_id: chosen.id,
+                          plan_name: chosen.name,
+                          price_minor: money?.amount_minor ?? 0,
+                          start_date: joined,
+                          end_date: String(data.get("expires") || "") || planEnd(joined, chosen.duration_days),
+                        })
+                        if (money)
+                          await api.recordPayment(orgId, {
+                            ...money,
+                            member_id: created.id,
+                            membership_id: membership.id,
+                            description: chosen.name,
+                            request_id: requestId.current,
+                          })
+                      }
                       setModal("")
-                      notify("Member saved to your workspace")
+                      notify(`${rawName} added${moneyNote(money)}`)
                       reload()
                     } else if (modal === "Goal & safety" && profile?.memberId) {
                       const goal = String(data.get("goal") || "") || null
@@ -4271,6 +4309,7 @@ const openRow = (row: string[]) => {
                       const joined =
                         String(data.get("joined") || "") ||
                         dayKey()
+                      const money = chosen ? planPayment(data) : null
                       // One transaction on databases with 0018; a retry returns
                       // the same member.
                       const converted = await api.convertEnquiry({
@@ -4281,41 +4320,28 @@ const openRow = (row: string[]) => {
                         start_date: joined,
                         end_date: String(data.get("expires") || "") || null,
                       })
-                      if (converted) {
-                        setModal("")
-                        notify("Enquiry converted to a member")
-                        setModuleTick((t) => t + 1)
-                        reload()
-                        return
-                      }
-                      const created = createdInForm.current
-                        ? { id: createdInForm.current }
-                        : await api.createMember(orgId, {
-                            first_name: first || enquiry.name,
-                            last_name: rest.join(" "),
-                            phone: enquiry.phone,
+                      let note = ""
+                      if (chosen && money) {
+                        // An enquiry from someone already on this plan is only linked, so it owes
+                        // nothing new. A payment already on the plan means the same, or a retry.
+                        const membership = (await api.listMembershipsForMember(orgId, converted.id)).find(
+                          (m) => m.plan_id === chosen.id && m.start_date === joined,
+                        )
+                        const billed =
+                          membership &&
+                          (await api.listPayments(orgId, { memberId: converted.id })).some((p) => p.membership_id === membership.id)
+                        if (membership && !billed)
+                          await api.recordPayment(orgId, {
+                            ...money,
+                            member_id: converted.id,
+                            membership_id: membership.id,
+                            description: chosen.name,
+                            request_id: requestId.current,
                           })
-                      createdInForm.current = created.id
-                      if (chosen) {
-                        const start =
-                          String(data.get("joined") || "") ||
-                          dayKey()
-                        const end = String(data.get("expires") || "") || start
-                        await api.assignMembership(orgId, {
-                          member_id: created.id,
-                          plan_id: chosen.id,
-                          plan_name: chosen.name,
-                          price_minor: chosen.price_minor,
-                          start_date: start,
-                          end_date: end,
-                        })
+                        note = membership && !billed ? moneyNote(money) : ". They were already on this plan, so no new payment was added"
                       }
-                      await api.updateEnquiry(enquiryId, {
-                        status: "converted",
-                        converted_member_id: created.id,
-                      })
                       setModal("")
-                      notify("Enquiry converted to a member")
+                      notify(`Enquiry converted to a member${note}`)
                       setModuleTick((t) => t + 1)
                       reload()
                     } else if (modal === "Update enquiry") {
@@ -4754,18 +4780,7 @@ const openRow = (row: string[]) => {
                     </label>
                     <GuardianFields dob={dobDraft} />
                     <GoalSafetyFields readsHealth={readsHealth} />
-                    <label>
-                      Membership plan
-                      <Select
-                        name="plan"
-                        onChange={(e) => fillExpiry(e.currentTarget.form)}
-                      >
-                        <option>Unassigned</option>
-                        {plans.map((p) => (
-                          <option key={p.id}>{p.name}</option>
-                        ))}
-                      </Select>
-                    </label>
+                    {planFields}
                     <div className="form-row"><label>Start date<Input type="date" name="joined" required defaultValue={dayKey()} onChange={(e) => fillExpiry(e.currentTarget.form)} /></label><label>Expiry date<Input type="date" name="expires" /></label></div>
                     <label>
                       Profile photo URL (optional)
@@ -5289,15 +5304,7 @@ const openRow = (row: string[]) => {
                         ))}
                       </Select>
                     </label>
-                    <label>
-                      Membership plan
-                      <Select name="plan">
-                        <option>Unassigned</option>
-                        {plans.map((p) => (
-                          <option key={p.id}>{p.name}</option>
-                        ))}
-                      </Select>
-                    </label>
+                    {planFields}
                     <div className="form-row">
                       <label>
                         Start date
@@ -5306,6 +5313,7 @@ const openRow = (row: string[]) => {
                           name="joined"
                           required
                           defaultValue={dayKey()}
+                          onChange={(e) => fillExpiry(e.currentTarget.form)}
                         />
                       </label>
                       <label>

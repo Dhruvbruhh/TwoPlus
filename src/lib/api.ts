@@ -495,9 +495,12 @@ export async function listMemberships(
   }, "Could not load memberships");
 }
 
+// `id` makes a retry safe: the same id writes the same row again, with the
+// form's latest values, instead of giving the member the plan twice.
 export async function assignMembership(
   orgId: string,
   input: {
+    id: string;
     member_id: string;
     plan_id: string;
     plan_name: string;
@@ -508,7 +511,8 @@ export async function assignMembership(
 ): Promise<MemberMembership> {
   const { data, error } = await getSupabase()
     .from("member_memberships")
-    .insert({
+    .upsert({
+      id: input.id,
       organization_id: orgId,
       member_id: input.member_id,
       plan_id: input.plan_id,
