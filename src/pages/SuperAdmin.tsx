@@ -21,6 +21,7 @@ import type {
   TicketRow,
   TicketStatus,
 } from "@/lib/admin-api";
+import { dialable } from "@/lib/demo-phone";
 import { formatDate, formatMoney } from "@/lib/types";
 
 const PAGE_SIZE = 10;
@@ -1210,7 +1211,7 @@ export default function SuperAdmin() {
                           </small>
                         </td>
                         <td>
-                          <a href={`tel:+91${row.phone}`}>{row.phone}</a>
+                          <a href={`tel:${dialable(row.phone)}`}>{row.phone}</a>
                         </td>
                         <td>
                           <Badge>{label(row.status)}</Badge>
@@ -1832,12 +1833,12 @@ export default function SuperAdmin() {
             </div>
             <div className="profile-details">
               <div className="profile-actions">
-                <a className="btn" href={`tel:+91${drawer.row.phone}`}>
+                <a className="btn" href={`tel:${dialable(drawer.row.phone)}`}>
                   Call {drawer.row.phone}
                 </a>
                 <a
                   className="btn secondary"
-                  href={`https://wa.me/91${drawer.row.phone}`}
+                  href={`https://wa.me/${dialable(drawer.row.phone).slice(1)}`}
                   target="_blank"
                   rel="noreferrer"
                 >

@@ -1,5 +1,5 @@
 /**
- * Public demo requests (0038): anonymous submit, retry safety, validation,
+ * Public demo requests (0038, 0044): anonymous submit, retry safety, validation,
  * rate limit, and an operator inbox only platform admins can read or change.
  * Run: npm run test:db
  */
@@ -44,15 +44,27 @@ test("anonymous visitor submits once; a retry returns the same reference and no 
 });
 
 test("bad input is refused with a field message", async () => {
-  await assert.rejects(submit(randomUUID(), "12345"), /10-digit Indian mobile/);
+  await assert.rejects(submit(randomUUID(), "12345"), /with its country code/);
+  await assert.rejects(submit(randomUUID(), "+44 77"), /with its country code/);
+  await assert.rejects(submit(randomUUID(), "+91 12345 67890"), /with its country code/);
   // An 11-digit typo must not be trimmed into some other valid number.
-  await assert.rejects(submit(randomUUID(), "98765432100"), /10-digit Indian mobile/);
-  await assert.rejects(submit(randomUUID(), "919876543"), /10-digit Indian mobile/);
+  await assert.rejects(submit(randomUUID(), "98765432100"), /with its country code/);
+  await assert.rejects(submit(randomUUID(), "919876543"), /with its country code/);
   await assert.rejects(
     rpc(null, "submit_demo_request", { p_client_request_id: randomUUID(), p_name: "R", p_gym_name: "Gym", p_phone: "9876543210" }),
     /Enter your name/,
   );
   await assert.rejects(submit(randomUUID(), "9876543211", { p_member_count: "lots" }));
+});
+
+test("a number from another country is kept with its code; the daily limit still counts it", async () => {
+  const id = randomUUID();
+  await submit(id, "+44 7700 900123");
+  const { rows } = await admin(db, "select phone from demo_requests where client_request_id = $1", [id]);
+  assert.equal(rows[0].phone, "+447700900123");
+  await submit(randomUUID(), "0044 7700 900123");
+  await submit(randomUUID(), "+447700900123");
+  await assert.rejects(submit(randomUUID(), "+447700900123"), /already have your request/);
 });
 
 test("the same phone is limited to three requests a day", async () => {

@@ -1,15 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
+import { demoPhone } from "@/lib/demo-phone";
 import { getSupabase } from "@/lib/supabase";
 
 type Sent = { reference: string };
 
-/** 10 digits starting 6-9 after dropping +91, spaces and dashes; Hindi digits count; "" when invalid. */
-function indianMobile(raw: string) {
-  const digits = raw
-    .replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966))
-    .replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
-  return /^[6-9]\d{9}$/.test(digits) ? digits : "";
-}
+/** People in India may leave the country code out; anywhere else a bare number is a guess. */
+const inIndia = /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 /**
  * Public demo request. The row belongs to TwoPlus (operator inbox in
@@ -30,9 +26,15 @@ export function DemoRequest() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (key: string) => String(form.get(key) ?? "").trim();
-    const phone = indianMobile(text("phone"));
+    const phone = demoPhone(text("phone"), inIndia);
     setError("");
-    setPhoneError(phone ? "" : "Enter a 10-digit mobile number, like 98765 43210.");
+    setPhoneError(
+      phone
+        ? ""
+        : inIndia
+          ? "Enter a 10-digit mobile number, or start with + and the country code."
+          : "Start with + and your country code, like +44 7700 900123.",
+    );
     if (!phone) return;
     // Bots fill the hidden field; they get a quiet success and nothing is stored.
     if (text("website")) {
@@ -108,14 +110,14 @@ export function DemoRequest() {
         <input name="gym" required minLength={2} maxLength={120} autoComplete="organization" />
       </label>
       <label>
-        Mobile number
+        <span>Mobile number {!inIndia && <span className="mk-optional">with country code</span>}</span>
         <input
           name="phone"
           required
           type="tel"
           inputMode="tel"
-          autoComplete="tel-national"
-          placeholder="98765 43210"
+          autoComplete="tel"
+          placeholder={inIndia ? "98765 43210" : "+44 7700 900123"}
           aria-invalid={phoneError ? true : undefined}
           aria-describedby={phoneError ? "mk-phone-error" : undefined}
           onChange={() => phoneError && setPhoneError("")}
