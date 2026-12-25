@@ -18,6 +18,7 @@ const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const SuperAdmin = lazy(() => import("@/pages/SuperAdmin"));
 const Landing = lazy(() => import("@/pages/Landing"));
+const OpenDay = lazy(() => import("@/pages/OpenDay"));
 const Member = lazy(() => import("@/pages/Member"));
 const Join = lazy(() => import("@/pages/Join"));
 
@@ -93,6 +94,8 @@ export default function AppRoutes() {
         />
         {/* Public front door. Signed-in visitors are sent on to the workspace. */}
         <Route path="/" element={<Landing />} />
+        {/* Preview of the next landing page; open to signed-in visitors too. */}
+        <Route path="/open-day" element={<OpenDay />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/delete-account" element={<DeleteAccount />} />

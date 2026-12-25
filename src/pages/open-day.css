@@ -1,0 +1,1430 @@
+/* Landing page: marble and paint. Layers, back to front: section backgrounds and engravings, the 3D canvas (1), content (2), nav (10). */
+.od {
+  /* Three colours: marble, black, and the red of the plate. Stone only tells people apart. */
+  --red: #a81a1a;
+  --white: #e9e7e2;
+  --ink: #131211;
+  --stone: #6b6761;
+  --pad: clamp(20px, 4.4vw, 72px);
+  --expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --slam: cubic-bezier(0.3, 1.35, 0.5, 1);
+  position: relative;
+  isolation: isolate;
+  background: #262625;
+  color: var(--white);
+  font: 450 17px/1.5 Archivo, system-ui, sans-serif;
+  font-synthesis: none;
+}
+.od *,
+.od *::before,
+.od *::after {
+  box-sizing: border-box;
+}
+.od h1,
+.od h2,
+.od p,
+.od ul,
+.od dl,
+.od dd,
+.od figure {
+  margin: 0;
+  padding: 0;
+}
+.od ul {
+  list-style: none;
+}
+.od button,
+.od input,
+.od select,
+.od textarea {
+  font: inherit;
+  color: inherit;
+}
+.od button {
+  cursor: pointer;
+}
+.od a {
+  color: inherit;
+}
+.od i,
+.od em {
+  font-style: normal;
+}
+.od ::selection {
+  background: var(--ink);
+  color: var(--white);
+}
+.od :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.od-ending h2:focus {
+  outline: none;
+}
+.od-skip {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  padding: 14px 20px;
+  background: var(--white);
+  color: var(--ink) !important;
+  transform: translateY(-200%);
+}
+.od-skip:focus {
+  transform: none;
+}
+
+/* ---------- Scene */
+.od-scene {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s var(--expo);
+}
+.has-scene .od-scene {
+  opacity: 1;
+}
+.od-water {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* A place the plate comes to rest. Without 3D a flat plate is drawn there instead. */
+.od-spot {
+  display: block;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.no-scene .od-spot {
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--ink) 9%, #d9dce0 10% 21%, transparent 22% 45%, rgb(0 0 0 / 0.25) 46% 47%, transparent 48% 90%, rgb(0 0 0 / 0.25) 91% 92%, transparent 93%) var(--red);
+}
+.no-scene .od-spot[data-plate="ink"] {
+  background-color: var(--ink);
+}
+.od-stage {
+  position: relative;
+  background: #262625 url("/landing/marble/sky.webp") 60% 40% / cover;
+}
+.od-stage--throw {
+  height: 420vh;
+}
+/* Starts under the last screen of the throw, while the plate hides the change. */
+.od-stage--fight {
+  height: 620vh;
+  margin-top: -100vh;
+  background: var(--white);
+}
+.no-scene .od-stage--throw {
+  height: 100vh;
+}
+.no-scene .od-stage--fight {
+  height: 300vh;
+  margin-top: 0;
+  background: url("/landing/marble/fight.webp") 50% 30% / auto 100vh fixed;
+}
+.od-stage--night {
+  height: 220vh;
+  background: var(--ink);
+}
+.od-stick {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+/* ---------- Nav: solid pills, so nothing on the page can run into the words */
+.od-nav {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 16px var(--pad);
+  pointer-events: none;
+}
+.od-pill {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+.od-pill a,
+.od-brand {
+  text-decoration: none;
+}
+.od-brand {
+  gap: 10px;
+  padding: 4px 18px 4px 14px;
+}
+.od-brand-name {
+  font-weight: 750;
+}
+.od-clock {
+  min-width: 78px;
+  white-space: nowrap;
+  padding-left: 12px;
+  border-left: 1px solid rgb(233 231 226 / 0.35);
+  font-variant-numeric: tabular-nums;
+  color: var(--white);
+}
+.od nav.od-pill a {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 10px;
+}
+.od nav.od-pill a:hover {
+  background: rgb(233 231 226 / 0.16);
+}
+.od nav.od-pill .od-nav-get,
+.od nav.od-pill .od-nav-get:hover {
+  background: var(--white);
+  color: var(--ink);
+}
+
+/* ---------- Lettering */
+.od h1,
+.od-ending h2,
+.od-h2,
+.od-huge,
+.od-giant {
+  font-weight: 850;
+  font-stretch: 112%;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.od-h2 {
+  font-size: clamp(36px, 5.4vw, 100px);
+}
+.od-huge {
+  font-size: clamp(56px, 10.2vw, 210px);
+  line-height: 0.86 !important;
+  letter-spacing: -0.05em !important;
+}
+.od-body {
+  max-width: 46ch;
+  font-size: clamp(17px, 1.25vw, 20px);
+}
+.od-fine {
+  max-width: 60ch;
+  font-size: 15px;
+}
+
+/* ---------- Opening and closing copy */
+.od-pitch,
+.od-ending {
+  position: absolute;
+  left: var(--pad);
+  bottom: clamp(32px, 7vh, 80px);
+  width: min(40vw, 640px);
+}
+.od h1,
+.od-ending h2 {
+  font-size: clamp(32px, min(3.5vw, 6.6vh), 68px);
+}
+.od-pitch p,
+.od-ending p {
+  max-width: 34ch;
+  margin-top: 18px;
+  font-size: clamp(17px, 1.3vw, 21px);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.od-ending {
+  bottom: 25vh;
+}
+/* Spoken lines: large, and in focus one letter at a time. */
+.od-beat,
+.od-line {
+  pointer-events: none;
+  font-weight: 800;
+  font-stretch: 108%;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.od-beat {
+  position: absolute;
+  left: var(--pad);
+  bottom: 12vh;
+  max-width: 8ch;
+  font-size: clamp(44px, 7.4vw, 140px);
+}
+.od-bust {
+  position: absolute;
+  left: 3vw;
+  bottom: -13vh;
+  width: 62vh;
+  height: 84vh;
+}
+.od-stage--fight .od-stick::before {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  z-index: -1;
+}
+.od-lines {
+  position: absolute;
+  left: max(44vw, 60vh);
+  right: var(--pad);
+  bottom: 9vh;
+  display: grid;
+  align-items: end;
+}
+.od-line {
+  grid-area: 1 / 1;
+  max-width: 13ch;
+  font-size: clamp(36px, 5.3vw, 100px);
+  text-shadow: 0 0 40px rgb(0 0 0 / 0.75);
+}
+.od-pass {
+  visibility: hidden;
+  position: absolute;
+  right: var(--pad);
+  top: 88px;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.od-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 26px;
+}
+.od-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 29px;
+  background: var(--white);
+  color: var(--ink) !important;
+  font-size: 17px !important;
+  font-weight: 750 !important;
+  text-decoration: none;
+  transition:
+    transform 0.2s var(--expo),
+    background 0.2s;
+}
+.od-btn:hover {
+  background: #fff;
+}
+.od-pitch .od-btn:not(.od-btn--line) {
+  background: var(--red);
+  color: #fff !important;
+}
+.od-pitch .od-btn:not(.od-btn--line):hover {
+  background: #c02020;
+}
+.od-btn:active {
+  transform: scale(0.96);
+}
+.od-btn--line,
+.od-btn--line:hover {
+  background: var(--ink);
+  color: var(--white) !important;
+}
+
+/* ---------- The day */
+.od-section {
+  position: relative;
+  padding: clamp(96px, 15vh, 180px) max(var(--pad), calc((100vw - 1640px) / 2 + var(--pad)));
+  background: var(--bg);
+}
+.is-on .od-pass {
+  visibility: visible;
+}
+.od-section > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* By hand: an engraving printed straight on the page */
+.od-hands {
+  --bg: var(--white);
+  min-height: 118vh;
+  padding-top: 20vh;
+  overflow: clip;
+  color: var(--ink);
+}
+.od-hands-copy {
+  max-width: 52vw;
+}
+.od-hands .od-body {
+  max-width: 38ch;
+  margin-top: 28px;
+  font-weight: 600;
+}
+.od-section > .od-engraving {
+  position: absolute;
+  z-index: 0;
+  right: -3vw;
+  top: 4vh;
+  width: max(50vw, 78vh);
+}
+.od-engraving img,
+.od-crowd img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.od-engraving,
+.od-onlookers {
+  mix-blend-mode: multiply;
+}
+.od-engraving img {
+  mask: linear-gradient(90deg, #0000, #000 14%);
+}
+.od-engraving .od-spot {
+  position: absolute;
+  left: 45%;
+  top: 25.5%;
+  width: 45%;
+}
+
+/* Door */
+.od-door {
+  --bg: var(--white);
+  padding-top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  gap: 5vw;
+  align-items: end;
+  color: var(--ink);
+}
+.od-section > .od-crowd {
+  grid-column: 1 / -1;
+  z-index: 0;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  overflow: hidden;
+}
+.od-door .od-body {
+  margin: 16px 0 28px;
+  font-weight: 550;
+}
+.od-search {
+  display: block;
+}
+.od-search span,
+.od-till label span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.od-search input,
+.od-till input {
+  width: 100%;
+  min-height: 60px;
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 19px;
+}
+.od ::placeholder {
+  color: #5f5f5f;
+  opacity: 1;
+}
+.od-rows {
+  min-height: 345px;
+  margin-top: 10px !important;
+}
+.od-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  border-bottom: 2px solid rgb(17 17 17 / 0.28);
+  font-size: 20px;
+  font-weight: 700;
+}
+.od-rows small {
+  margin-left: 12px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.od-rows .od-none {
+  font-size: 17px;
+  font-weight: 500;
+}
+.od-tap {
+  min-width: 112px;
+  min-height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: transparent;
+  font-size: 16px !important;
+  font-weight: 750 !important;
+  transition: transform 0.15s var(--expo);
+}
+.od-tap:hover {
+  background: rgb(255 255 255 / 0.45);
+}
+.od-tap:active {
+  transform: scale(0.95);
+}
+.od-tap[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--white);
+}
+.od-floor {
+  display: grid;
+  gap: clamp(12px, 3vh, 36px);
+  min-width: 0;
+}
+.od-floor .od-spot {
+  width: min(88%, 50vh);
+  margin: -14vh auto 0;
+}
+.od-count {
+  text-align: center;
+  font-size: clamp(20px, 2vw, 30px);
+  font-weight: 750;
+}
+.od-count b {
+  display: inline-block;
+  margin-right: 0.06em;
+  font-size: clamp(64px, 6.5vw, 120px);
+  font-weight: 900;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  animation: od-pop 0.4s var(--slam);
+}
+@keyframes od-pop {
+  from {
+    transform: scale(0.86) rotate(-3deg);
+  }
+}
+.od-bar {
+  --h: clamp(120px, 19vh, 200px);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 17%;
+  align-items: center;
+  height: var(--h);
+}
+.od-bar::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 6px) 0;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--ink);
+}
+.od-bar > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.od-bar > div:first-child {
+  flex-direction: row-reverse;
+}
+.od-bar i {
+  flex: 0 1 17%;
+  display: grid;
+  place-items: center;
+  height: var(--h);
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.22), transparent 14% 86%, rgb(0 0 0 / 0.22)) var(--c);
+  color: var(--on);
+  font-size: clamp(14px, 1.3vw, 19px);
+  font-weight: 800;
+  writing-mode: vertical-rl;
+  animation: od-load 0.5s var(--slam);
+}
+.od-bar i:nth-child(2) {
+  height: calc(var(--h) * 0.92);
+}
+.od-bar i:nth-child(3) {
+  height: calc(var(--h) * 0.8);
+}
+.od-bar i:nth-child(4) {
+  height: calc(var(--h) * 0.68);
+}
+.od-bar i:nth-child(5) {
+  height: calc(var(--h) * 0.56);
+}
+@keyframes od-load {
+  from {
+    transform: translateX(var(--from, 160px));
+    opacity: 0;
+  }
+}
+.od-bar > div:first-child i {
+  --from: -160px;
+}
+
+/* Renew */
+.od-renew {
+  padding-block: clamp(84px, 12vh, 140px);
+  --bg: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(20px, 3.4vh, 44px) 2vw;
+  align-items: center;
+}
+.od-pay {
+  grid-column: 1 / -1;
+}
+.od-sentence {
+  font-size: clamp(26px, 2.6vw, 44px);
+  font-weight: 600;
+  font-stretch: 88%;
+  line-height: 1.32;
+}
+.od-sentence strong {
+  display: inline-block;
+  color: var(--white);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: od-pop 0.4s var(--slam);
+}
+.od-choose {
+  position: relative;
+  display: inline-block;
+}
+.od-choose select {
+  field-sizing: content;
+  max-width: 100%;
+  padding: 0.06em 1.1em 0.1em 0.35em;
+  border: 2px solid var(--ink);
+  border-radius: 0.25em;
+  background: var(--white)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23131211' stroke-width='1.6'/%3E%3C/svg%3E")
+    right 0.35em center / 0.42em no-repeat;
+  color: var(--ink);
+  font-weight: 750;
+  line-height: 1.1;
+  appearance: none;
+  cursor: pointer;
+}
+.od-choose select:disabled {
+  opacity: 1;
+  cursor: default;
+  padding-right: 0.35em;
+  background-image: none;
+}
+.od-choose option {
+  font-size: 17px;
+}
+.od-wrestlers {
+  grid-area: 1 / 2 / 3 / 3;
+  height: min(60vh, 54vw);
+}
+.od-wrestlers .od-spot {
+  position: absolute;
+  right: 0;
+  top: -9%;
+  width: 26%;
+}
+.od-pay {
+  display: grid;
+  gap: 16px;
+}
+.od-pay > p:first-child {
+  font-size: clamp(20px, 1.8vw, 28px);
+  font-weight: 750;
+}
+.od-methods {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.od-methods button {
+  min-height: clamp(68px, 10vh, 108px);
+  border: 0;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: clamp(20px, 2.1vw, 34px);
+  font-weight: 800;
+  transition:
+    transform 0.2s var(--expo),
+    background 0.2s;
+}
+.od-methods button:not([aria-disabled]):hover {
+  background: #fff;
+}
+.od-methods button:active {
+  transform: scale(0.97);
+}
+.od-methods button[aria-pressed="true"] {
+  background: var(--red);
+  color: var(--white);
+}
+.od-methods button[aria-disabled]:not([aria-pressed="true"]) {
+  background: #a5a19a;
+}
+
+/* Roles: the wall is repainted for whoever is looking */
+.od-roles {
+  padding-block: clamp(84px, 11vh, 140px);
+  --bg: var(--c);
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 5vw;
+  align-items: center;
+  overflow: clip;
+  color: var(--on);
+  transition: background-color 0.5s var(--expo);
+}
+.od-role-list {
+  margin: clamp(16px, 3vh, 40px) 0 14px !important;
+}
+.od-role-list button {
+  position: relative;
+  display: block;
+  min-height: 44px;
+  padding: 2px 22px 5px 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+  font-size: clamp(25px, min(2.5vw, 4.3vh), 44px);
+  font-weight: 800;
+  font-stretch: 108%;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  transition: padding 0.3s var(--expo);
+}
+.od-role-list button:hover {
+  padding-left: 10px;
+}
+.od-role-list button[aria-pressed="true"] {
+  padding-left: 22px;
+  background: var(--on);
+  color: var(--c);
+}
+.od-role-sees {
+  min-height: 3em;
+  font-weight: 600;
+}
+.od-phone {
+  position: relative;
+}
+.od-phone .od-spot {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(128%, 88vh);
+  translate: -50% -50%;
+}
+.od-phone > div {
+  position: relative;
+  width: min(100%, 390px, 39vh);
+  aspect-ratio: 640 / 1385;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 10px solid var(--ink);
+  border-radius: 48px;
+  background: #f2f0ea;
+  box-shadow: 0 60px 80px -30px rgb(0 0 0 / 0.55);
+}
+.od-phone img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.od-phone img.is-on {
+  opacity: 1;
+}
+.od-phone figcaption {
+  width: fit-content;
+  margin: 30px auto 0;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--white);
+  text-align: center;
+  font-size: 15px;
+}
+
+/* Chat */
+.od-chat {
+  --bg: var(--white);
+  /* Room for the engraving, which is 39.4vw tall. */
+  min-height: calc(39.4vw + 650px);
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+  gap: 6vw;
+  align-items: start;
+}
+.od-section > .od-onlookers {
+  position: absolute;
+  z-index: 0;
+  left: -2vw;
+  bottom: 0;
+  width: 66vw;
+  max-width: none;
+  height: auto;
+  filter: contrast(1.25) brightness(1.08);
+  mask: linear-gradient(#0000, #000 12%), linear-gradient(-90deg, #0000, #000 8%);
+  mask-composite: intersect;
+}
+.od-chat > .od-spot {
+  position: absolute;
+  left: 21vw;
+  bottom: 37vw;
+  width: 14vw;
+}
+.od-chat .od-body {
+  margin: 16px 0 28px;
+  font-weight: 550;
+}
+.od-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--white);
+}
+.od-switch button {
+  min-width: 108px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 700;
+}
+.od-switch button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--ink);
+}
+.od-server {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  height: 480px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 50px 80px -30px rgb(0 0 0 / 0.5);
+  color: var(--ink);
+}
+.od-channels {
+  padding: 22px 12px;
+  background: var(--ink);
+  color: var(--white);
+}
+.od-channels p {
+  padding: 0 12px 14px !important;
+  font-size: 19px;
+  font-weight: 800;
+}
+.od-channels button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  font-size: 16px;
+}
+.od-channels button:hover {
+  background: rgb(233 231 226 / 0.14);
+}
+.od-channels button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 700;
+}
+.od-room {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 22px;
+}
+.od-room ul {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.od-room li {
+  position: relative;
+  min-height: 46px;
+  margin-bottom: 18px;
+  padding-left: 60px;
+}
+.od-room li i {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--on);
+  font-size: 20px;
+  font-weight: 850;
+}
+.od-room li b {
+  display: block;
+  font-size: 15px;
+}
+.od-room form {
+  display: flex;
+  gap: 8px;
+}
+.od-room input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+}
+.od-room form button {
+  min-height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+
+/* Close the day */
+.od-close {
+  --bg: var(--ink);
+  }
+.od-close > .od-spot {
+  position: absolute;
+  right: 9vw;
+  top: 11vh;
+  width: 17vw;
+}
+.od-till {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 7vw;
+  align-items: center;
+  margin-top: clamp(32px, 6vh, 64px);
+}
+/* A paper slip, torn along the bottom. */
+.od-receipt {
+  --tooth: 14px;
+  padding: 26px clamp(20px, 2.6vw, 44px) calc(30px + var(--tooth)) !important;
+  background: var(--white);
+  color: var(--ink);
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) + 1px) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 0 100% / calc(var(--tooth) * 2) var(--tooth) repeat-x;
+}
+.od-receipt > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 2px dashed rgb(17 17 17 / 0.4);
+  font-size: clamp(22px, 2.2vw, 36px);
+  font-weight: 650;
+}
+.od-receipt dt small {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--red);
+}
+.od-receipt dd {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.od-receipt .od-total {
+  border: 0;
+  padding-bottom: 0;
+}
+.od-total dt,
+.od-total dd {
+  font-size: clamp(28px, 3.1vw, 52px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+.od-till input {
+  min-height: 76px;
+  font-size: 34px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.od-diff {
+  min-height: 1.4em;
+  margin: 12px 0 20px !important;
+  font-size: 20px;
+  font-weight: 700;
+}
+.od-till .od-btn {
+  width: 100%;
+  min-height: 72px;
+  font-size: 22px !important;
+}
+
+/* ---------- After closing */
+.od-footer {
+  position: relative;
+  z-index: 2;
+  background: var(--ink);
+}
+.od-download {
+  --bg: var(--red);
+}
+.od-ask {
+  --bg: var(--ink);
+}
+.od-oracle {
+  height: min(70vh, 46vw);
+  margin-top: 24px;
+}
+.od-giant {
+  font-size: clamp(46px, 10vw, 200px);
+  line-height: 0.9;
+}
+.od-download > div {
+  max-width: 620px;
+  margin-top: clamp(32px, 6vh, 72px);
+}
+.od-download > .od-spot {
+  position: absolute;
+  right: -15vw;
+  top: 50%;
+  width: min(44vw, 92vh);
+  translate: 0 -50%;
+}
+.od-download .od-btn--line,
+.od-download .od-btn--line:hover {
+  background: var(--ink);
+  color: var(--white) !important;
+}
+.od-download .od-fine {
+  margin-top: 22px;
+}
+.od-section#talk {
+  --bg: var(--white);
+  color: var(--ink);
+}
+.od-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 6vw;
+  align-items: start;
+}
+.od-split .od-h2 {
+  font-size: clamp(38px, 4.6vw, 82px);
+}
+.od-split .od-body {
+  margin-top: 22px;
+}
+.od-faq details {
+  border-bottom: 2px solid rgb(233 231 226 / 0.4);
+}
+.od-faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 0;
+  font-size: clamp(19px, 1.6vw, 25px);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.od-faq summary::-webkit-details-marker {
+  display: none;
+}
+.od-faq summary::after {
+  content: "+";
+  color: var(--white);
+}
+.od-faq [open] summary::after {
+  content: "\2212";
+}
+.od-faq details p {
+  max-width: 58ch;
+  padding-bottom: 26px;
+}
+
+/* Demo request form (markup from marketing-demo-request.tsx). */
+.od-form .mk-request {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 16px;
+}
+.od-form .mk-request-wide {
+  grid-column: 1 / -1;
+}
+.od-form label {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  font-size: 15px;
+  font-weight: 700;
+}
+.od-form input,
+.od-form select,
+.od-form textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+.od-form .mk-optional {
+  font-weight: 450;
+}
+.od-form .mk-honeypot {
+  position: absolute;
+  left: -9999px;
+}
+.od-form .mk-field-error {
+  color: var(--red);
+  font-weight: 700;
+}
+.od-form .mk-request-foot {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.od-form .mk-request-foot p {
+  font-size: 14px;
+}
+.od-form .mk-button {
+  flex: none;
+  min-height: 56px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 750;
+}
+.od-form .mk-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+.od-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding: 28px var(--pad);
+  font-size: 15px;
+}
+.od-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.od-footer nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* ---------- Phones and narrow tablets: recomposed, not shrunk */
+@media (max-width: 860px) {
+  .od-stage--throw {
+    height: 360vh;
+  }
+  .od-stage--fight {
+    height: 520vh;
+  }
+  .od-wide,
+  .od-brand-name {
+    display: none !important;
+  }
+  .od-nav {
+    padding: 12px;
+  }
+  .od-pitch {
+    right: var(--pad);
+    bottom: 22px;
+    width: auto;
+  }
+  .od h1,
+  .od-ending h2 {
+    font-size: clamp(30px, 8.6vw, 64px);
+  }
+  .od-pitch::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -90px calc(-1 * var(--pad)) -22px;
+    background: linear-gradient(#0000, rgb(19 18 17 / 0.86) 34%, var(--ink));
+  }
+  /* On a phone the line sits over white marble, so it brings its own shade. */
+  .od-beat::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -110px -100vw -6vh;
+    background: linear-gradient(#0000, rgb(19 18 17 / 0.86) 34%, var(--ink));
+    opacity: var(--shade, 0);
+  }
+  .od-pitch .od-btn--line {
+    box-shadow: inset 0 0 0 2px rgb(233 231 226 / 0.55);
+  }
+  .od-pitch p {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+  .od-pitch .od-actions {
+    margin-top: 18px;
+  }
+  .od-pitch .od-btn {
+    flex: 1;
+    padding: 0 6px;
+    font-size: 16px !important;
+    white-space: nowrap;
+  }
+  .od-ending {
+    top: 90px;
+    bottom: auto;
+    width: calc(100% - 2 * var(--pad));
+  }
+  .od-beat {
+    font-size: 15vw;
+    bottom: 6vh;
+  }
+  .od-bust {
+    left: 50%;
+    bottom: 22vh;
+    width: 46vh;
+    height: 50vh;
+    translate: -50%;
+  }
+  .od-lines {
+    left: var(--pad);
+    bottom: 5vh;
+  }
+  .od-line {
+    font-size: 10.4vw;
+    max-width: 14ch;
+  }
+  .od-door,
+  .od-renew,
+  .od-roles,
+  .od-chat,
+  .od-till,
+  .od-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .od-section {
+    padding-block: 84px;
+  }
+  .od-hands {
+    min-height: 0;
+    padding: 96px var(--pad) 0;
+  }
+  .od-hands-copy {
+    max-width: none;
+  }
+  .od-huge {
+    font-size: 19vw;
+  }
+  .od-section > .od-engraving {
+    position: relative;
+    right: auto;
+    top: auto;
+    width: 118vw;
+    height: 122vw;
+    margin: 10px 0 0 -14vw !important;
+  }
+  .od-door {
+    padding-top: 0;
+  }
+  .od-crowd img {
+    width: 190vw;
+    max-width: none;
+    margin-left: -14vw;
+  }
+  .od-floor .od-spot {
+    width: 74vw;
+    margin-top: 0;
+  }
+  .od-bar {
+    --h: 130px;
+  }
+  .od-renew {
+    grid-template-rows: none;
+  }
+  .od-wrestlers {
+    grid-area: auto;
+    height: 76vw;
+  }
+  .od-methods {
+    grid-template-columns: 1fr 1fr;
+  }
+  .od-sentence {
+    line-height: 1.7;
+  }
+  .od-choose select {
+    min-height: 46px;
+  }
+  /* Two columns, so the phone it changes is on screen when a role is tapped. */
+  .od-role-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+  }
+  .od-role-list button {
+    width: 100%;
+    min-height: 48px;
+    font-size: 21px;
+  }
+  .od-role-list button[aria-pressed="true"] {
+    padding-left: 14px;
+  }
+  .od-role-sees {
+    min-height: 0;
+  }
+  .od-roles {
+    gap: 28px;
+  }
+  .od-phone > div {
+    width: min(72vw, 300px);
+  }
+  .od-phone .od-spot {
+    width: 118vw;
+  }
+  .od-chat {
+    min-height: 0;
+    gap: 34px;
+    padding-bottom: calc(78vw + 30px);
+  }
+  .od-section > .od-onlookers {
+    left: -20vw;
+    width: 128vw;
+  }
+  .od-chat > .od-spot {
+    left: 32vw;
+    top: auto;
+    bottom: 60vw;
+    width: 30vw;
+  }
+  .od-server {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    height: 500px;
+  }
+  .od-channels {
+    padding: 14px 8px;
+  }
+  .od-channels p {
+    padding-bottom: 6px !important;
+  }
+  .od-close {
+    padding-top: 210px;
+  }
+  .od-close > .od-spot {
+    top: 78px;
+    right: var(--pad);
+    width: 130px;
+  }
+  .od-download > .od-spot {
+    position: relative;
+    right: auto;
+    top: auto;
+    width: 78vw;
+    margin: 48px auto 0;
+    translate: none;
+  }
+  .od-oracle {
+    height: 100vw;
+  }
+}
+@media (max-width: 520px) {
+  .od nav.od-pill a {
+    padding: 0 11px;
+  }
+  .od-brand {
+    gap: 8px;
+    padding: 4px 8px 4px 10px;
+  }
+  .od-clock {
+    min-width: 74px;
+    padding-left: 8px;
+  }
+  .od-form .mk-request {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .od-form .mk-request-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+/* No travel: each world is one still screen, and Hercules' lines are simply a list. */
+@media (prefers-reduced-motion: reduce) {
+  .od-stage--throw,
+  .od-stage--fight,
+  .od-stage--night {
+    height: 100vh;
+    margin-top: 0;
+  }
+  .od-beat {
+    display: none;
+  }
+  .od-line {
+    grid-area: auto;
+    max-width: none;
+    margin-top: 14px !important;
+    font-size: clamp(22px, 2.6vw, 44px);
+  }
+  .od * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
