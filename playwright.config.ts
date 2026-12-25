@@ -14,7 +14,7 @@ export default defineConfig({
   // suite room instead of tuning one spec that is already near the line.
   timeout: 120_000,
   reporter: [["list"]],
-  use: { baseURL, trace: "retain-on-failure" },
+  use: { baseURL, trace: "retain-on-failure", video: "retain-on-failure" },
   projects: [
     // Signs in once and saves the session for every other spec.
     { name: "setup", testMatch: /auth\.setup\.ts/ },

@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "./supabase";
+import { demoSession, exitDemo, isDemo } from "./demo";
 
 type AuthState = {
   session: Session | null;
@@ -22,10 +23,12 @@ const AuthContext = createContext<AuthState>({
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const demo = isDemo();
+  const [session, setSession] = useState<Session | null>(demo ? demoSession() : null);
+  const [loading, setLoading] = useState(!demo);
 
   useEffect(() => {
+    if (isDemo()) return;
     const supabase = getSupabase();
     supabase.auth
       .getSession()
@@ -41,6 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (isDemo()) {
+      exitDemo();
+      window.location.assign("/login");
+      return;
+    }
     await getSupabase().auth.signOut();
     setSession(null);
   }, []);

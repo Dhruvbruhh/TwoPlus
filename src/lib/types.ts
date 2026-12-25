@@ -27,6 +27,12 @@ export type Organization = {
   status?: OrganizationStatus;
   /** Absent until migration 0003 is applied. */
   theme_mode?: string;
+  /** Absent until migration 0023 is applied. */
+  logo_url?: string | null;
+  /** GST identity. Absent until migration 0027 is applied. */
+  gstin?: string | null;
+  state_code?: string | null;
+  legal_name?: string | null;
 };
 
 export type Branch = {
@@ -53,6 +59,9 @@ export type MembershipPlan = {
   price_minor: number;
   joining_fee_minor: number;
   is_active: boolean;
+  /** Absent until migration 0027 is applied. */
+  tax_rate_bp?: number;
+  sac_code?: string | null;
 };
 
 export type MemberStatus = "active" | "suspended" | "archived";
@@ -76,6 +85,18 @@ export type Member = {
   joined_on: string;
   /** Absent until migration 0005 is applied. */
   photo_url?: string | null;
+  /** Parent/guardian consent for members under 18 (migration 0019). */
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_consent_at?: string | null;
+  /** Goal preset id (migration 0024). Absent until that migration is applied. */
+  goal?: string | null;
+  /** Health flags such as knee_pain (migration 0024). */
+  health_flags?: string[] | null;
+  /** Date a doctor cleared the member for training (migration 0024). */
+  clearance_date?: string | null;
+  /** veg | nonveg | egg | vegan (migration 0025). */
+  diet_preference?: string | null;
 };
 
 export type MembershipStatus =
@@ -145,6 +166,15 @@ export type Invoice = {
   total_minor: number;
   status: InvoiceStatus;
   notes: string | null;
+  /** GST split. Absent until migration 0027; taxable_minor is null until GST is applied. */
+  tax_rate_bp?: number;
+  taxable_minor?: number | null;
+  cgst_minor?: number;
+  sgst_minor?: number;
+  igst_minor?: number;
+  place_of_supply?: string | null;
+  customer_gstin?: string | null;
+  sac_code?: string | null;
 };
 
 // An invoice row as the directory renders it: the member's name comes back in
@@ -164,7 +194,14 @@ export type AttendanceRecord = {
   method: string;
 };
 
-export type EnquiryStatus = "new" | "contacted" | "follow_up" | "converted" | "lost";
+export type EnquiryStatus =
+  | "new"
+  | "contacted"
+  | "follow_up"
+  | "trial_booked"
+  | "trial_done"
+  | "converted"
+  | "lost";
 
 export type Enquiry = {
   id: string;
@@ -173,11 +210,25 @@ export type Enquiry = {
   phone: string;
   email: string | null;
   interest: string | null;
-  source: "walk_in" | "referral" | "social" | "website" | "phone" | "other";
+  source:
+    | "walk_in"
+    | "referral"
+    | "social"
+    | "instagram"
+    | "facebook"
+    | "google"
+    | "whatsapp"
+    | "website"
+    | "phone"
+    | "other";
   status: EnquiryStatus;
+  trial_at?: string | null;
+  lost_reason?: string | null;
   follow_up_date: string | null;
   notes: string | null;
   converted_member_id: string | null;
+  /** Returned by select *; optional because older rows may not carry it. */
+  created_at?: string | null;
 };
 
 export type StaffMember = {
@@ -193,6 +244,22 @@ export type StaffMember = {
   job_role: string;
   employment_status: "active" | "inactive";
   joined_on: string;
+};
+
+export type StaffCompensation = {
+  staff_id: string;
+  base_salary_minor: number;
+};
+
+export type PayrollEntry = {
+  id: string;
+  staff_id: string;
+  period_month: string;
+  base_minor: number;
+  commission_minor: number;
+  deductions_minor: number;
+  status: "draft" | "approved" | "paid";
+  paid_on: string | null;
 };
 
 export type GymClass = {
@@ -214,6 +281,18 @@ export type ClassBookingRow = {
   status: "booked" | "cancelled" | "attended";
   member: { first_name: string; last_name: string } | null;
 };
+
+/** One planned call to a lead (0029). Done ones keep what happened. */
+export type FollowUp = {
+  id: string;
+  enquiry_id: string;
+  due_at: string;
+  done_at: string | null;
+  outcome: string | null;
+};
+
+/** One place in a class queue, oldest first. */
+export type WaitlistRow = { id: string; class_id: string; member_id: string };
 
 export type Expense = {
   id: string;
@@ -304,6 +383,7 @@ export type FitnessMeasurement = {
 export type WorkoutPlanListRow = WorkoutPlan & {
   exercises: { count: number }[];
   assignments: {
+    member_id: string;
     status: "active" | "ended";
     member: { first_name: string; last_name: string } | null;
   }[];
@@ -312,6 +392,7 @@ export type WorkoutPlanListRow = WorkoutPlan & {
 export type DietPlanListRow = DietPlan & {
   meals: { count: number }[];
   assignments: {
+    member_id: string;
     status: "active" | "ended";
     member: { first_name: string; last_name: string } | null;
   }[];
@@ -351,6 +432,14 @@ export type OrgMemberRow = {
   email: string | null;
 };
 
+export type StaffInvite = {
+  id: string;
+  staff_id: string;
+  email: string;
+  role: Exclude<OrgRole, "owner">;
+  expires_at: string;
+};
+
 // One row per calendar month, built from records that actually exist. No
 // projections or sample figures.
 export type ReportMonth = {
@@ -361,6 +450,8 @@ export type ReportMonth = {
   expensesMinor: number;
   visits: number;
   newMembers: number;
+  /** Membership renewals recorded in the month, from membership_renewals. */
+  renewals: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -380,6 +471,14 @@ export function formatMoney(minor: number, currency = "INR"): string {
   }
 }
 
+/**
+ * A visit closed by the member's next check-in (0042) keeps check_out equal to
+ * check_in: nobody recorded when they left, so say that instead of a time.
+ */
+export function leftUnrecorded(visit: { check_in: string; check_out: string | null }): boolean {
+  return !!visit.check_out && new Date(visit.check_out).getTime() === new Date(visit.check_in).getTime();
+}
+
 export function formatDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -388,6 +487,18 @@ export function formatDate(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+// The device's calendar day. toISOString() gives the UTC day, which in India is
+// still yesterday until 05:30.
+export function dayKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Membership end date for a plan, the same rule as renew_membership: start + duration_days. */
+export function planEnd(start: string, durationDays: number): string {
+  const [y, m, d] = start.split("-").map(Number);
+  return dayKey(new Date(y, m - 1, d + durationDays));
 }
 
 export function daysUntil(isoDate: string): number {
@@ -407,3 +518,32 @@ export function ageFromDob(dob: string | null): number | null {
   if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
   return age;
 }
+
+/** Money recorded for one gym-local day (0039). Cash flow, not profit. */
+export type DayTotals = {
+  cash_minor: number;
+  upi_minor: number;
+  card_minor: number;
+  bank_minor: number;
+  other_minor: number;
+  pending_minor: number;
+  refunded_minor: number;
+  expenses_minor: number;
+  payment_count: number;
+};
+
+export type DayClose = DayTotals & {
+  id: string;
+  business_date: string;
+  counted_cash_minor: number;
+  cash_variance_minor: number;
+  note: string | null;
+  closed_at: string;
+};
+
+export type DayCloseSummary = {
+  business_date: string;
+  today: string;
+  live: DayTotals;
+  close: DayClose | null;
+};

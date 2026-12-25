@@ -67,7 +67,7 @@ test("owner journey: add, assign, renew, check in", async ({ page }) => {
   await modal.locator('input[name="expires"]').fill(iso(30));
   await modal.locator('button[type="submit"]').click();
 
-  await expect(page.locator(".toast")).toContainText("Member saved", {
+  await expect(page.locator(".toast")).toContainText(`${NAME} added`, {
     timeout: 20_000,
   });
   await expect(modal).toHaveCount(0);
@@ -112,7 +112,8 @@ test("owner journey: add, assign, renew, check in", async ({ page }) => {
 
   const checkIn = page.locator(".modal");
   await expect(checkIn).toBeVisible();
-  await checkIn.locator('select[name="member"]').selectOption({ label: NAME });
+  await checkIn.getByLabel("Find a member by name or phone").fill(NAME);
+  await checkIn.getByRole("radio", { name: NAME }).check();
   await checkIn.locator('button[type="submit"]').click();
   await expect(page.locator(".toast")).toContainText("Check-in recorded", {
     timeout: 20_000,

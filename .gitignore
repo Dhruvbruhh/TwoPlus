@@ -45,6 +45,7 @@ supabase/.temp
 # a single audit question and are not maintained. scripts/shots.mjs is the
 # supported capture tool, and scripts/_a11y-probe.mjs is cited by docs/AUDIT.md.
 scripts/_*.mjs
+mobile/scripts/_*.mjs
 !scripts/_a11y-probe.mjs
 
 # Playwright screenshots and reports
@@ -66,3 +67,11 @@ SHA256SUMS
 
 # SkillSpector scan output. Regenerate with the /skillspector command.
 .skillspector/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+
+graphify-out/
+dist-web-baseline/

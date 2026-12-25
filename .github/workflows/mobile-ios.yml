@@ -1,0 +1,76 @@
+name: Mobile iOS (test .ipa)
+
+# Builds the Expo member app (mobile/) for real iPhones on a free macOS runner and
+# uploads an UNSIGNED .ipa. Windows cannot run Xcode, so this is the only way to get
+# an iPhone build without a Mac.
+#
+# To install: sign it on your own PC with a free Apple ID using AltStore or Sideloadly
+# (you enter the Apple ID there, never here). Free-ID installs expire after 7 days.
+# shortcut: unsigned sideload build only, move to EAS + Apple Developer account for TestFlight/App Store.
+
+on:
+  workflow_dispatch:
+  # Manual runs only register once this file is on the default branch, so a push
+  # that touches it also triggers a build.
+  push:
+    paths:
+      - ".github/workflows/mobile-ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Unsigned device .ipa
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Generate the native iOS project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods
+        run: cd ios && pod install
+
+      - name: Build for iPhone (no signing)
+        run: |
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package .ipa
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry TwoPlus-unsigned.ipa Payload
+          ls -lh TwoPlus-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TwoPlus-iphone-unsigned
+          path: mobile/TwoPlus-unsigned.ipa
+          retention-days: 14

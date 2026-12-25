@@ -416,3 +416,59 @@ export function upsertTicket(input: {
     "Could not save the ticket",
   );
 }
+
+// --- Demo requests (sales prospects from the public site) --------------------
+
+export type DemoRequestStatus = "new" | "contacted" | "demo_booked" | "won" | "lost";
+
+export type DemoRequestRow = {
+  id: string;
+  reference: string;
+  name: string;
+  gym_name: string;
+  phone: string;
+  city: string | null;
+  member_count: "under_100" | "100_300" | "300_plus" | null;
+  message: string | null;
+  status: DemoRequestStatus;
+  next_follow_up_on: string | null;
+  operator_note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function listDemoRequests(opts: {
+  status?: DemoRequestStatus | null;
+  query?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<Paged<DemoRequestRow>> {
+  return rpc(
+    "admin_list_demo_requests",
+    {
+      p_status: opts.status ?? null,
+      p_search: opts.query?.trim() || null,
+      p_limit: opts.limit ?? 10,
+      p_offset: opts.offset ?? 0,
+    },
+    "Could not load demo requests",
+  );
+}
+
+export function updateDemoRequest(input: {
+  id: string;
+  status: DemoRequestStatus;
+  nextFollowUpOn: string | null;
+  note: string;
+}): Promise<void> {
+  return rpc(
+    "admin_update_demo_request",
+    {
+      p_id: input.id,
+      p_status: input.status,
+      p_next_follow_up_on: input.nextFollowUpOn || null,
+      p_operator_note: input.note || null,
+    },
+    "Could not save the follow-up",
+  );
+}

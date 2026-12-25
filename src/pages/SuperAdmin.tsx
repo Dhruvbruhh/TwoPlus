@@ -9,6 +9,8 @@ import * as admin from "@/lib/admin-api";
 import type {
   AuditRow,
   BillingInterval,
+  DemoRequestRow,
+  DemoRequestStatus,
   OrgDetails,
   OrgListRow,
   OrgStatus,
@@ -19,11 +21,12 @@ import type {
   TicketRow,
   TicketStatus,
 } from "@/lib/admin-api";
+import { dialable } from "@/lib/demo-phone";
 import { formatDate, formatMoney } from "@/lib/types";
 
 const PAGE_SIZE = 10;
 
-type Section = "Overview" | "Gyms" | "Billing" | "Plans" | "Support" | "Audit";
+type Section = "Overview" | "Demo requests" | "Gyms" | "Billing" | "Plans" | "Support" | "Audit";
 
 const sections: Array<{ key: Section; icon: IconName; title: string; intro: string }> = [
   {
@@ -31,6 +34,12 @@ const sections: Array<{ key: Section; icon: IconName; title: string; intro: stri
     icon: "dashboard",
     title: "Platform overview",
     intro: "Live figures from every gym workspace on TwoPlus.",
+  },
+  {
+    key: "Demo requests",
+    icon: "userPlus",
+    title: "Demo requests",
+    intro: "Gym owners who asked for a demo on twoplus.fit. New requests first.",
   },
   {
     key: "Gyms",
@@ -125,7 +134,23 @@ type Drawer =
   | { kind: "org"; details: OrgDetails; plans: PlatformPlan[] }
   | { kind: "subscription"; row: SubscriptionRow }
   | { kind: "ticket"; row: TicketRow }
+  | { kind: "demo"; row: DemoRequestRow }
   | null;
+
+const DEMO_STATUSES: Array<[string, DemoRequestStatus | null]> = [
+  ["All", null],
+  ["New", "new"],
+  ["Contacted", "contacted"],
+  ["Demo booked", "demo_booked"],
+  ["Won", "won"],
+  ["Lost", "lost"],
+];
+
+const MEMBER_COUNT: Record<string, string> = {
+  under_100: "Under 100 members",
+  "100_300": "100 to 300 members",
+  "300_plus": "300+ members",
+};
 
 export default function SuperAdmin() {
   const { session, loading: authLoading, signOut } = useAuth();
@@ -143,6 +168,14 @@ export default function SuperAdmin() {
   const [tickets, setTickets] = useState<TicketRow[]>([]);
   const [ticketTotal, setTicketTotal] = useState(0);
   const [ticketFilter, setTicketFilter] = useState<TicketStatus | null>(null);
+  const [demoRows, setDemoRows] = useState<DemoRequestRow[]>([]);
+  const [demoTotal, setDemoTotal] = useState(0);
+  const [demoFilter, setDemoFilter] = useState<DemoRequestStatus | null>(null);
+  const [demoDraft, setDemoDraft] = useState<{ status: DemoRequestStatus; next: string; note: string }>({
+    status: "new",
+    next: "",
+    note: "",
+  });
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [auditTotal, setAuditTotal] = useState(0);
   const [plans, setPlans] = useState<PlatformPlan[]>([]);
@@ -184,7 +217,7 @@ export default function SuperAdmin() {
   const [planMaxMembers, setPlanMaxMembers] = useState("");
 
   const active = sections.find((item) => item.key === section) ?? sections[0];
-  const requestKey = `${session?.user.id ?? ""}:${section}:${query}:${page}:${orgStatus}:${subStatus}:${ticketFilter}:${refresh}`;
+  const requestKey = `${session?.user.id ?? ""}:${section}:${query}:${page}:${orgStatus}:${subStatus}:${ticketFilter}:${demoFilter}:${refresh}`;
   const loadingData = isAdmin && loadedKey !== requestKey;
 
   useEffect(() => {
@@ -196,6 +229,11 @@ export default function SuperAdmin() {
         if (section === "Overview") {
           const result = await admin.getMetrics();
           if (!cancelled) setMetrics(result);
+        } else if (section === "Demo requests") {
+          const result = await admin.listDemoRequests({ query, status: demoFilter, limit: PAGE_SIZE, offset });
+          if (cancelled) return;
+          setDemoRows(result.rows);
+          setDemoTotal(result.total);
         } else if (section === "Gyms") {
           const [result, orgResult] = await Promise.all([
             admin.getMetrics(),
@@ -257,6 +295,7 @@ export default function SuperAdmin() {
     orgStatus,
     subStatus,
     ticketFilter,
+    demoFilter,
     refresh,
     requestKey,
   ]);
@@ -387,6 +426,11 @@ export default function SuperAdmin() {
       status: ticket.status,
     });
     setDrawer({ kind: "ticket", row: ticket });
+  }
+
+  function openDemo(row: DemoRequestRow) {
+    setDemoDraft({ status: row.status, next: row.next_follow_up_on ?? "", note: row.operator_note ?? "" });
+    setDrawer({ kind: "demo", row });
   }
 
   function openSubscription(row: SubscriptionRow) {
@@ -1110,6 +1154,111 @@ export default function SuperAdmin() {
             </section>
           )}
 
+          {section === "Demo requests" && (
+            <section className="directory">
+              <div className="tabs">
+                {DEMO_STATUSES.map(([text, value]) => (
+                  <button
+                    key={text}
+                    className={demoFilter === value ? "selected" : ""}
+                    onClick={() => {
+                      setDemoFilter(value);
+                      setPage(0);
+                    }}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <div className="table-toolbar">
+                <div className="search-field">
+                  <Icon name="search" size={16} />
+                  <Input
+                    aria-label="Search demo requests"
+                    placeholder="Name, gym, phone or reference..."
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </div>
+                <span className="muted">
+                  {demoTotal} {demoTotal === 1 ? "request" : "requests"}
+                </span>
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Gym</th>
+                      <th>Phone</th>
+                      <th>Status</th>
+                      <th>Follow up</th>
+                      <th>Received</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {demoRows.map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          <button className="table-name" onClick={() => openDemo(row)}>
+                            {row.gym_name}
+                          </button>
+                          <small className="cell-detail">
+                            {row.name}
+                            {row.city ? `, ${row.city}` : ""} · {row.reference}
+                          </small>
+                        </td>
+                        <td>
+                          <a href={`tel:${dialable(row.phone)}`}>{row.phone}</a>
+                        </td>
+                        <td>
+                          <Badge>{label(row.status)}</Badge>
+                        </td>
+                        <td>{row.next_follow_up_on ? formatDate(row.next_follow_up_on) : "Not set"}</td>
+                        <td>{formatDate(row.created_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!demoRows.length && (
+                  <div className="empty">
+                    {loadingData
+                      ? "Loading demo requests…"
+                      : "No demo requests match this filter. New requests from twoplus.fit appear here."}
+                  </div>
+                )}
+              </div>
+              <div className="table-footer">
+                <span>
+                  Showing <strong>{demoRows.length}</strong> of <strong>{demoTotal}</strong> requests
+                </span>
+                <div>
+                  <Button
+                    secondary
+                    disabled={page === 0}
+                    aria-label="Previous page"
+                    onClick={() => setPage((value) => Math.max(0, value - 1))}
+                  >
+                    ‹
+                  </Button>
+                  <Button secondary className="current-page" disabled>
+                    {page + 1}
+                  </Button>
+                  <Button
+                    secondary
+                    disabled={(page + 1) * PAGE_SIZE >= demoTotal}
+                    aria-label="Next page"
+                    onClick={() => setPage((value) => value + 1)}
+                  >
+                    ›
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {section === "Support" && (
             <section className="directory">
               <div className="tabs">
@@ -1661,6 +1810,107 @@ export default function SuperAdmin() {
         </div>
       )}
 
+      {drawer?.kind === "demo" && (
+        <div className="modal-overlay" onMouseDown={() => setDrawer(null)}>
+          <section
+            className="profile-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Demo request from ${drawer.row.gym_name}`}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="drawer-top">
+              <span>DEMO REQUEST {drawer.row.reference}</span>
+              <Button secondary aria-label="Close demo request" onClick={() => setDrawer(null)}>
+                <Icon name="close" size={17} />
+              </Button>
+            </div>
+            <div className="profile-hero">
+              <Avatar name={drawer.row.gym_name} />
+              <h2>{drawer.row.gym_name}</h2>
+              <p>{drawer.row.name}</p>
+              <Badge>{label(drawer.row.status)}</Badge>
+            </div>
+            <div className="profile-details">
+              <div className="profile-actions">
+                <a className="btn" href={`tel:${dialable(drawer.row.phone)}`}>
+                  Call {drawer.row.phone}
+                </a>
+                <a
+                  className="btn secondary"
+                  href={`https://wa.me/${dialable(drawer.row.phone).slice(1)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp
+                </a>
+              </div>
+              <Title>Details</Title>
+              <Lines
+                rows={[
+                  ["Received", formatDate(drawer.row.created_at)],
+                  ["City", drawer.row.city || "Not given"],
+                  ["Size", drawer.row.member_count ? MEMBER_COUNT[drawer.row.member_count] : "Not given"],
+                ]}
+              />
+              <p style={{ marginTop: 16, lineHeight: 1.8 }}>
+                {drawer.row.message || "No message."}
+              </p>
+              <label className="field-stack" style={{ marginTop: 20 }}>
+                Status
+                <Select
+                  value={demoDraft.status}
+                  onChange={(event) =>
+                    setDemoDraft((d) => ({ ...d, status: event.target.value as DemoRequestStatus }))
+                  }
+                >
+                  {DEMO_STATUSES.slice(1).map(([text, value]) => (
+                    <option key={text} value={value ?? ""}>
+                      {text}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="field-stack" style={{ marginTop: 12 }}>
+                Next follow-up
+                <Input
+                  type="date"
+                  value={demoDraft.next}
+                  onChange={(event) => setDemoDraft((d) => ({ ...d, next: event.target.value }))}
+                />
+              </label>
+              <label className="field-stack" style={{ marginTop: 12 }}>
+                Note for the team
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={demoDraft.note}
+                  onChange={(event) => setDemoDraft((d) => ({ ...d, note: event.target.value }))}
+                />
+              </label>
+              <div className="profile-actions">
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await admin.updateDemoRequest({
+                        id: drawer.row.id,
+                        status: demoDraft.status,
+                        nextFollowUpOn: demoDraft.next || null,
+                        note: demoDraft.note,
+                      });
+                      setDrawer(null);
+                    }, "Follow-up saved")
+                  }
+                >
+                  Save follow-up
+                </Button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {drawer?.kind === "ticket" && (
         <div className="modal-overlay" onMouseDown={() => setDrawer(null)}>
           <section
@@ -1782,7 +2032,7 @@ export default function SuperAdmin() {
                 <div className="integration-note">
                   <Icon name="shield" size={15} />
                   The owner account must exist and be confirmed. No invitation email
-                  is sent — TwoPlus has no mail service connected.
+                  is sent, because TwoPlus has no mail service connected.
                 </div>
                 <Button type="submit" disabled={busy}>Create workspace</Button>
               </form>

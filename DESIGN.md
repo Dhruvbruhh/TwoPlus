@@ -132,6 +132,9 @@ components:
     width: "50px"
 ---
 
+> **Superseded in part (2026-12-20).** The CRM no longer uses translucent glass, the photo backdrop, pill buttons or uppercase mono labels. Current tokens and rules: `SPEC.md` section d. The rest of this file is kept for history.
+
+
 # Design System: TwoPlus.fit
 
 ## Overview

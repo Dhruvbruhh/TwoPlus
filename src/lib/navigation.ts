@@ -39,11 +39,10 @@ export const NAV_CATEGORIES: NavCategory[] = [
   },
   {
     id: "operations",
-    label: "Operations",
+    label: "Check-in",
     icon: "checkin",
     items: [
       item("attendance", "Attendance", "checkin"),
-      item("branches", "Branches", "building"),
     ],
   },
   {
@@ -58,19 +57,19 @@ export const NAV_CATEGORIES: NavCategory[] = [
   },
   {
     id: "communication",
-    label: "Communication",
+    label: "Messages",
     icon: "message",
     items: [
-      item("community", "Community", "message"),
       item("reminders", "Reminders", "bell"),
     ],
   },
   {
     id: "finance",
-    label: "Finance",
+    label: "Money",
     icon: "wallet",
     items: [
       item("payments", "Payments", "wallet"),
+      item("close-day", "Close day", "check"),
       item("memberships", "Memberships", "ticket"),
       item("invoices", "Invoices", "receipt"),
       item("expenses", "Expenses", "receipt"),
@@ -85,7 +84,6 @@ export const NAV_CATEGORIES: NavCategory[] = [
       item("enquiries", "Enquiries", "userPlus"),
       item("follow-ups", "Follow-ups", "clipboard"),
       item("reports", "Reports", "chart"),
-      item("marketplace", "Marketplace", "shop"),
     ],
   },
   {
@@ -94,6 +92,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     icon: "settings",
     items: [
       item("settings", "Settings", "settings"),
+      item("branches", "Branches", "building"),
       item("access-roles", "Access & roles", "shield"),
       item("member-app", "Member app", "mobile"),
       item("manual", "Workspace manual", "clipboard"),

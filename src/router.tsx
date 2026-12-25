@@ -4,7 +4,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useOrg } from "@/lib/org";
 import { myHomePath } from "@/lib/member-api";
-import { NotFound, Privacy, Terms } from "@/pages/DocPages";
+import { DeleteAccount, NotFound, Privacy, Terms } from "@/pages/DocPages";
 
 // Each surface is its own chunk. One bundle meant a member on a phone
 // downloaded the platform admin console and the whole staff workspace before
@@ -17,8 +17,10 @@ const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const SuperAdmin = lazy(() => import("@/pages/SuperAdmin"));
-const Marketing = lazy(() => import("@/pages/Marketing"));
+const Landing = lazy(() => import("@/pages/Landing"));
+const OpenDay = lazy(() => import("@/pages/OpenDay"));
 const Member = lazy(() => import("@/pages/Member"));
+const Join = lazy(() => import("@/pages/Join"));
 
 // Shown while auth or the organization row resolves. Reads the design tokens so
 // it is painted by whichever language the workspace uses, never a fixed olive.
@@ -75,6 +77,8 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        {/* Public: someone invited to a gym's team may not have an account yet. */}
+        <Route path="/join" element={<Join />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/super-admin" element={<SuperAdmin />} />
@@ -89,11 +93,23 @@ export default function AppRoutes() {
           }
         />
         {/* Public front door. Signed-in visitors are sent on to the workspace. */}
-        <Route path="/" element={<Marketing />} />
+        <Route path="/" element={<Landing />} />
+        {/* Preview of the next landing page; open to signed-in visitors too. */}
+        <Route path="/open-day" element={<OpenDay />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
         <Route path="/home" element={<RequireAuth><HomeRedirect /></RequireAuth>} />
         <Route path="/member" element={<RequireAuth><Member /></RequireAuth>} />
+        {/* Demo runs the same workspace against an in-memory gym. */}
+        <Route
+          path="/demo"
+          element={
+            <RequireAuth>
+              <Dashboard />
+            </RequireAuth>
+          }
+        />
         {/* Two-level workspace nav: /app/:category/:module drives both rails. */}
         <Route
           path="/app"
